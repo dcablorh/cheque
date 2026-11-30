@@ -58,7 +58,7 @@ export function DepositCard(props: {
   }, [needsWallet, address, funded, onReady]);
 
   return (
-    <div className="space-y-3 rounded-[10px] border border-sage/60 bg-paper p-3">
+    <div className="space-y-3 rounded-md border border-green-900/15 bg-paper p-3">
       <div className="flex items-center justify-between">
         <span className="label !mb-0 !text-[10px]">Deposit in USDC</span>
         <span className="text-[11px] text-ink-mute">
@@ -67,12 +67,12 @@ export function DepositCard(props: {
       </div>
 
       <div className="flex items-center gap-2">
-        <div className="flex-1 rounded-[10px] border border-sage/60 bg-[#faf7f1] px-3 py-2">
+        <div className="flex-1 rounded-md border border-green-900/15 bg-white px-3 py-2">
           <p className="text-[10px] uppercase tracking-wider text-ink-mute">Cheque ({cur})</p>
           <p className="font-medium tabular-nums">{fmtMoney(amount, cur)}</p>
         </div>
         <ArrowLeftRight className="h-4 w-4 shrink-0 text-ink-mute" aria-hidden />
-        <label className="flex-1 rounded-[10px] border border-sage/60 bg-[#faf7f1] px-3 py-2 focus-within:border-night">
+        <label className="flex-1 rounded-md border border-green-900/15 bg-white px-3 py-2 focus-within:border-night">
           <span className="block text-[10px] uppercase tracking-wider text-ink-mute">USDC</span>
           <input
             className="w-full bg-transparent font-medium tabular-nums outline-none"
@@ -97,11 +97,11 @@ export function DepositCard(props: {
       </div>
 
       {needsWallet && (
-        <div className="space-y-2 border-t border-sage/40 pt-3">
+        <div className="space-y-2 border-t border-green-900/15 pt-3">
           {!address ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="flex items-center gap-2 text-sm text-ink-soft">
-                <Wallet className="h-4 w-4" /> Connect a Stellar wallet to deposit.
+                <Wallet className="h-4 w-4" /> Connect your wallet to deposit.
               </p>
               <WalletButton />
             </div>
@@ -109,7 +109,7 @@ export function DepositCard(props: {
             <div className="space-y-1 text-sm">
               {balanceError && <p className="text-cedi">{balanceError}</p>}
               {balance && !balance.exists && (
-                <p className="text-cedi">This account isn&apos;t on the Stellar network yet. Fund it with testnet XLM first.</p>
+                <p className="text-cedi">This wallet is not set up yet. Add funds to it first, then try again.</p>
               )}
               {balance && balance.exists && balance.usdc === null && (
                 <p className="text-cedi">This wallet has no USDC trustline. Add a USDC trustline in your wallet and fund it with USDC.</p>

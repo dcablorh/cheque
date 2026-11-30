@@ -10,7 +10,7 @@ export function WalletButton({ className = '' }: { className?: string }) {
 
   if (address) {
     return (
-      <span className={`inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-[10px] border border-night/70 py-1.5 pl-3 pr-1.5 text-xs font-medium ${className}`}>
+      <span className={`inline-flex min-h-[40px] items-center gap-2 whitespace-nowrap rounded-md border border-night/70 py-1.5 pl-3 pr-1.5 text-xs font-medium ${className}`}>
         <span className="h-2 w-2 rounded-full bg-brand-500" aria-hidden />
         <span className="font-mono tracking-wider">{shortAddress(address)}</span>
         <button

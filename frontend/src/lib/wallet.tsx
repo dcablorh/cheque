@@ -42,7 +42,7 @@ async function loadWalletConnect(networkPassphrase: string): Promise<WalletModul
       allowedChains: [chain],
       metadata: {
         name: 'Sencheq',
-        description: 'Send USDC cheques by email on Stellar.',
+        description: 'Send cheques by link.',
         url: origin,
         icons: [`${origin}/brand/sencheq-app-icon.png`],
       },
