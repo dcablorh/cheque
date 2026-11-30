@@ -508,3 +508,53 @@ export function SentNotice({ to, again }: { to?: string; again?: boolean }) {
   );
 }
 
+/**
+ * One-shot celebration: banknotes and coins rain down over the content once. The parent must be
+ * `relative`. Pure CSS, deterministic, and hidden for reduced motion.
+ */
+export function Burst({ notes = 16, coins = 9 }: { notes?: number; coins?: number }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[620px] overflow-hidden motion-reduce:hidden">
+      {Array.from({ length: notes }).map((_, i) => (
+        <span
+          key={`n${i}`}
+          className="cash absolute top-0 block rounded-[5px] border-2 border-green-900 bg-lime-500"
+          style={
+            {
+              left: `${4 + ((i * 53) % 90)}%`,
+              width: 46 + (i % 3) * 8,
+              height: 24 + (i % 3) * 4,
+              ['--sx' as string]: `${((i % 5) - 2) * 26}px`,
+              ['--r0' as string]: `${((i * 41) % 60) - 30}deg`,
+              ['--r1' as string]: `${((i * 97) % 240) - 120}deg`,
+              animationDelay: `${0.1 + (i % 8) * 0.14}s`,
+              animationDuration: `${2.2 + (i % 4) * 0.35}s`,
+            } as React.CSSProperties
+          }
+        >
+          <span className="absolute left-1/2 top-1/2 h-[55%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-green-900/70 bg-lime-300" />
+          <span className="absolute bottom-[3px] left-[4px] h-[3px] w-[30%] rounded bg-green-900/50" />
+        </span>
+      ))}
+      {Array.from({ length: coins }).map((_, i) => (
+        <span
+          key={`c${i}`}
+          className="cash absolute top-0 grid h-6 w-6 place-items-center rounded-full border-2 border-green-900 bg-warning text-[11px] font-black leading-none text-green-900"
+          style={
+            {
+              left: `${8 + ((i * 71) % 84)}%`,
+              ['--sx' as string]: `${((i % 3) - 1) * 18}px`,
+              ['--r0' as string]: '0deg',
+              ['--r1' as string]: `${360 + i * 40}deg`,
+              animationDelay: `${0.3 + (i % 6) * 0.17}s`,
+              animationDuration: `${1.9 + (i % 3) * 0.3}s`,
+            } as React.CSSProperties
+          }
+        >
+          $
+        </span>
+      ))}
+    </div>
+  );
+}
+

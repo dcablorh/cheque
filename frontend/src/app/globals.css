@@ -296,3 +296,25 @@ body {
 .btn:hover > svg:last-child:not(:first-child) {
   transform: translateX(4px);
 }
+
+/* claim celebration */
+.cash {
+  opacity: 0;
+  animation-name: cashfall;
+  animation-timing-function: cubic-bezier(0.35, 0.1, 0.5, 1);
+  animation-fill-mode: forwards;
+}
+@keyframes cashfall {
+  0% { opacity: 0; transform: translate(0, -50px) rotate(var(--r0)) rotateX(0); }
+  8% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--sx), 600px) rotate(var(--r1)) rotateX(540deg); }
+}
+.rise-1 { animation: rise 0.5s var(--ease) 0.2s both; }
+.rise-2 { animation: rise 0.5s var(--ease) 0.45s both; }
+.rise-3 { animation: rise 0.5s var(--ease) 0.7s both; }
+.rise-4 { animation: rise 0.5s var(--ease) 0.95s both; }
+@media (prefers-reduced-motion: reduce) {
+  .rise-1, .rise-2, .rise-3, .rise-4 { animation: none; }
+}
+
