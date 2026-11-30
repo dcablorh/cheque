@@ -103,19 +103,19 @@ Enabled corridors come from `ENABLED_CORRIDORS`. Only USDC payouts are live toda
 The link is the key, so the design layers controls:
 
 1. **Unguessable token.** The claim URL carries a long random token. The public cheque code (`CHQ-XXXXXX`) is for display only and cannot claim anything.
-2. **Phone OTP.** The recipient must verify a one-time code sent to their phone. Codes are salted with `OTP_SALT`. Sends are rate limited per phone number, IP address and device (`otp.ts`).
+2. **Email code.** If the sender added the recipient's email, the recipient must verify a 6-digit code sent there (`POST /claim/:token/otp/send`, then `/otp/verify`). The page only ever sees a masked address, such as `dcab••••@gmail.com`. Codes are salted with `OTP_SALT` and sends are rate limited per IP (`otp.ts`). Cheques issued without an email skip this step.
 3. **Authority signature.** The API, acting as claim authority, authorises a verified claim on-chain. The contract checks the signature.
 4. **Single redemption.** The contract changes the lock to redeemed before it transfers funds (checks-effects-interactions). A second redeem fails.
 5. **Delay and veto.** Cheques at or above `delay_threshold` wait `delay_secs` before redeeming. The guardian can veto during that window and return the cheque to `ACTIVE`.
 6. **Expiry refund.** After `expires_at`, anyone can trigger a refund to the sender. Funds are never stranded.
-7. **Logs and masking.** Phone numbers and other PII are masked in logs and events (`masking.ts`).
+7. **Logs and masking.** Emails and other PII are masked in logs and events (`masking.ts`).
 
 ## 6. Authentication
 
-- **Senders and recipients** verify with a phone OTP (`POST /auth/otp/request`, then `POST /auth/otp/verify`). The first verification creates the user and can set a name.
+- **Senders** sign in with an email code (`POST /auth/email/otp/request`, then `POST /auth/email/otp/verify`). The first verification creates the user and can set a name.
 - The API returns an **access token** and a **refresh token** (`POST /auth/refresh`). Refresh tokens are stored hashed. The web app refreshes once transparently on a 401, then signs the user out if that fails.
 - **Recipients** do not log in. They get a short-lived claim session for their claim token.
-- OTP delivery tries **WhatsApp first** and falls back to **SMS**. The app can request SMS directly.
+- Codes are delivered by email through Brevo, using the branded templates in `packages/notify/src/templates.ts`. In development without `EMAIL_API_KEY` they are printed to the API console.
 
 ## 7. API
 
@@ -200,10 +200,11 @@ Roles: the **admin** configures and upgrades; the **authority** (API backend) au
 
 ## 11. Frontend
 
-- **Routes:** `/` (landing), `/app` (sender dashboard, new cheque, share), `/c/[token]` (claim).
+- **Routes:** `/` (landing), `/app` (sign in, dashboard, new cheque, share), `/c/[token]` (claim), plus branded 404, error and loading pages.
 - **Data:** `lib/api.ts` wraps `fetch`, handles token refresh, and maps network failures to a readable message.
-- **Wallet:** `lib/wallet.tsx` connects a Stellar wallet through the Stellar Wallets Kit. The sender signs the create and cancel transactions, and the API submits them.
-- **Design:** see [DESIGN.md](../DESIGN.md). The cheque is always drawn in landscape by `ChequePaper`.
+- **Wallet:** `lib/wallet.tsx` connects a Stellar wallet through the Stellar Wallets Kit. The sender signs the create and cancel transactions, and the API submits them. `WalletButton` shows the connected address with copy and disconnect. On the claim page the payout address is never prefilled from a connected wallet.
+- **Payout address:** the claim page detects Stellar, Base or Solana from the pasted address (`detectDestinationChain` in `lib/api.ts`) and shows that network's badge.
+- **Design:** see [DESIGN.md](DESIGN.md) for the brand and component system. The cheque is always drawn in landscape by `ChequePaper`, and user-facing copy avoids chain and escrow jargon.
 
 ## 12. Configuration reference
 

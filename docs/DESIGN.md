@@ -1,218 +1,212 @@
-# Cheque Design System
+# sencheq design system
 
-> Vintage park-poster on cream paper, with a bank cheque at the centre. Warm, flat and printed, but serious about money.
+> Bold, blunt, human money. Dark forest green and cream, one electric lime for actions, huge condensed headlines, and a single hot-pink highlight. A streetwise friend who is good with money, not a bank.
 
-Everything here is already implemented in `frontend/`. When you build or change a screen, match this file. When this file and the code disagree, fix whichever is wrong in the same change.
+This is the system the web app is built with today. When you build or change a screen, match this file. When this file and the code disagree, fix whichever is wrong in the same change.
 
-Source of truth in code:
-
-| What | Where |
+| What | Where in code |
 |---|---|
-| Colors, fonts, shadows, animations | `frontend/tailwind.config.ts` |
-| Buttons, fields, cards, labels | `frontend/src/app/globals.css` (`@layer components`) |
+| Colours, fonts, radii, shadows, animations | `frontend/tailwind.config.ts` |
+| Global styles, buttons, fields, loading and motion classes | `frontend/src/app/globals.css` |
 | Shared components | `frontend/src/components/ui.tsx` |
-| Signature pad, scale-to-fit | `SignaturePad.tsx`, `ScaleToFit.tsx` |
+| Interactive pieces (code boxes, count-up, scroll bar, expiry demo) | `frontend/src/components/Extras.tsx` |
+| Wallet and account menus | `WalletButton.tsx`, `AccountMenu.tsx` |
+| Phone call-to-action dock | `MobileDock.tsx` |
+| Brand art (illustrations, shapes, dividers, email images) | `frontend/public/brand/` |
+
+The palette, shapes and illustrations come from our brand kit (Bold Green Fintech). The sencheq wordmark and mark are our own and are kept as they are.
 
 ## 1. Principles
 
-1. **Paper, not SaaS.** The canvas is warm cream. Pure white and pure black are not used.
-2. **One green.** Meadow green means "do this" (the primary action) and nothing else. It also colors the second line of a two-color headline.
-3. **Type is the loudest thing.** Headlines are huge, condensed and tightly packed. Body text stays calm.
-4. **Flat and printed.** No gradients, no glass, no glow. Badges and stickers have no shadow.
-5. **The cheque is the hero.** It is always drawn as a long landscape cheque, never a tall card, at every screen width.
-6. **Plain money words.** Say what happens: "Write a cheque", "Share the link", "Whoever holds the link can claim it".
+1. **The cheque is the hero.** It is always drawn as a long landscape cheque, at every screen width. On the claim success screen it is the biggest thing on the page.
+2. **One action colour.** Lime means "do this". Nothing else is lime-filled except success.
+3. **Type is the loudest thing.** Headlines are huge, condensed and uppercase. Body text stays calm.
+4. **Flat colour blocks.** Sections alternate dark green, cream and lime, joined by wave dividers. No gradients, no glass, no heavy shadows.
+5. **Show, don't explain the plumbing.** People see a cheque, a link and a wallet. Words like escrow, Soroban, bridging and chain IDs stay out of the interface.
+6. **Plain money words.** "Write a cheque", "Send the link", "Claim", "It is yours".
 
-## 2. Color
+## 2. Colour
 
-Use the Tailwind token, never a raw hex, except inside SVG art.
+Use the Tailwind token, never a raw hex, except inside SVG art and emails.
 
-| Token | Hex | Use |
+| Role | Token | Hex |
 |---|---|---|
-| `paper` | `#f3ede4` | Page background, light sections |
-| `night` (DEFAULT) | `#122315` | Hero and dark bands, nav, footer, heading text, primary text on green |
-| `night-800` / `night-700` | `#1a3320` / `#233f2a` | Cards on a dark band, hover on dark |
-| `navy` | `#0a071b` | Badge and illustration dark fill only |
-| `ink` / `ink-soft` / `ink-mute` | `#122315` / `#333333` / `#626d66` | Body text, secondary text, helper text |
-| `sage` | `#566053` | Borders and dividers on cream, labels |
-| `moss` | `#999c91` | Placeholder text, captions on dark |
-| `brand-500` | `#55dd4a` | **Primary action fill.** Accent headline words, eyebrow on dark |
-| `brand-600` | `#45c43a` | Hover for the primary action |
-| `brand-700` | `#2b8a24` | Green text on cream (links, success text), readable contrast |
-| `brand-50` / `100` / `200` | light greens | Success and "paid" tints |
-| `river` | `#73d3eb` | Illustration water only; info badge tint |
-| `sun` | `#ffed52` | Illustration sun and warm "pending" tint only |
-| `cedi` | `#c8402f` | Errors and destructive actions only |
+| Primary dark background | `green-900` (also `night`) | `#122315` |
+| Raised surface on dark | `green-700` | `#1F3A24` |
+| Border or hover on dark | `green-600` | `#2B4A31` |
+| Action, key numbers, success | `lime-500` (also `brand-500`) | `#4ED44A` |
+| Hover on action | `lime-400` | `#6FE06B` |
+| Soft accent, tags | `lime-300` | `#9FE870` |
+| Success tint | `lime-100` | `#E3F7D3` |
+| Light surface | `cream-100` (also `paper`) | `#F3EDE4` |
+| Inset surface, skeletons | `cream-200` | `#E9E1D3` |
+| Highlight, used sparingly | `pink-500` | `#E85DC8` |
+| Error fill on dark | `danger` | `#FF5A4E` |
+| Error text on light | `cedi` | `#C2281C` |
+| Warning | `warning` / `warning-100` | `#FFC83D` / `#FFF3CC` |
+| Muted text on light | `ink-mute` | `#4A5A4D` |
 
 Rules:
-- Do not add a second chromatic accent. `river` and `sun` are decoration and status tints, never buttons.
-- Text on cream is `night` or `ink-soft`. Text on dark is `paper`, with `paper/70` to `paper/80` for body.
-- Never place the green button on a green surface. On green sections use a `night` button.
-- Status colors: success = `brand`, waiting = `sun`, in progress = `river`, problem = `cedi`, neutral = `night/5` with `sage` ring.
+- **Lime is the only action colour.** Primary buttons are lime with dark green text.
+- **Pink is a highlight, once per view.** One marker word in a headline, a burst shape or a badge. Never a button, never an error.
+- **Never put lime text on cream or white.** It fails contrast. Use `brand-700` (`#1F7A1B`) for green text on light surfaces.
+- **Errors are red, never pink**, and always come with an icon and words.
+- **At most three colours in view**: the base, lime, and either cream or pink.
 
 ## 3. Typography
 
 | Role | Font | Notes |
 |---|---|---|
-| Display | **Anton** (stand-in for Deacon), its single black weight, uppercase | `font-serif` in Tailwind maps to it. Use the `.display` class — it sets no weight on purpose |
-| Body and UI | **Inter**, 400 and 500 | `font-sans` |
-| Codes, numbers on the cheque | **DM Mono**, 400 and 500 | `font-mono`. Cheque number, the number strip |
-| Signature (fallback) | Snell Roundhand / Segoe Script / Brush Script | Only on the cheque, when nothing is drawn |
+| Display | **Anton** | Headlines and big numbers, uppercase. Use the `.display` class. It is a single weight, so never add `font-bold`. |
+| Wide display | **Archivo Black** | Short marketing sub-heads (`.wide`). Use rarely. |
+| Body and UI | **DM Sans** | 400, 500 and 700. Labels and buttons are bold, sentence case. |
+| Cheque numbers | **DM Mono** | The cheque number and the MICR line on the cheque. |
 
-Motion: sections fade and rise in via `<Reveal>` (IntersectionObserver adds `.in`; stagger siblings with `delay`). Corridor pills ticker uses `.marquee-track` (pauses on hover). Everything opts out under `prefers-reduced-motion`.
+- All numbers use tabular figures.
+- Headline scale: hero `clamp(44px, 11.5vw, 150px)`, section `clamp(38px, 7vw, 84px)`, card `28 to 44px`.
+- **The marker word:** wrap one word of a headline in `<Marker>`. It renders a pink block with cream text, tilted -1.2°.
+- Uppercase is for display headlines and eyebrows only. UI text is sentence case.
 
-Display rules:
-- Always use `.display`: uppercase, `leading-[.85]`, tracking `-.01em`. For the hero use `!leading-[.9]`.
-- Never set display text above `leading-[.95]` or below weight 700.
-- Sizes: hero `clamp(56px, 12vw, 170px)`, section opener `clamp(56px, 9vw, 137px)`, sub-heading `clamp(44px, 6vw, 72px)`, card heading 32 to 48px.
-- A hero is two lines. The second line is `text-brand-500` on dark.
+## 4. Layout and shape
 
-Labels and small text:
-- `.eyebrow`: 12px, uppercase, `tracking-[.22em]`, medium.
-- `.label` (form labels): 12px, uppercase, `tracking-[.18em]`, `text-sage`. In dense forms use `!text-[10px] !mb-1`.
-- Body: 16px, `leading-relaxed`. Helper text: 12 to 14px, `ink-mute`.
-- Numbers that change (amounts, totals) use `tabular-nums`.
+- 1200px container, 20px side gutter on phones.
+- Radius: 10px small, 16px fields and notes (`rounded-md`), 24px cards (`rounded-lg`), 32px hero cards (`rounded-xl`), full pill for buttons, chips and badges.
+- Elevation is flat. Shadows are only used for the cheque itself, toasts and floating menus.
+- Sections alternate dark, cream and lime, joined with `<Divider>` waves from `public/brand/web`.
+- Decorative shapes (`<Shape>`: swooshes, bursts, confetti) sit behind or beside content, never over text. On phones they are usually hidden.
 
-## 4. Spacing, layout, shape
+### Phones
 
-- Base unit 4px. Common steps: 8, 12, 16, 20, 24, 32, 48, 64, 96.
-- Page content max width: **1200px** (`max-w-[1200px]`), centered, `px-5`. Reading text and FAQ: 900px. App pages: `max-w-4xl`. Claim page: `max-w-md`.
-- Section rhythm: 96 to 112px vertical (`py-24` to `py-28`). Sections alternate `paper` and `night`.
-- Radius: **cards and badges 20px**, **buttons, fields, small panels 10px**, circular patches fully round. Nothing larger than 20px.
-- Borders: 1px `sage` on cream, `sage/40` on dark. Cheque uses `night/40`.
-- Dividers between list rows: `divide-sage/50`.
+- Rows of cards become swipeable carousels with a peek of the next card (`.snap-row`), with a "Swipe" hint above.
+- The landing page shows a floating lime "Write a cheque" dock once the hero scrolls away. It hides near the final call to action and the footer.
+- Primary actions stick to the bottom of the screen on long forms (new cheque, claim).
+- The header always fits on one line at 375px: logo plus two 44px pills.
+- No sideways scroll at any width.
 
-## 5. Elevation
+## 5. Components
 
-Only three shadows exist:
+### Buttons
+| Class | Use |
+|---|---|
+| `btn-primary` | The main action. Lime pill, 56px high, bold. |
+| `btn-dark` | Main action on a lime section. |
+| `btn-ghost` / `btn-ghost-light` | Secondary, outlined on light or dark. |
+| `btn-danger` | Cancel and refund. |
+| `btn-sm` / `btn-lg` | 40px and 64px sizes. |
 
-| Name | Value | Use |
-|---|---|---|
-| `shadow-card` | `0 12px 40px rgba(10,7,27,.12)` | Cards on cream |
-| `shadow-cheque` | `0 12px 40px rgba(10,7,27,.28)` | The cheque |
-| `shadow-chip` | `0 8px 24px rgba(10,7,27,.18)` | The floating "Write a cheque" chip |
+A trailing arrow icon nudges right on hover.
 
-Badges, stickers, buttons and text blocks never get a shadow.
+### Fields
+`.field` is 56px high with a 16px radius, a 1.5px border and a lime focus ring. Labels sit above in bold sentence case (`.label`). Errors set `aria-invalid` and point to a help line with `aria-describedby`.
 
-## 6. Components
+### Code entry (`OtpInput`)
+Six boxes, one real input underneath, so paste and phone autofill work. Pasting any text pulls out the digits ("Your code is 482 913" fills all six). Shown with `SentNotice`, which says where the code went: the full email for sign-in, and a masked one for claims (`dcab••••@gmail.com`).
 
-### Buttons (`.btn-*`)
-All buttons: 13px, medium, uppercase, `tracking-[.18em]`, radius 10px, padding `py-3.5 px-7`, `active:scale-[.98]`, focus ring in `night` with an offset, disabled at 50% opacity.
+### Notes and feedback
+- `ErrorNote`, `FailureNote`: red tint, icon, what happened and what to do.
+- `SuccessNote`: lime tint with a tick.
+- `Toast`: dark pill, bottom centre, lime tick ("Link copied").
+- `StatusPill`: small pill per cheque state (Ready to claim, Paid, Cancelled...).
+- `EmptyState`: illustration, one line, one action.
 
-| Class | Look | Use |
-|---|---|---|
-| `.btn-primary` | Meadow fill, `night` text | The one main action per view: "Write a cheque", "Issue cheque", "Claim" |
-| `.btn-ghost` | 1px `night/70` outline, transparent | Secondary: Cancel, Log in |
-| `.btn-danger` | `cedi` outline | Cancel and refund |
-| On dark | Ghost becomes `border-paper text-paper hover:bg-paper/10`; set `focus-visible:ring-offset-night` | Nav and hero |
+### Loading and progress
+- `Skeleton`: shimmering placeholder blocks shaped like the content.
+- `PageLoader`: pulsing lime disc for full-page waits.
+- `DotsLoader`: lime, pink and cream dots for short waits.
+- `ProgressBar`: set or indeterminate.
+- `ProcessingRail`: steps for a payout in flight, always "Cheque opened, On its way, Delivered".
+- `SendingAnim`: small cheques glide into a lime wallet. One simple hop, so it never looks like bridging.
 
-Compact buttons in the nav use `!px-5 !py-2.5`. Only one primary button per screen section.
+### Celebration
+- `SuccessCheck`: the lime disc pops, then the tick draws in.
+- `Burst`: a one-time rain of green banknotes and gold coins over the cheque. Hidden for reduced motion.
 
-### Fields (`.field`, `.label`)
-Radius 10px, 1px `sage/60` border, background `#faf7f1`, `placeholder:text-moss`, focus: `night` border plus a 2px meadow ring. Compact form fields: `!px-3 !py-2.5 !text-sm`. A currency symbol inside an input needs `!pl-8` so digits never sit under it. Validation text sits under the field in 11 to 12px; errors are `cedi` and semibold.
+### Networks
+`NetworkIcon` and `NetworkBadge` draw Stellar, Base and Solana in the brand palette (dark disc, lime mark). The payout address field shows all three with their format hints, lights up the one an address belongs to, and puts its mark inside the field.
 
-### Cards (`.card`)
-Radius 20px, 1px `sage` border, background `#faf7f1`, `shadow-card`. Padding 16 to 32px. List cards lift 2px on hover.
-
-### Status pill (`StatusPill`)
-Pill, 11px, uppercase, `tracking-[.16em]`, ring-inset. Tones: green (Ready to claim, Paid), amber/sun (Funding, pending), blue/river (Paying out), red/cedi (Under review), gray (Cancelled, Expired, Refunded). States and labels live in `STATE_LABEL` in `lib/api.ts`. Never invent labels in a screen.
-
-### States and loading
-
-- **Success** — `SuccessNote` (meadow border, check icon). Full moments (cheque delivered) get a meadow disc with a check plus the stamped cheque.
-- **Failure** — `ErrorNote` for inline errors; `FailureNote` for titled failures (manual payout recovery). Dead cheques get the night disc with a meadow icon on a plain card.
-- **Processing** — `ProcessingRail`: flat meadow step rail (done fills, active pulses, upcoming hollow) used while a payout or escrow redeem is in flight. Short waits use `DotsLoader` (three meadow dots).
-- **Loading layouts** — `Skeleton` blocks shaped like the content they stand in for: a cheque-shaped block on the claim page, `h-[76px]` rows in the cheque list. Never a bare spinner for a full screen.
-- **Sharing** — the share panel offers Copy, WhatsApp (primary), Telegram and Email intents. No SMS.
-
-### Error note (`ErrorNote`)
-10px radius, `cedi/40` border, `cedi/5` fill, `cedi` text. Use `role="alert"`.
+### Wallet and account
+- `WalletButton`: "Connect wallet", or once connected a chip with the network mark, a green dot and the short address. It opens a menu with the full address, Copy address (with a fallback when the clipboard is blocked) and Disconnect.
+- `AccountMenu`: initial and name; opens a menu with the email and Sign out.
+- Both pills are 44px high with the same border, so the header lines up.
 
 ### Logo
-Wordmark "cheque." in the display font, lowercase, with a meadow period. `tone="light"` on dark. No icon, no coin.
+The sencheq wordmark artwork in `public/brand/`. Light version on dark, dark version on light. Do not recolour, stretch or redraw it.
 
-### Nav
-Sticky, 64px, `night` background, no bottom border. Left: logo. Right: ghost "Log in" and primary "Write a cheque", plus the wallet button when connected state exists. No text link row. Footer is `night` with the logo, one line of description and a "Get started" column.
+## 6. The cheque (`ChequePaper`)
 
-### Patch badge (`Patch`)
-120 to 160px circle, `navy` fill, 2.5px `paper` ring, dashed inner ring, a flat icon (star, coin, chat, globe) and curved caption in the display font. Rotated 8 to 10 degrees, gently bobbing, no shadow. Use only when an abstract idea needs a picture. Do not place patches around the hero cheque.
+Drawn at a fixed 720px design width and scaled to fit its container (`ScaleToFit`), so it is always landscape.
 
-### Sticker
-Meadow fill, `night` text, 12px uppercase, sharp corners, rotated 4 to 8 degrees, overlapping its parent by at least 20%.
+- Security-tinted paper with a fine guilloche pattern and an inner border, 24px corners.
+- Top: logo, "Cross-border cheque", cheque number, date.
+- Middle: "Pay to the order of" with the payee in display type, and the amount in a bordered box with the currency code.
+- The amount in words, the memo, and the signature (drawn by the sender, or their name in script).
+- MICR line along the bottom.
+- Stamps: **PAID** (green) and **VOID** (cancelled) land with a short stamp animation.
 
-### Landscape and map art
-Flat shapes in the illustration palette (`navy`, `brand`, `river`, `sun`, `paper`). No gradients, no perspective. Anchors the bottom of dark heroes and claim headers.
-
-## 7. The cheque (`ChequePaper`)
-
-The cheque is the product. Keep it consistent everywhere (landing, new cheque preview, share screen, claim page).
-
-- **Shape:** a long landscape ticket, 720px design width, scaled to fit its container by `ScaleToFit` (up to 1.25x). It never reflows or stacks on small screens.
-- **Surface:** warm cream `#f4efe0`, guilloche wave pattern at 16% opacity, thin inner border, radius 10px, `shadow-cheque`.
-- **Layout, top to bottom:** logo and "Cross-border cheque" left; cheque number (`No. CHQ-XXXXXX`, mono) and date right; "Pay to the order of" with the payee in display type; currency code and a boxed amount on the right; the amount in words on its own line; memo left; signature right; a number strip at the bottom.
-- **Amount in words** (`amountInWords`): spelled out with local units, no fractions. "Five hundred ninety dollars", "One thousand two hundred cedis and fifty pesewas", "Seventy-five thousand naira and one kobo". Blank until an amount is entered.
-- **Cheque number:** `CHQ-` plus 6 characters from `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`. The preview number is the issued number.
-- **Date:** today on the preview, creation date afterwards. Format `13 Nov 2026`.
-- **Signature:** the drawn PNG if present, otherwise the sender's name in script type.
-- **Stamp:** "Paid" in the display font on a meadow block, rotated about -6 degrees, only for settled cheques.
-
-## 8. Screens
+## 7. Screens
 
 ### Landing (`/`)
-Dark hero with the display headline "If you can send a message, you can send money." (second line green), a short sub-line, one primary button, and the cheque below on a cream band. Then: how it works (numbered rows), countries, why, escrow, pricing, FAQ, final green call to action, footer. Dark and cream sections alternate. One idea per section.
+A dark hero with the headline and its pink "money" marker, then the cheque with a chat bubble showing the link being shared. Then, in order:
+1. The chat apps it works with.
+2. How it works: four cards, each with a small product mock.
+3. Countries: a ticker and one card per live corridor.
+4. Why cheques: mixed-size tiles.
+5. Safe by design: a cheque lifecycle card.
+6. Your cheque, your rules: an interactive expiry picker.
+7. FAQ.
+8. The lime call to action.
+9. The footer: slogan ticker, links, a cheque tear-off line and the giant wordmark.
+
+There is no pricing section. The fee is shown before the sender confirms, inside the app.
 
 ### Sender app (`/app`)
-Cream. List of cheques as cards with the payee in display type, mono code, status pill and amount. New cheque: the long cheque preview on top, a compact two-column form below (left: country, name, amount, note, expiry; right: tall signature pad), then the total and the primary button. Share screen: the cheque, then the claim link, copy button and WhatsApp button.
+- **Sign in:** email, then the six-box code with a "Code sent to …" notice.
+- **Dashboard:** greeting, three stat tiles (Waiting, Paid, All cheques) and cheque rows with a coloured initial per state.
+- **New cheque:** live cheque preview, form, signature pad, and a sticky action bar on phones.
+- **Cheque detail:** share panel with a success tick ("Cheque issued"). Delivered cheques get the cash celebration. Cancelled, expired and refunded cheques each get their own explanation.
 
 ### Claim (`/c/[token]`)
-Narrow column. Dark header with the logo and a landscape strip, the cheque overlapping the header edge, a countdown, then one card with one action: Claim, then choose where the money goes.
+1. "Ama sent you ₵500.00" with the amount on the marker, and the cheque.
+2. Claim: email code if the sender added an email, then the payout address step with network detection. Local payout methods show as "Coming soon".
+3. Sending: the sending animation and the three steps.
+4. Success: the cheque large with the PAID stamp and the cash rain, and one slim strip with the amount, network, receipt link and "Send a cheque of your own".
 
-## 9. Motion
+The connected wallet is never filled in automatically. "Use my connected wallet" fills it only when tapped.
 
-- Entrance: `animate-rise` (14px up, fade, 0.6s, `cubic-bezier(.2,.8,.2,1)`), staggered by 60 to 100ms per element in heroes.
-- `animate-float` for the hero cheque only. `animate-bob` for patches. `animate-stamp` for the stamp.
-- Buttons press to 98%. Hover color changes only; no movement except list cards.
-- Always respect `prefers-reduced-motion` (already handled in `globals.css`). New animations must be added to that block.
+## 8. Motion
 
-## 10. Content and voice
+- 150 to 250ms, `cubic-bezier(.2,.8,.2,1)` (`ease-brand`).
+- Content rises in on scroll (`<Reveal>`), and success screens reveal in stages (`.rise-1` to `.rise-4`).
+- Numbers count up once when they scroll into view.
+- Everything respects `prefers-reduced-motion`: loops stop, the cash rain is hidden, and content shows immediately.
 
-- Short, direct, no hype. Headlines make one claim.
-- Tagline: **If you can send a message, you can send money.**
-- Core promise: write a cheque, share the link, whoever holds the link can claim it.
-- Name the amount and the action on buttons: "Claim GH₵500.00", "Issue cheque".
-- Money is shown with its currency symbol and two decimals via `fmtMoney`. Countries: Ghana (GHS, ₵), Nigeria (NGN, ₦), United States (USD, $). Deposits settle in USDC.
-- Never say "blockchain" to the recipient. Say "escrow" and "Stellar" sparingly, in small print.
-- Warn plainly where it matters: anyone holding the link can claim, so send it only to the person it is for.
+## 9. Voice
 
-## 11. Accessibility
+Confident, plain, a little cheeky, always clear about money.
 
-- Text contrast: `night` on `paper` and `paper` on `night` pass AA. Do not use `moss` for text smaller than 14px on cream; use `ink-mute`.
-- Every interactive element has a visible focus ring (built into `.btn` and `.field`).
-- Images and canvases need labels: the signature pad has `aria-label`, the signature image has alt text, decorative SVG art is `aria-hidden`.
-- Forms: every input has a `<label>` with `htmlFor`. Errors use `role="alert"`.
-- Touch targets at least 40px high. Pointer drawing uses `touch-none` on the pad only.
+- Benefit first, then proof. Short sentences.
+- Numbers beat adjectives, and say real timings.
+- Honest about fees and limits. The fee is shown before you confirm.
+- Errors say what happened and what to do, with no exclamation marks.
+- Sentence case in the UI. Avoid emoji in product UI.
+- Keep the plumbing out of view: say "wallet", "claim" and "comes back to you", not escrow, Soroban or bridging.
 
-## 12. Do and don't
+## 10. Accessibility
 
-**Do**
-- Use `.display` for every big heading and `.eyebrow` for kickers.
-- Keep one primary (meadow) button per view.
-- Use cream for content, night for bands, and alternate them.
-- Keep radii at 10px (controls) and 20px (cards).
-- Use the shared components in `ui.tsx` before writing new markup.
+- Contrast meets AA. The focus ring is always visible: 2px lime with a dark gap.
+- Touch targets are at least 44px.
+- Colour is never the only signal: status comes with an icon or words.
+- Decorative art uses `alt=""`. Informative images have alt text.
+- Forms put labels above fields and link errors with `aria-describedby`.
 
-**Don't**
-- No gradients, glass blur, glow or colored shadows.
-- No second accent color, no purple, no blue buttons.
-- No pure white or pure black backgrounds or text.
-- No rounded-full buttons, no corners above 20px on cards.
-- No tall stacked cheque, no emoji as icons (use `lucide-react`).
-- No shadows on badges and stickers.
-- No new fonts, sizes or colors without adding them here and to `tailwind.config.ts`.
+## 11. Link previews and email
 
-## 13. Adding something new
+- **Open Graph:** `public/brand/og.jpg` (1200×630). The site URL comes from `NEXT_PUBLIC_APP_URL`, falling back to Vercel's production domain. Claim links get their own preview: "You have a cheque waiting".
+- **Email** (`packages/notify/src/templates.ts`): 600px tables with inline styles. A dark header with the logo and a pink marker on the last word of the heading, a swoosh band, an illustration, a white body and a lime pill button. Images load from `NEXT_PUBLIC_APP_URL/brand/email/`, so the API needs that set. Without it, emails fall back to a text wordmark.
 
-1. Check this file and `ui.tsx` for an existing pattern.
-2. Use only existing tokens. If a token is missing, add it to `tailwind.config.ts` and document it in section 2.
-3. Build it flat, with the display font for headings and the meadow button for the one action.
-4. Check it at 375px, 768px and 1280px wide.
-5. Update this file in the same change.
+## 12. Adding something new
+
+1. Reuse a component from `ui.tsx` or `Extras.tsx` before writing a new one.
+2. Use the tokens above, not raw hex.
+3. Check it at 375px and on desktop, and with reduced motion on.
+4. Add it to this file if other screens should reuse it.
