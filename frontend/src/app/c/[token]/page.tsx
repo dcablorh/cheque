@@ -294,26 +294,14 @@ export default function ClaimPage() {
             />
           ) : (
             <>
-              <div className="flex items-center gap-3">
-                <DotsLoader className="shrink-0" />
+              <div className="flex flex-col items-center gap-4 text-center">
+                <SendingAnim />
                 <div>
-                  <p className="font-semibold">
-                    {dest === 'stellar' ? 'Sending your money…' : `Bridging to ${chainLabel(dest)}…`}
-                  </p>
-                  <p className="text-sm text-ink-soft">
-                    {dest === 'stellar'
-                      ? 'This usually takes under a minute. You can keep this page open.'
-                      : 'Your money is moving to ${chainLabel(dest)}. Usually under a minute.'}
-                  </p>
+                  <p className="text-lg font-bold">Sending your money…</p>
+                  <p className="text-sm text-ink-soft">This usually takes under a minute. You can keep this page open.</p>
                 </div>
               </div>
-              <ProcessingRail
-                steps={dest === 'stellar' ? ['Cheque opened', 'Delivered'] : ['Cheque opened', 'Arriving on ' + chainLabel(dest), 'Delivered']}
-                active={dest !== 'stellar' && cheque.burnTxHash ? 1 : 0}
-              />
-              {dest !== 'stellar' && cheque.burnTxHash && (
-                <p className="text-xs text-ink-mute">Your money has left. Waiting for it to arrive…</p>
-              )}
+              <ProcessingRail steps={['Cheque opened', 'On its way', 'Delivered']} active={1} />
             </>
           )}
         </div>
