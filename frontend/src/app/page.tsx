@@ -2,6 +2,7 @@ import Link from 'next/link';
 import {
   ArrowRight,
   Check,
+  CircleCheck,
   Lock,
   MessageCircle,
   Plus,
@@ -16,6 +17,7 @@ import { ChequePaper, CorridorMap, Divider, Illustration, Logo, Marker, Shape } 
 import { Flag } from '@/components/Flag';
 import { Reveal } from '@/components/Reveal';
 import { MobileDock } from '@/components/MobileDock';
+import { ControlDemo, CountUp, ScrollBar } from '@/components/Extras';
 
 const CHANNELS = ['WhatsApp', 'Telegram', 'Instagram', 'Messenger', 'iMessage', 'SMS', 'Email'];
 
@@ -118,8 +120,8 @@ const FAQ = [
     a: 'Every cheque has an expiry (24 hours, 48 hours or 7 days, you choose). If it is still unclaimed when it expires, the money comes back to you automatically.',
   },
   {
-    q: 'How much does it cost?',
-    a: 'A flat 1% of the cheque amount, shown before you issue it. The recipient pays nothing to claim.',
+    q: 'Can I add a note or my signature?',
+    a: 'Yes. Add a short note and draw your signature, and both appear on the cheque your recipient opens.',
   },
   {
     q: 'Is the link safe to share in a group chat?',
@@ -141,16 +143,56 @@ function SectionHead({ eyebrow, title, light }: { eyebrow: string; title: React.
   );
 }
 
+/** Tiny product mock for each step, so the steps show the thing rather than describe it. */
+function StepVisual({ i }: { i: number }) {
+  if (i === 0)
+    return (
+      <div className="w-full max-w-[210px] space-y-2 rounded-md bg-white p-3 shadow-[0_0_0_1.5px_rgba(18,35,21,.1)]">
+        <div className="rounded-[10px] border-[1.5px] border-green-900/15 px-3 py-2 text-sm font-bold">Kojo Mensah</div>
+        <div className="flex items-center justify-between rounded-[10px] border-[1.5px] border-green-900 px-3 py-2">
+          <span className="display text-[22px] !leading-none tabular-nums">₵500.00</span>
+          <span className="h-5 w-0.5 animate-pulse-soft bg-green-900" aria-hidden />
+        </div>
+        <div className="rounded-full bg-lime-500 py-2 text-center text-xs font-bold">Issue cheque</div>
+      </div>
+    );
+  if (i === 1)
+    return (
+      <div className="w-full max-w-[220px] space-y-2">
+        <div className="ml-auto w-fit max-w-[90%] rounded-[18px] rounded-br-sm bg-lime-100 px-3 py-2 text-[13px] font-bold">Sent you ₵500.00</div>
+        <div className="ml-auto w-fit max-w-[95%] truncate rounded-[18px] rounded-br-sm bg-white px-3 py-2 font-mono text-[11px] text-green-800">sencheq.com/c/8fK2…</div>
+        <p className="text-right text-[11px] font-bold text-ink-mute">Delivered</p>
+      </div>
+    );
+  if (i === 2)
+    return (
+      <div className="w-full max-w-[210px] rounded-md bg-green-900 p-4 text-center text-cream-100">
+        <p className="text-xs text-cream-100/70">Ama sent you</p>
+        <p className="display text-[34px] !leading-none">₵500.00</p>
+        <div className="mt-3 rounded-full bg-lime-500 py-2 text-xs font-bold text-green-900">Claim ₵500.00</div>
+      </div>
+    );
+  return (
+    <div className="flex flex-col items-center gap-3">
+      <span className="inline-flex items-center gap-2 rounded-full bg-green-900 px-4 py-2.5 text-sm font-bold text-cream-100">
+        <CircleCheck className="h-5 w-5 text-lime-500" aria-hidden /> ₵500.00 delivered
+      </span>
+      <span className="font-mono text-[11px] font-bold text-green-900/70">to your USDC wallet</span>
+    </div>
+  );
+}
+
 export default function Home() {
   return (
     <>
+      <ScrollBar />
       <MobileDock />
       <nav className="on-dark sticky top-0 z-40 bg-green-900 text-cream-100">
         <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-4 px-5">
           <Link href="/" aria-label="sencheq home"><Logo tone="light" /></Link>
           <div className="flex items-center gap-2 sm:gap-6">
             <a href="#how" className="hidden text-[15px] font-semibold hover:text-lime-500 sm:inline">How it works</a>
-            <a href="#pricing" className="hidden text-[15px] font-semibold hover:text-lime-500 sm:inline">Pricing</a>
+            <a href="#control" className="hidden text-[15px] font-semibold hover:text-lime-500 sm:inline">Control</a>
             <a href="#faq" className="hidden text-[15px] font-semibold hover:text-lime-500 sm:inline">FAQ</a>
             <Link href="/app" className="btn-primary btn-sm">Write a cheque</Link>
           </div>
@@ -210,10 +252,17 @@ export default function Home() {
         <p className="mt-3 text-sm font-bold text-ink-mute sm:hidden">Swipe through the steps →</p>
         <ol className="snap-row mt-6 grid gap-5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((s, i) => (
-            <Reveal as="li" key={s.n} delay={i * 90} className={`rounded-lg p-7 ${i === 3 ? 'bg-lime-500 text-green-900' : 'bg-white'}`}>
-              <p className="display text-[64px] !leading-none">{s.n}</p>
-              <h3 className="mt-6 text-2xl font-bold">{s.title}</h3>
-              <p className={`mt-3 text-[15px] ${i === 3 ? 'text-green-900/85' : 'text-ink-mute'}`}>{s.body}</p>
+            <Reveal as="li" key={s.n} delay={i * 90} className={`group flex flex-col overflow-hidden rounded-lg transition duration-200 ease-brand hover:-translate-y-1 ${i === 3 ? 'bg-lime-500 text-green-900' : 'bg-white'}`}>
+              <div className={`m-3 grid h-44 place-items-center overflow-hidden rounded-[20px] p-4 ${i === 3 ? 'bg-lime-400/60' : 'bg-cream-100'}`}>
+                <StepVisual i={i} />
+              </div>
+              <div className="flex flex-1 flex-col p-6 pt-3">
+                <div className="flex items-center gap-3">
+                  <span className={`display grid h-10 w-10 place-items-center rounded-full text-[20px] !leading-none ${i === 3 ? 'bg-green-900 text-lime-500' : 'bg-lime-500 text-green-900'}`}>{i + 1}</span>
+                  <h3 className="text-xl font-bold">{s.title}</h3>
+                </div>
+                <p className={`mt-3 text-[15px] ${i === 3 ? 'text-green-900/85' : 'text-ink-mute'}`}>{s.body}</p>
+              </div>
             </Reveal>
           ))}
         </ol>
@@ -296,19 +345,33 @@ export default function Home() {
       <section id="why" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 pb-24 pt-6">
         <SectionHead eyebrow="Why cheques" title={<>The simplest way<br />to send it home.</>} />
         <p className="mt-3 text-sm font-bold text-ink-mute sm:hidden">Swipe for more →</p>
-        <div className="snap-row mt-6 grid gap-5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((f, i) => (
-            <Reveal key={f.title} delay={(i % 3) * 90} className="overflow-hidden rounded-lg bg-white">
-              <Illustration name={f.art} className="m-3 aspect-[4/3] w-[calc(100%-1.5rem)] rounded-[20px] object-cover" />
-              <div className="p-6">
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-green-900 text-lime-500">
-                  <f.icon className="h-5 w-5" aria-hidden />
-                </span>
-                <h3 className="mt-4 text-xl font-bold">{f.title}</h3>
-                <p className="mt-2 text-[15px] text-ink-mute">{f.body}</p>
-              </div>
-            </Reveal>
-          ))}
+        <div className="snap-row mt-6 grid gap-4 sm:mt-12 sm:grid-cols-2 lg:grid-cols-6">
+          {FEATURES.map((f, i) => {
+            // a bento: wide dark and lime tiles break up the white ones
+            const look = [
+              'lg:col-span-3 bg-green-900 text-cream-100',
+              'lg:col-span-3 bg-white',
+              'lg:col-span-2 bg-white',
+              'lg:col-span-2 bg-lime-500 text-green-900',
+              'lg:col-span-2 bg-white',
+              'lg:col-span-6 bg-green-900 text-cream-100',
+            ][i];
+            const dark = look.includes('green-900 text-cream');
+            const lime = look.includes('lime-500');
+            const wide = i === 0 || i === 5;
+            return (
+              <Reveal key={f.title} delay={(i % 3) * 90} className={`group relative overflow-hidden rounded-lg p-6 transition duration-200 ease-brand hover:-translate-y-1 ${look} ${wide ? 'sm:flex sm:items-center sm:gap-6' : ''}`}>
+                <div className={wide ? 'sm:flex-1' : ''}>
+                  <span className={`grid h-11 w-11 place-items-center rounded-full transition duration-200 group-hover:rotate-[-8deg] group-hover:scale-110 ${dark ? 'bg-lime-500 text-green-900' : lime ? 'bg-green-900 text-lime-500' : 'bg-green-900 text-lime-500'}`}>
+                    <f.icon className="h-5 w-5" aria-hidden />
+                  </span>
+                  <h3 className={`mt-5 font-bold ${wide ? 'display text-[clamp(30px,4vw,44px)] !leading-none' : 'text-2xl'}`}>{f.title}</h3>
+                  <p className={`mt-3 max-w-md text-[15px] ${dark ? 'text-cream-100/80' : lime ? 'text-green-900/85' : 'text-ink-mute'}`}>{f.body}</p>
+                </div>
+                {wide && <Illustration name={f.art} className="mt-5 hidden w-44 shrink-0 rounded-[20px] sm:mt-0 sm:block" />}
+              </Reveal>
+            );
+          })}
         </div>
       </section>
 
@@ -345,12 +408,12 @@ export default function Home() {
           </div>
           <div className="mt-12 grid grid-cols-3 gap-2 sm:mt-16 sm:gap-4">
             {[
-              { k: '1%', v: 'flat fee, shown up front' },
+              { k: '3', v: 'countries live today' },
               { k: '100%', v: 'returned if unclaimed' },
               { k: '0', v: 'apps for the recipient' },
             ].map((s) => (
               <div key={s.v} className="rounded-lg bg-green-700 px-3 py-5 text-center sm:px-6 sm:py-8 sm:text-left">
-                <p className="display text-[clamp(40px,9vw,88px)] !leading-none text-lime-500">{s.k}</p>
+                <p className="display text-[clamp(40px,9vw,88px)] !leading-none text-lime-500"><CountUp to={parseInt(s.k, 10)} suffix={s.k.endsWith("%") ? "%" : ""} /></p>
                 <p className="mt-2 text-xs font-bold text-cream-100/80 sm:mt-3 sm:text-[15px]">{s.v}</p>
               </div>
             ))}
@@ -360,29 +423,28 @@ export default function Home() {
 
       <Divider kind="dark-to-cream" className="-mt-px" />
 
-      {/* pricing */}
-      <section id="pricing" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 pb-24 pt-6">
+      {/* control */}
+      <section id="control" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 pb-24 pt-6">
         <div className="grid items-center gap-12 md:grid-cols-2">
-          <SectionHead eyebrow="Pricing" title={<>One flat fee.<br />No <Marker>surprises.</Marker></>} />
-          <div className="on-dark rounded-xl bg-green-900 p-8 text-cream-100">
-            <p className="display text-[clamp(72px,12vw,120px)] !leading-none text-lime-500">1%</p>
-            <p className="mt-2 text-[15px] text-cream-100/85">of the cheque amount, shown before you issue it.</p>
-            <ul className="mt-6 space-y-3 border-t border-cream-100/15 pt-6 text-[15px]">
+          <div>
+            <SectionHead eyebrow="You decide" title={<>Your cheque,<br />your <Marker>rules.</Marker></>} />
+            <ul className="mt-8 space-y-3 text-[17px]">
               {[
-                'Recipients pay nothing to claim',
-                'No monthly fee, no minimum spend',
-                'You see the exact total before you confirm',
-                'Cancel or let it expire for a refund',
+                'Choose how long it stays open: 24 hours, 48 hours or 7 days',
+                'Add a note and draw your own signature',
+                'Change your mind? Cancel before it is claimed',
+                'Watch it go from sent to paid in real time',
               ].map((t) => (
                 <li key={t} className="flex items-start gap-3">
-                  <Check className="mt-0.5 h-5 w-5 shrink-0 text-lime-500" aria-hidden /> {t}
+                  <span className="mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-lime-500 text-green-900"><Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden /></span> {t}
                 </li>
               ))}
             </ul>
-            <Link href="/app" className="btn-primary mt-8 w-full">
-              Write a cheque <ArrowRight className="h-5 w-5" />
+            <Link href="/app" className="btn-primary mt-8">
+              Try it now <ArrowRight className="h-5 w-5" />
             </Link>
           </div>
+          <ControlDemo />
         </div>
       </section>
 
@@ -407,6 +469,8 @@ export default function Home() {
       {/* final CTA */}
       <section id="start" className="relative overflow-hidden bg-lime-500 text-green-900">
         <Shape name="swoosh-dark" className="absolute -left-20 bottom-0 w-[560px] max-w-none opacity-25" />
+        <Shape name="confetti" className="absolute -right-10 top-0 hidden w-[420px] max-w-none opacity-80 sm:block" />
+        <Shape name="burst-pink" className="absolute left-[8%] top-12 hidden w-20 animate-bob md:block" />
         <div className="relative mx-auto max-w-[1200px] px-5 py-24 text-center">
           <h2 className="display text-[clamp(52px,10vw,128px)]">
             Write your
@@ -450,7 +514,7 @@ export default function Home() {
                 ['How it works', '#how'],
                 ['Countries', '#countries'],
                 ['Why cheques', '#why'],
-                ['Pricing', '#pricing'],
+                ['Your rules', '#control'],
                 ['Questions', '#faq'],
               ].map(([t, h]) => (
                 <li key={h}><a href={h} className="underline-offset-4 hover:text-lime-500 hover:underline">{t}</a></li>

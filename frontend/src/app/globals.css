@@ -288,3 +288,11 @@ body {
     flex-basis: 86%;
   }
 }
+
+/* little things: arrows nudge on hover, links underline slide */
+.btn > svg:last-child:not(:first-child) {
+  transition: transform 0.2s var(--ease);
+}
+.btn:hover > svg:last-child:not(:first-child) {
+  transform: translateX(4px);
+}
