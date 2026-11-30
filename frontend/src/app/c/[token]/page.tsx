@@ -192,13 +192,6 @@ export default function ClaimPage() {
     idem.current = crypto.randomUUID();
   }, [detectedChain, chain]);
 
-  // Autofill address from connected wallet
-  useEffect(() => {
-    if (chain === 'stellar' && walletAddress && !address) {
-      setAddress(walletAddress);
-    }
-  }, [chain, walletAddress, address]);
-
   if (missing) return <Shell><Dead art="state-not-found" icon={XCircle} title="Link not valid" body="This cheque link doesn't exist. Check that you copied the whole link." /></Shell>;
   if (!cheque) {
     return (
@@ -463,14 +456,15 @@ export default function ClaimPage() {
                   </span>
                 )}
               </div>
-              {chain === 'stellar' && !walletAddress && !walletBusy && !addressTouched && (
-                <button type="button" className="mt-2 text-sm font-bold text-brand-700 underline underline-offset-4" onClick={connect}>
-                  Or connect a wallet instead
+              {!addressTouched && (walletAddress ? (
+                <button type="button" className="mt-2 text-sm font-bold text-brand-700 underline underline-offset-4" onClick={() => setAddress(walletAddress)}>
+                  Use my connected wallet ({shortAddress(walletAddress)})
                 </button>
-              )}
-              {chain === 'stellar' && walletAddress && (
-                <p className="mt-2 text-xs text-brand-700" title={walletAddress}>Connected: {shortAddress(walletAddress)}</p>
-              )}
+              ) : !walletBusy ? (
+                <button type="button" className="mt-2 text-sm font-bold text-brand-700 underline underline-offset-4" onClick={connect}>
+                  Or connect a wallet
+                </button>
+              ) : null)}
             </div>
 
             {quote && (
