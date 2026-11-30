@@ -170,10 +170,13 @@ export function Flag({
   code,
   className = '',
   title,
+  round = false,
 }: {
   code: string;
   className?: string;
   title?: string;
+  /** Circle-crop (brand kit chips): size with equal height and width, e.g. `h-8 w-8`. */
+  round?: boolean;
 }) {
   const key = code.toUpperCase();
   const art = FLAGS[key];
@@ -184,10 +187,10 @@ export function Flag({
       role="img"
       aria-label={label}
       title={label}
-      className={`inline-block shrink-0 select-none overflow-hidden rounded-[2px] leading-none ring-1 ring-inset ring-black/20 ${className}`}
+      className={`inline-block shrink-0 select-none overflow-hidden ${round ? 'rounded-full' : 'rounded-[3px]'} leading-none ring-1 ring-inset ring-black/15 ${className}`}
     >
       {art ? (
-        <svg viewBox="0 0 60 40" preserveAspectRatio="none" className="block h-full w-full" aria-hidden focusable="false">
+        <svg viewBox="0 0 60 40" preserveAspectRatio={round ? 'xMidYMid slice' : 'none'} className="block h-full w-full" aria-hidden focusable="false">
           {art}
         </svg>
       ) : (
