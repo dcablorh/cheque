@@ -518,17 +518,17 @@ export default function ClaimPage() {
 function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <div className="min-h-screen">
-      <div className="on-dark relative overflow-hidden bg-green-900 pb-28 pt-5 text-cream-100">
-        <Shape name="swoosh-trio" className="absolute -left-20 -top-4 w-[520px] max-w-none opacity-60" />
+      <div className="on-dark relative overflow-hidden bg-green-900 pb-16 pt-5 text-cream-100 sm:pb-20">
+        <Shape name="swoosh-trio" className="absolute -right-40 -top-24 hidden w-[520px] max-w-none opacity-25 sm:block" />
         <div className="relative z-10 mx-auto flex h-10 max-w-xl items-center justify-between px-5">
           <Logo tone="light" />
           <span className="badge bg-green-700 text-lime-500">
             <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Private link
           </span>
         </div>
-        <Divider kind="dark-to-cream" className="absolute inset-x-0 -bottom-px" />
+        <Divider kind="dark-to-cream" className="absolute inset-x-0 -bottom-[3px]" />
       </div>
-      <main className={`mx-auto -mt-10 px-5 pb-16 ${wide ? "max-w-3xl" : "max-w-xl"}`}>
+      <main className={`mx-auto mt-6 px-5 pb-16 ${wide ? "max-w-3xl" : "max-w-xl"}`}>
         {children}
         <p className="mt-8 text-center text-xs text-ink-mute">sencheq is not a bank. Fees are shown before you confirm.</p>
       </main>

@@ -105,7 +105,10 @@ export interface ChequeServiceDeps {
 function maskEmail(email: string): string {
   const [user, domain] = email.split('@');
   if (!domain) return 'your email';
-  return `${user[0] ?? ''}${'2022'.repeat(Math.min(Math.max(user.length - 1, 3), 6))}@${domain}`;
+  // show the first four letters so people recognise their own inbox: dcab••••@gmail.com
+  const keep = user.length > 5 ? 4 : Math.max(1, user.length - 2);
+  const hidden = Math.min(Math.max(user.length - keep, 3), 5);
+  return `${user.slice(0, keep)}${'•'.repeat(hidden)}@${domain}`;
 }
 
 function maskName(name: string): string {
