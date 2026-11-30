@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Anton, DM_Mono } from 'next/font/google';
+import { DM_Sans, Anton, Archivo_Black, DM_Mono } from 'next/font/google';
 import './globals.css';
 import { WalletProviderWrapper } from '@/components/WalletProviderWrapper';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-// Anton stands in for Deacon (Kikin's display face): black condensed grotesque, one weight.
+const body = DM_Sans({ subsets: ['latin'], variable: '--font-body' });
+// Anton: free stand-in for Deacon, the display face. One weight, caps.
 const display = Anton({ subsets: ['latin'], weight: '400', variable: '--font-display' });
+// Archivo Black: short marketing sub-heads and labels.
+const wide = Archivo_Black({ subsets: ['latin'], weight: '400', variable: '--font-wide' });
 const mono = DM_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono' });
 
 export const metadata: Metadata = {
@@ -31,7 +33,7 @@ export const viewport: Viewport = { themeColor: '#122315', width: 'device-width'
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${display.variable} ${mono.variable}`}>
+    <html lang="en" className={`${body.variable} ${display.variable} ${wide.variable} ${mono.variable}`}>
       <body>
         <WalletProviderWrapper>{children}</WalletProviderWrapper>
       </body>
