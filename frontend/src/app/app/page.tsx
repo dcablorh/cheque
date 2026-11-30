@@ -31,6 +31,7 @@ import {
   Shape,
   Skeleton,
   Spinner,
+  SentNotice,
   StatusPill,
   SuccessCheck,
   SuccessNote,
@@ -38,6 +39,7 @@ import {
 } from '@/components/ui';
 import { COUNTRIES, COUNTRY_LIST, type CountryCode } from '@/lib/countries';
 import { Flag } from '@/components/Flag';
+import { OtpInput } from '@/components/Extras';
 
 const LINKS_KEY = 'cheque.links.v1';
 const readLinks = (): Record<string, string> => {
@@ -200,11 +202,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
           </Link>
 
           <h1 className="display mt-8 text-[clamp(40px,7vw,58px)]">{step === 'email' ? 'Welcome back.' : 'Enter your code.'}</h1>
-          <p className="mt-3 text-ink-soft">
-            {step === 'email'
-              ? 'Sign in with your email. We will send you a one-time code.'
-              : `We sent a 6-digit code to ${email}.`}
-          </p>
+{step === 'email' ? (            <p className="mt-3 text-ink-soft">Sign in with your email. We will send you a one-time code.</p>          ) : (            <div className="mt-5"><SentNotice to={email} again={!!notice} /></div>          )}
 
           {step === 'email' ? (
             <form onSubmit={requestCode} className="mt-8 space-y-5">
@@ -222,15 +220,12 @@ function SignIn({ onDone }: { onDone: () => void }) {
             <form onSubmit={verify} className="mt-8 space-y-5">
               <div>
                 <label className="label" htmlFor="code">6-digit code</label>
-                <input id="code" className="field text-center font-mono text-2xl tracking-[.5em]" inputMode="numeric"
-                  maxLength={6} autoComplete="one-time-code" value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} autoFocus />
+                <OtpInput id="code" value={code} onChange={setCode} autoFocus />
               </div>
               <div>
                 <label className="label" htmlFor="name">Your name <span className="font-normal normal-case text-ink-mute">(first time only)</span></label>
                 <input id="name" className="field" placeholder="Ama Owusu" value={name} onChange={(e) => setName(e.target.value)} />
               </div>
-              {notice && <p className="text-sm font-medium text-brand-700">{notice}</p>}
               <ErrorNote>{error}</ErrorNote>
               <button className="btn-primary w-full" disabled={busy || code.length !== 6}>
                 {busy && <Spinner />} Verify and continue
@@ -343,13 +338,29 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
         <>
           <div className="mt-8 flex flex-col gap-4 sm:mt-10 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h1 className="display text-[clamp(40px,6vw,60px)]">Your cheques</h1>
+              <p className="eyebrow text-brand-700">Hi {(s?.name ?? 'there').split(' ')[0]}</p>
+              <h1 className="display mt-1 text-[clamp(40px,6vw,60px)]">Your cheques</h1>
               <p className="mt-1 text-sm text-ink-soft">Everything you have sent, and where it stands.</p>
             </div>
             <button className="btn-primary hidden sm:inline-flex" onClick={() => setView('new')} disabled={!!config && !config.chainEnabled}>
               <Plus className="h-4 w-4" /> New cheque
             </button>
           </div>
+
+          {cheques && cheques.length > 0 && (
+            <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-4">
+              {[
+                { k: 'Waiting', v: cheques.filter((c) => ['ACTIVE', 'CLAIMING', 'PENDING_FUNDING'].includes(c.state)).length, cls: 'bg-lime-500 text-green-900' },
+                { k: 'Paid', v: cheques.filter((c) => c.state === 'SETTLED').length, cls: 'bg-green-900 text-cream-100' },
+                { k: 'All cheques', v: cheques.length, cls: 'bg-white' },
+              ].map((t) => (
+                <div key={t.k} className={`rounded-lg px-4 py-3 sm:px-5 sm:py-4 ${t.cls}`}>
+                  <p className="display text-[34px] !leading-none tabular-nums sm:text-[44px]">{t.v}</p>
+                  <p className="mt-1 text-xs font-bold opacity-80 sm:text-sm">{t.k}</p>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="mt-6 space-y-3">
             <ErrorNote>{error}</ErrorNote>
@@ -375,20 +386,32 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
                 />
               </div>
             )}
-            {cheques?.map((c) => (
-              <button key={c.id} onClick={() => setView({ shared: c.id })}
-                className="card flex w-full flex-wrap items-center gap-x-4 gap-y-3 p-4 text-left transition hover:-translate-y-0.5 hover:border-night/30 sm:flex-nowrap sm:p-5">
-                <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
-                  <p className="truncate display text-[28px]">{c.payeeName}</p>
-                  <p className="mt-1 truncate font-mono text-xs text-ink-mute">
-                    {c.publicCode} · {['ACTIVE', 'CLAIMING'].includes(c.state) ? timeLeft(c.expiresAt) : fmtDate(c.createdAt)}
-                  </p>
-                </div>
-                <StatusPill state={c.state} />
-                <p className="ml-auto text-right display text-[32px] tabular-nums sm:ml-0 sm:min-w-24">{fmtMoney(c.amount, c.currency)}</p>
-                <ChevronRight className="hidden h-4 w-4 text-ink-mute sm:block" />
-              </button>
-            ))}
+            {cheques?.map((c) => {
+              const tone = ['ACTIVE', 'CLAIMING'].includes(c.state)
+                ? 'bg-lime-500 text-green-900'
+                : c.state === 'SETTLED'
+                  ? 'bg-green-900 text-lime-500'
+                  : ['CANCELLED', 'EXPIRED', 'REFUNDED', 'REFUNDING'].includes(c.state)
+                    ? 'bg-cream-200 text-ink-mute'
+                    : 'bg-warning-100 text-[#7A5600]';
+              return (
+                <button key={c.id} onClick={() => setView({ shared: c.id })}
+                  className="card group flex w-full flex-wrap items-center gap-x-4 gap-y-3 p-4 text-left transition duration-200 ease-brand hover:-translate-y-0.5 hover:border-green-900/30 sm:flex-nowrap sm:p-5">
+                  <span aria-hidden className={`display grid h-12 w-12 shrink-0 place-items-center rounded-full text-[22px] !leading-none ${tone}`}>
+                    {c.payeeName.trim().charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1 basis-[calc(100%-4rem)] sm:basis-auto">
+                    <p className="truncate display text-[28px]">{c.payeeName}</p>
+                    <p className="mt-1 truncate font-mono text-xs text-ink-mute">
+                      {c.publicCode} · {['ACTIVE', 'CLAIMING'].includes(c.state) ? timeLeft(c.expiresAt) : fmtDate(c.createdAt)}
+                    </p>
+                  </div>
+                  <StatusPill state={c.state} />
+                  <p className="ml-auto text-right display text-[32px] tabular-nums sm:ml-0 sm:min-w-24">{fmtMoney(c.amount, c.currency)}</p>
+                  <ChevronRight className="hidden h-4 w-4 text-ink-mute transition duration-200 group-hover:translate-x-1 sm:block" aria-hidden />
+                </button>
+              );
+            })}
           </div>
           <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:hidden">
             <button className="btn-primary pointer-events-auto w-full shadow-toast" onClick={() => setView('new')} disabled={!!config && !config.chainEnabled}>

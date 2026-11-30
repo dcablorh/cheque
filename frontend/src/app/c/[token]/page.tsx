@@ -15,8 +15,9 @@ import {
   type DestinationChain,
 } from '@/lib/api';
 import { COUNTRIES, type CountryCode } from '@/lib/countries';
-import { ChequePaper, Divider, DotsLoader, ErrorNote, FailureNote, Illustration, Logo, ProcessingRail, Shape, Skeleton, Spinner, SuccessCheck } from '@/components/ui';
+import { ChequePaper, Divider, DotsLoader, ErrorNote, FailureNote, Illustration, Logo, Marker, SentNotice, ProcessingRail, Shape, Skeleton, Spinner, SuccessCheck } from '@/components/ui';
 import { useWallet, shortAddress } from '@/lib/wallet';
+import { OtpInput } from '@/components/Extras';
 
 interface PublicCheque {
   publicCode: string;
@@ -96,6 +97,7 @@ export default function ClaimPage() {
   const [otp, setOtp] = useState('');
   const [sessionToken, setSessionToken] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [sentTo, setSentTo] = useState('');
   const idem = useRef('');
   const { address: walletAddress, connect, busy: walletBusy } = useWallet();
 
@@ -319,6 +321,7 @@ export default function ClaimPage() {
   return (
     <Shell>
       <div className="animate-rise space-y-5">
+<h1 className="display text-center text-[clamp(34px,8vw,52px)] !leading-[1.1]">          {cheque.senderFirstName ?? 'Someone'} sent you <Marker>{fmtMoney(cheque.amount, cheque.currency)}</Marker>        </h1>
         {paper}
         <p className="flex items-center justify-center gap-2 text-sm font-bold text-ink-mute">
           <Clock className="h-4 w-4" aria-hidden /> {timeLeft(cheque.expiresAt)}
@@ -335,7 +338,8 @@ export default function ClaimPage() {
             <ErrorNote>{error}</ErrorNote>
             <button className="btn-primary sticky bottom-4 z-10 w-full shadow-toast sm:static sm:shadow-none" disabled={busy} onClick={() => run(async () => {
               try {
-                const res = await publicApi.post<{ skipped?: boolean }>(`/claim/${token}/otp/send`, {});
+                const res = await publicApi.post<{ skipped?: boolean; sentTo?: string }>(`/claim/${token}/otp/send`, {});
+                if (res.sentTo) setSentTo(res.sentTo);
                 if (res.skipped) {
                   setStep('destination');
                   return;
@@ -366,19 +370,19 @@ export default function ClaimPage() {
           }} className="card space-y-5 p-6">
             <div>
               <h2 className="display text-[clamp(28px,4.5vw,36px)]">Verify your email</h2>
-              <p className="mt-1 text-sm text-ink-soft">Enter the 6-digit code we sent to your email.</p>
+              <SentNotice to={sentTo} />
             </div>
             <div>
               <label className="label" htmlFor="otp">Verification code</label>
-              <input id="otp" className="field font-mono text-lg tracking-widest" placeholder="000000" inputMode="numeric" maxLength={6}
-                value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+              <OtpInput id="otp" value={otp} onChange={setOtp} autoFocus />
             </div>
             <ErrorNote>{error}</ErrorNote>
             <button className="btn-primary w-full" disabled={busy || otp.length !== 6}>
               {busy && <Spinner />} Verify
             </button>
             <button type="button" className="w-full text-sm text-ink-mute underline" disabled={busy} onClick={() => run(async () => {
-              await publicApi.post(`/claim/${token}/otp/send`, {});
+              const again = await publicApi.post<{ sentTo?: string }>(`/claim/${token}/otp/send`, {});
+              if (again.sentTo) setSentTo(again.sentTo);
               setOtpSent(true);
             })}>Resend code</button>
           </form>

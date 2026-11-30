@@ -1,5 +1,5 @@
 import { ScaleToFit } from './ScaleToFit';
-import { CircleCheck, Loader2, XCircle } from 'lucide-react';
+import { CircleCheck, Loader2, Mail, XCircle } from 'lucide-react';
 import { STATE_LABEL } from '@/lib/api';
 import { amountInWords } from '@/lib/words';
 
@@ -490,5 +490,20 @@ export function ChequePaper(props: {
       )}
     </div>
     </ScaleToFit>
+  );
+}
+
+/** "Code sent to h•••••@gmail.com": confirms where the one-time code went, so people know which inbox to open. */
+export function SentNotice({ to, again }: { to?: string; again?: boolean }) {
+  return (
+    <div role="status" className="flex items-start gap-3 rounded-md bg-lime-100 px-4 py-3.5 text-green-800">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-lime-500 text-green-900">
+        <Mail className="h-[18px] w-[18px]" aria-hidden />
+      </span>
+      <p className="min-w-0 text-[15px] leading-snug">
+        <span className="font-bold">{again ? 'Sent again.' : 'Code sent.'}</span> We emailed a 6-digit code to{' '}
+        <span className="break-all font-bold">{to || 'your email'}</span>. It can take a minute, and check spam if you do not see it.
+      </p>
+    </div>
   );
 }
