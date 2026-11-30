@@ -558,3 +558,25 @@ export function Burst({ notes = 16, coins = 9 }: { notes?: number; coins?: numbe
   );
 }
 
+/**
+ * "Your money is on its way": little cheques slide into a wallet, which pulses as each one lands.
+ * Deliberately one simple hop (no chains, no hops, no bridge) so it reads as a single send.
+ */
+export function SendingAnim() {
+  const card = 'absolute left-1/2 top-1/2 -mt-5 -ml-14 h-10 w-28 rounded-md border-[1.5px] border-green-900/25 bg-cream-100 animate-fly';
+  return (
+    <div role="status" aria-label="Sending your money" className="relative mx-auto h-28 w-full max-w-[280px]">
+      <span aria-hidden className="absolute left-0 top-1/2 h-1 w-10 -translate-y-1/2 rounded bg-green-900/10" />
+      {[0, 0.55, 1.1].map((d) => (
+        <span key={d} aria-hidden className={card} style={{ animationDelay: `${d}s` }}>
+          <span className="absolute left-2 top-2 h-1.5 w-12 rounded bg-green-900/20" />
+          <span className="absolute bottom-2 right-2 h-3 w-8 rounded-sm bg-lime-500" />
+        </span>
+      ))}
+      <span aria-hidden className="absolute right-3 top-1/2 grid h-16 w-16 -translate-y-1/2 animate-ring-pulse place-items-center rounded-full bg-lime-500 text-green-900">
+        <Wallet className="h-7 w-7" />
+      </span>
+    </div>
+  );
+}
+

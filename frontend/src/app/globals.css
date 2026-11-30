@@ -318,3 +318,17 @@ body {
   .rise-1, .rise-2, .rise-3, .rise-4 { animation: none; }
 }
 
+/* sending: cheques glide into the wallet and shrink away */
+.animate-fly {
+  animation: fly 1.8s var(--ease) infinite;
+  opacity: 0;
+}
+@keyframes fly {
+  0% { opacity: 0; transform: translateX(-120px) rotate(-6deg); }
+  20% { opacity: 1; }
+  70% { opacity: 1; transform: translateX(70px) rotate(0) scale(0.55); }
+  100% { opacity: 0; transform: translateX(96px) scale(0.2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-fly { animation: none; opacity: 1; transform: translateX(10px); }
+}
