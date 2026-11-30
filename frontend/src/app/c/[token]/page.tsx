@@ -443,35 +443,66 @@ export default function ClaimPage() {
                 </div>
               </div>
 
-            <div className="flex items-center gap-3 rounded-md border border-ink/10 bg-ink/[.03] p-3.5 opacity-70">
-              <Smartphone className="h-5 w-5 shrink-0 text-ink-mute" aria-hidden />
-              <p className="text-sm">
-                <span className="font-semibold">{COUNTRIES[cheque.corridor ?? 'GH'].localRail}</span>
-                <span className="text-ink-mute"> — cash-out coming soon. USDC wallets work today.</span>
-              </p>
+              <div id="addr-help" className="mt-2 min-h-[24px] text-sm" aria-live="polite">
+                {!addressTouched ? (
+                  <span className="text-ink-mute">
+                    e.g. <span className="font-mono text-xs">{NETWORKS.stellar.example}</span>, <span className="font-mono text-xs">{NETWORKS.base.example}</span> or <span className="font-mono text-xs">{NETWORKS.solana.example}</span>
+                  </span>
+                ) : !detectedChain ? (
+                  <span className="font-bold text-cedi">That does not look like a wallet address. Check it and try again.</span>
+                ) : bridgingBlocked ? (
+                  <span className="font-bold text-[#7A5600]">{NETWORKS[detectedChain].name} payouts are not available right now. Use a different wallet address.</span>
+                ) : (
+                  <span className="flex flex-wrap items-center gap-2 text-ink-soft">
+                    <NetworkBadge id={detectedChain} />
+                    {detectedChain === 'stellar'
+                      ? 'Recognised. It must already be set up to hold USDC.'
+                      : detectedChain === 'base'
+                        ? 'Recognised. No gas needed: the network fee comes out of the amount.'
+                        : 'Recognised. Use your wallet address, not a token account.'}
+                  </span>
+                )}
+              </div>
+              {chain === 'stellar' && !walletAddress && !walletBusy && !addressTouched && (
+                <button type="button" className="mt-2 text-sm font-bold text-brand-700 underline underline-offset-4" onClick={connect}>
+                  Or connect a wallet instead
+                </button>
+              )}
+              {chain === 'stellar' && walletAddress && (
+                <p className="mt-2 text-xs text-brand-700" title={walletAddress}>Connected: {shortAddress(walletAddress)}</p>
+              )}
             </div>
 
             {quote && (
-              <div className="rounded-md border border-ink/10 bg-paper p-4 text-sm">
-                {chain === 'stellar' ? (
-                  <p>You will receive <span className="font-semibold">{quote.amountUsdc} USDC</span>.</p>
-                ) : (
-                  <>
-                    <p>You will receive about <span className="font-semibold">{quote.netUsdc} USDC</span> on {chainLabel(chain)}.</p>
-                    <p className="mt-1 text-xs text-ink-mute">
-                      Network fee: {quote.feeUsdc} USDC
-                      {quote.includeRecipientSetup ? ' (includes Solana token-account setup)' : ''}
-                    </p>
-                  </>
+              <div className="rounded-md bg-cream-100 p-4 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-ink-soft">You will receive</span>
+                  <span className="display text-[28px] !leading-none">{chain === 'stellar' ? quote.amountUsdc : quote.netUsdc} USDC</span>
+                </div>
+                {chain !== 'stellar' && (
+                  <p className="mt-2 flex items-center justify-between text-xs text-ink-mute">
+                    <span>Network fee{quote.includeRecipientSetup ? ' (includes token account setup)' : ''}</span>
+                    <span className="font-bold">{quote.feeUsdc} USDC</span>
+                  </p>
                 )}
               </div>
             )}
-            {quoteError && chain !== 'stellar' && <p className="text-xs text-cedi">{quoteError}</p>}
-            {netTooLow && (
-              <p className="text-xs font-semibold text-cedi">
-                After the forwarding fee this would deliver less than {quote.minNetUsdc} USDC. Try a different wallet address instead.
+            {quoteError && chain !== 'stellar' && <p className="text-xs font-bold text-cedi">{quoteError}</p>}
+            {netTooLow && quote && (
+              <p className="text-xs font-bold text-cedi">
+                After the network fee this would deliver less than {quote.minNetUsdc} USDC. Try a different wallet address instead.
               </p>
             )}
+
+            {/* local payout methods: shown now so people know they are coming */}
+            <div className="rounded-md border-[1.5px] border-dashed border-green-900/20 p-3.5">
+              <p className="text-xs font-bold uppercase tracking-[.1em] text-ink-mute">Local payout</p>
+              <div className="mt-2 flex items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-cream-200"><Smartphone className="h-5 w-5 text-ink-mute" aria-hidden /></span>
+                <p className="min-w-0 flex-1 text-sm font-bold">{COUNTRIES[cheque.corridor ?? 'GH'].localRail}</p>
+                <span className="badge bg-cream-200 text-ink-mute">Coming soon</span>
+              </div>
+            </div>
 
             <ErrorNote>{error}</ErrorNote>
             <button className="btn-primary w-full" disabled={busy || !addressValid || netTooLow || bridgingBlocked}>
