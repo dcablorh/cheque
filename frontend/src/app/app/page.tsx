@@ -859,22 +859,35 @@ function SharePanel({
         </div>
       )}
       {cheque.state === 'SETTLED' && (
-        <SuccessNote className="mt-5">
-          <span className="font-bold">Delivered.</span> {cheque.payeeName} has been X
-          {payout?.explorerUrl && (
-            <>
-              {' '}
-              <a
-                href={payout.explorerUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-brand-700 underline underline-offset-4"
-              >
-                View receipt <ExternalLink className="h-3.5 w-3.5" />
+        <div className="relative mt-5">
+          <Burst notes={12} coins={7} />
+          <div className="card space-y-3 p-6 text-center" role="status">
+            <SuccessCheck className="mx-auto h-20 w-20" />
+            <p className="eyebrow text-brand-700">Delivered</p>
+            <h2 className="display text-[clamp(30px,6vw,44px)] !leading-none">{cheque.payeeName} has been paid</h2>
+            <p className="mx-auto max-w-sm text-sm text-ink-soft">
+              {fmtMoney(cheque.amount, cheque.currency)} reached {cheque.payeeName.split(' ')[0]}{payout && destLabel ? ` on ${destLabel}` : ''}. Nothing more for you to do.
+            </p>
+            {payout?.explorerUrl && (
+              <a href={payout.explorerUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 underline underline-offset-4">
+                View receipt <ExternalLink className="h-3.5 w-3.5" aria-hidden />
               </a>
-            </>
-          )}
-        </SuccessNote>
+            )}
+          </div>
+        </div>
+      )}
+      {['CANCELLED', 'EXPIRED', 'REFUNDING', 'REFUNDED'].includes(cheque.state) && (
+        <div className="card mt-5 p-6 text-center" role="status">
+          <Illustration name="state-empty-transactions" className="mx-auto h-32 w-auto" />
+          <h2 className="display mt-2 text-[clamp(28px,5vw,36px)]">{cheque.state === 'CANCELLED' ? 'Cheque cancelled' : cheque.state === 'REFUNDED' ? 'Money returned' : 'Coming back to you'}</h2>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-ink-soft">
+            {cheque.state === 'CANCELLED'
+              ? 'You cancelled this cheque. The money is on its way back to you.'
+              : cheque.state === 'REFUNDED'
+                ? 'This cheque was not claimed in time, so the full amount has been returned to you.'
+                : 'This cheque was not claimed in time. The money is being returned to you now.'}
+          </p>
+        </div>
       )}
       <p className="mt-6 text-center text-xs text-ink-mute">
         <button onClick={onRefresh} className="inline-flex items-center gap-1 underline"><RefreshCw className="h-3 w-3" />Refresh</button>
