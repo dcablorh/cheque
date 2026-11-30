@@ -86,11 +86,18 @@ export function OtpInput({
         className="absolute inset-0 h-full w-full cursor-text bg-transparent text-transparent caret-transparent opacity-0"
         inputMode="numeric"
         pattern="[0-9]*"
-        maxLength={length}
         autoComplete="one-time-code"
         autoFocus={autoFocus}
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, length))}
+        onPaste={(e) => {
+          // pull the digits out of whatever was copied ("Your code is 482 913" works too)
+          const digits = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, length);
+          if (digits) {
+            e.preventDefault();
+            onChange(digits);
+          }
+        }}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
       />
