@@ -97,7 +97,7 @@ function wrap(opts: WrapperOptions): string {
   <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="${PAPER}" style="background:${PAPER};">
     <tr>
       <td align="center" style="padding:24px 12px;">
-        <table role="presentation" class="w" cellpadding="0" cellspacing="0" border="0" width="600" style="width:600px;max-width:600px;">
+        <table role="presentation" class="w" cellpadding="0" cellspacing="0" border="0" width="600" style="width:600px;max-width:600px;border-collapse:collapse;">
           <tr>
             <td class="p" bgcolor="${INK}" style="background-color:${INK};border-radius:28px 28px 0 0;padding:28px 40px;">${logo}</td>
           </tr>
