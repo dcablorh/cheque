@@ -1,5 +1,5 @@
 import { ScaleToFit } from './ScaleToFit';
-import { CircleCheck, Loader2, Mail, XCircle } from 'lucide-react';
+import { CircleCheck, Loader2, Mail, Wallet, XCircle } from 'lucide-react';
 import { STATE_LABEL } from '@/lib/api';
 import { amountInWords } from '@/lib/words';
 
@@ -502,8 +502,9 @@ export function SentNotice({ to, again }: { to?: string; again?: boolean }) {
       </span>
       <p className="min-w-0 text-[15px] leading-snug">
         <span className="font-bold">{again ? 'Sent again.' : 'Code sent.'}</span> We emailed a 6-digit code to{' '}
-        <span className="break-all font-bold">{to || 'your email'}</span>. It can take a minute, and check spam if you do not see it.
+        <span className="mt-0.5 block font-bold [overflow-wrap:anywhere]">{to || "your email"}</span>It can take a minute, and check spam if you do not see it.
       </p>
     </div>
   );
 }
+
