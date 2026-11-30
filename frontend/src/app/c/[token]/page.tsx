@@ -2,7 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ExternalLink, Clock, Lock, ShieldCheck, Smartphone, Wallet, XCircle } from 'lucide-react';
+import { Check, ClipboardPaste, ExternalLink, Clock, Lock, X, ShieldCheck, Smartphone, Wallet, XCircle } from 'lucide-react';
 import {
   ApiError,
   detectDestinationChain,
@@ -15,7 +15,7 @@ import {
   type DestinationChain,
 } from '@/lib/api';
 import { COUNTRIES, type CountryCode } from '@/lib/countries';
-import { ChequePaper, Divider, DotsLoader, ErrorNote, FailureNote, Illustration, Logo, Marker, SentNotice, ProcessingRail, Shape, Skeleton, Spinner, SuccessCheck } from '@/components/ui';
+import { ChequePaper, Divider, DotsLoader, ErrorNote, Burst, FailureNote, Illustration, Logo, Marker, NETWORKS, NetworkBadge, NetworkIcon, type NetworkId, SendingAnim, SentNotice, ProcessingRail, Shape, Skeleton, Spinner, SuccessCheck } from '@/components/ui';
 import { useWallet, shortAddress } from '@/lib/wallet';
 import { OtpInput } from '@/components/Extras';
 
@@ -237,25 +237,38 @@ export default function ClaimPage() {
       : `View receipt on ${chainLabel(cheque.destinationChain)}`;
 
   if (cheque.state === 'SETTLED') {
+    const net = cheque.netUsdc ? `${cheque.netUsdc} USDC` : fmtMoney(cheque.amount, cheque.currency);
+    const toNet: NetworkId | null = cheque.destinationChain ?? 'stellar';
     return (
-      <Shell>
-        <ChequePaper currency={cheque.currency} amountValue={cheque.amount} amount={fmtMoney(cheque.amount, cheque.currency)} payee={cheque.payeeFullName ?? cheque.payee} from={cheque.senderFirstName} signature={cheque.signature} date={dateLabel(cheque)} note={cheque.note} code={cheque.publicCode} stamp="Paid" />
-        <div className="card mt-5 animate-rise space-y-4 p-7 text-center" role="status">
-          <SuccessCheck className="mx-auto h-24 w-24" />
-          <h1 className="display text-[clamp(36px,6vw,52px)]">{cheque.netUsdc ? `${cheque.netUsdc} USDC delivered` : `${fmtMoney(cheque.amount, cheque.currency)} delivered`}</h1>
-          <p className="break-all text-sm text-ink-soft">
-            Sent to {chainLabel(cheque.destinationChain)} <span className="font-mono text-xs">{cheque.destination}</span>
-          </p>
-          {cheque.feeUsdc && cheque.destinationChain && cheque.destinationChain !== 'stellar' && (
-            <p className="text-xs text-ink-mute">Forwarding fee: {cheque.feeUsdc} USDC</p>
-          )}
-          {receiptHref && (
-            <a className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 underline underline-offset-4"
-              target="_blank" rel="noreferrer"
-              href={receiptHref}>
-              {receiptLabel} <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          )}
+      <Shell wide>
+        {/* the cheque is the hero: big, centred, with the cash falling over it */}
+        <div className="relative">
+          <Burst />
+          <div className="rise-1 mx-auto max-w-[900px] [filter:drop-shadow(0_24px_40px_rgba(11,26,15,.28))]">
+            <ChequePaper currency={cheque.currency} amountValue={cheque.amount} amount={fmtMoney(cheque.amount, cheque.currency)} payee={cheque.payeeFullName ?? cheque.payee} from={cheque.senderFirstName} signature={cheque.signature} date={dateLabel(cheque)} note={cheque.note} code={cheque.publicCode} stamp="Paid" />
+          </div>
+        </div>
+
+        {/* everything else shrinks to one calm strip */}
+        <div className="rise-3 mx-auto mt-6 max-w-xl rounded-lg bg-white p-4 sm:p-5" role="status">
+          <div className="flex items-center gap-4">
+            <SuccessCheck className="h-12 w-12 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-bold leading-tight">It is yours: {net}</p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
+                {toNet && <NetworkBadge id={toNet} className="!py-0.5 !text-xs" />}
+                <span className="font-mono text-xs">{cheque.destination ? `${cheque.destination.slice(0, 6)}…${cheque.destination.slice(-4)}` : ''}</span>
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-green-900/10 pt-3">
+            {receiptHref ? (
+              <a className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 underline underline-offset-4" target="_blank" rel="noreferrer" href={receiptHref}>
+                {receiptLabel} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              </a>
+            ) : <span />}
+            <a href="/app" className="btn-dark btn-sm">Send a cheque of your own</a>
+          </div>
         </div>
       </Shell>
     );
@@ -476,7 +489,7 @@ export default function ClaimPage() {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <div className="min-h-screen">
       <div className="on-dark relative overflow-hidden bg-green-900 pb-28 pt-5 text-cream-100">
@@ -489,7 +502,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         </div>
         <Divider kind="dark-to-cream" className="absolute inset-x-0 -bottom-px" />
       </div>
-      <main className="mx-auto -mt-10 max-w-xl px-5 pb-16">
+      <main className={`mx-auto -mt-10 px-5 pb-16 ${wide ? "max-w-3xl" : "max-w-xl"}`}>
         {children}
         <p className="mt-8 text-center text-xs text-ink-mute">sencheq is not a bank. Fees are shown before you confirm.</p>
       </main>
