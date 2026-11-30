@@ -580,3 +580,45 @@ export function SendingAnim() {
   );
 }
 
+/* -------------------------------------------------------------------------- networks */
+
+export type NetworkId = 'stellar' | 'base' | 'solana';
+
+export const NETWORKS: Record<NetworkId, { name: string; hint: string; example: string }> = {
+  stellar: { name: 'Stellar', hint: 'Starts with G', example: 'GA7K…Q2LM' },
+  base: { name: 'Base', hint: 'Starts with 0x', example: '0x71C…9a3F' },
+  solana: { name: 'Solana', hint: '32 to 44 characters', example: '7xKX…gAsU' },
+};
+
+/** A round mark per network, drawn in the brand palette so the three read as a family. */
+export function NetworkIcon({ id, className = 'h-6 w-6' }: { id: NetworkId; className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} role="img" aria-label={NETWORKS[id].name}>
+      <circle cx="16" cy="16" r="16" fill="#122315" />
+      {id === 'stellar' && <path d="M16 6.5l2.3 7.2L25.5 16l-7.2 2.3L16 25.5l-2.3-7.2L6.5 16l7.2-2.3z" fill="#4ED44A" />}
+      {id === 'base' && (
+        <>
+          <circle cx="16" cy="16" r="9" fill="#4ED44A" />
+          <rect x="15" y="14.4" width="11" height="3.2" fill="#122315" />
+        </>
+      )}
+      {id === 'solana' && (
+        <>
+          <path d="M10.5 9h14l-3 3.6h-14z" fill="#4ED44A" />
+          <path d="M7.5 14.2h14l3 3.6h-14z" fill="#4ED44A" />
+          <path d="M10.5 19.4h14l-3 3.6h-14z" fill="#4ED44A" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/** Pill with the network mark and name. */
+export function NetworkBadge({ id, className = '' }: { id: NetworkId; className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-2 rounded-full bg-green-900 py-1 pl-1 pr-3 text-sm font-bold text-cream-100 ${className}`}>
+      <NetworkIcon id={id} className="h-6 w-6" />
+      {NETWORKS[id].name}
+    </span>
+  );
+}
