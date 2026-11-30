@@ -6,6 +6,7 @@ import {
   MessageCircle,
   Plus,
   RotateCcw,
+  Scissors,
   ShieldCheck,
   Smartphone,
   Wallet,
@@ -419,26 +420,71 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className="on-dark bg-green-900 pb-20 text-cream-100 sm:pb-0">
-        <div className="mx-auto grid max-w-[1200px] gap-10 px-5 py-12 md:grid-cols-[1.4fr_1fr]">
-          <div>
-            <Logo tone="light" />
-            <p className="mt-4 max-w-xs text-[15px] text-cream-100/75">
-              Cross-border digital cheques. Send a link, get paid.
-            </p>
-          </div>
-          <div>
-            <p className="eyebrow text-cream-100/60">Get started</p>
-            <ul className="mt-4 space-y-2 text-[15px]">
-              <li><Link href="/app" className="underline underline-offset-4 hover:text-lime-500">Write a cheque</Link></li>
-            </ul>
+      <footer className="on-dark relative overflow-hidden bg-green-900 pb-0 text-cream-100">
+        {/* slogan ticker */}
+        <div aria-hidden className="overflow-hidden bg-lime-500 py-3 text-green-900 sm:py-4">
+          <div className="marquee-track">
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className="display flex shrink-0 items-center gap-5 pr-5 text-[22px] !leading-none sm:text-[30px]">
+                <span>If you can send a message, you can send money</span>
+                <Shape name="burst-pink" className="h-6 w-6 sm:h-8 sm:w-8" />
+              </span>
+            ))}
           </div>
         </div>
-        <div className="border-t border-cream-100/15">
-          <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3 px-5 py-5 text-xs text-cream-100/60">
-            <span>sencheq sends cross-border cheques. It is not a bank. Fees are shown before you confirm.</span>
-            <span>© sencheq</span>
+
+        <div className="mx-auto grid max-w-[1200px] gap-12 px-5 pb-10 pt-14 md:grid-cols-[1.3fr_1fr_1fr]">
+          <div>
+            <Link href="/" aria-label="sencheq home"><Logo tone="light" /></Link>
+            <p className="mt-5 max-w-xs text-[17px] text-cream-100/85">
+              Write a cheque. Send the link. They choose where the money goes.
+            </p>
+            <Link href="/app" className="btn-primary mt-6">
+              Write a cheque <ArrowRight className="h-5 w-5" aria-hidden />
+            </Link>
           </div>
+          <nav aria-label="Explore">
+            <p className="eyebrow text-lime-500">Explore</p>
+            <ul className="mt-4 space-y-3 text-[17px] font-semibold">
+              {[
+                ['How it works', '#how'],
+                ['Countries', '#countries'],
+                ['Why cheques', '#why'],
+                ['Pricing', '#pricing'],
+                ['Questions', '#faq'],
+              ].map(([t, h]) => (
+                <li key={h}><a href={h} className="underline-offset-4 hover:text-lime-500 hover:underline">{t}</a></li>
+              ))}
+            </ul>
+          </nav>
+          <nav aria-label="Get started">
+            <p className="eyebrow text-lime-500">Get started</p>
+            <ul className="mt-4 space-y-3 text-[17px] font-semibold">
+              <li><Link href="/app" className="underline-offset-4 hover:text-lime-500 hover:underline">Sign in</Link></li>
+              <li><Link href="/app" className="underline-offset-4 hover:text-lime-500 hover:underline">New cheque</Link></li>
+            </ul>
+            <p className="mt-8 inline-flex items-center gap-2 rounded-full bg-green-700 px-4 py-2 text-sm font-bold">
+              <span className="h-2 w-2 animate-pulse-soft rounded-full bg-lime-500" aria-hidden /> Ghana, Nigeria and the US live
+            </p>
+          </nav>
+        </div>
+
+        {/* cheque tear-off line */}
+        <div aria-hidden className="mx-auto flex max-w-[1200px] items-center gap-3 px-5 text-cream-100/40">
+          <Scissors className="h-5 w-5 shrink-0 -rotate-90" />
+          <span className="h-0 flex-1 border-t-2 border-dashed border-cream-100/25" />
+        </div>
+
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-6 text-xs text-cream-100/60">
+          <span>sencheq sends cross-border cheques. It is not a bank. Fees are shown before you confirm.</span>
+          <span>© sencheq</span>
+        </div>
+
+        {/* oversized wordmark, cropped by the page edge */}
+        <div aria-hidden className="select-none px-2 pb-24 text-center sm:pb-0">
+          <p className="display -mb-[0.06em] text-[clamp(96px,27vw,380px)] !leading-[.82] text-green-700">
+            sencheq
+          </p>
         </div>
       </footer>
     </>
