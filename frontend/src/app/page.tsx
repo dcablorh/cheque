@@ -313,7 +313,6 @@ export default function Home() {
 
       {/* safety */}
       <section id="safe" className="on-dark relative scroll-mt-20 overflow-hidden bg-green-900 text-cream-100">
-        <Shape name="swoosh-soft-lime" className="absolute -right-32 -top-10 w-[640px] max-w-none opacity-50" />
         <div className="relative mx-auto max-w-[1200px] px-5 py-24">
           <div className="grid items-center gap-12 md:grid-cols-[1.2fr_1fr]">
             <div>
@@ -340,7 +339,7 @@ export default function Home() {
               </ul>
             </div>
             <div className="flex justify-center">
-              <Illustration name="state-lock-pin" alt="A padlock keeping the money safe" className="w-full max-w-[360px]" />
+<div className="w-full max-w-[380px] rounded-xl bg-cream-100 p-6 text-green-900">                <div className="flex items-center justify-between">                  <p className="text-sm font-bold text-ink-mute">Cheque CHQ-82F9K2</p>                  <span className="badge">Waiting to be claimed</span>                </div>                <p className="display mt-3 text-[56px] !leading-none">₵500.00</p>                <p className="mt-1 text-[15px] text-ink-mute">For Kojo Mensah. Expires in 47h 12m.</p>                <ol className="mt-6 space-y-4">                  {[                    { t: 'You issue it', d: 'The money is set aside', done: true },                    { t: 'You share the link', d: 'Only the person holding it can claim', done: true },                    { t: 'They claim it, or it comes back', d: 'Expired cheques return to you', done: false },                  ].map((s) => (                    <li key={s.t} className="flex gap-3">                      <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${s.done ? 'border-lime-500 bg-lime-500' : 'border-green-900/25'}`}>                        {s.done && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />}                      </span>                      <span><span className="block font-bold">{s.t}</span><span className="text-sm text-ink-mute">{s.d}</span></span>                    </li>                  ))}                </ol>              </div>
             </div>
           </div>
           <div className="mt-12 grid grid-cols-3 gap-2 sm:mt-16 sm:gap-4">
