@@ -15,7 +15,10 @@ export type ChequeState =
   | 'EXPIRED'
   | 'REFUNDING'
   | 'REFUNDED'
-  | 'REFUND_REVIEW';
+  | 'REFUND_REVIEW'
+  | 'OFFRAMP_PENDING'
+  | 'PAID'
+  | 'FAILED';
 
 export type FundingMethod = 'MOMO' | 'USDC';
 
@@ -69,6 +72,14 @@ export interface Cheque {
   quoteId?: string;
   usdcAmountStroops?: number; // Integer stroops (1 USDC = 10,000,000 stroops)
   fxRate?: string; // Decimal string e.g. "15.420000"
+  payoutMethod?: 'USDC_WALLET' | 'MOBILE_MONEY';
+  momoProvider?: 'MTN' | 'VOD' | 'ATL';
+  momoPhoneNumber?: string;
+  fonbnkOrderId?: string;
+  stellarTxHash?: string;
+  payoutError?: string;
+  claimedAt?: Date;
+  paidAt?: Date;
   version: number;
   createdAt: Date;
   updatedAt: Date;

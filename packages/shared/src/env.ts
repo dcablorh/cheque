@@ -56,6 +56,7 @@ export const EnvSchema = z.object({
   FUNDING_ACCOUNT_SECRET: z.string().min(56).optional(),
   SETTLEMENT_ACCOUNT_SECRET: z.string().min(56).optional(),
   FEE_SOURCE_SECRET: z.string().min(56).optional(),
+  STELLAR_ESCROW_SECRET_KEY: z.string().min(56).optional(),
   CHANNEL_ACCOUNT_SECRETS: z.string().optional(), // Comma-separated list of channel secrets
 
   // Public Keys
@@ -77,6 +78,12 @@ export const EnvSchema = z.object({
 
   // Transactional email (sender login, payee OTP + cheque notifications)
   EMAIL_API_KEY: z.string().optional(),
+
+  // Fonbnk off-ramp
+  FONBNK_API_BASE_URL: z.string().url().default('https://sandbox-api.fonbnk.com'),
+  FONBNK_CLIENT_ID: z.string().optional(),
+  FONBNK_CLIENT_SECRET: z.string().optional(),
+  FONBNK_WEBHOOK_SECRET: z.string().optional(),
 
   // Secret for the cron-triggered /api/internal/tick endpoint (Vercel sends it as a Bearer token)
   CRON_SECRET: z.string().optional(),

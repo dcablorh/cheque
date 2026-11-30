@@ -73,7 +73,7 @@ const DEAD: Record<string, { title: string; body: string }> = {
   EXPIRED: { title: 'Cheque expired', body: 'This cheque was not claimed in time and is being returned to the sender.' },
   REFUNDING: { title: 'Cheque expired', body: 'This cheque was not claimed in time and is being returned to the sender.' },
   REFUNDED: { title: 'Cheque expired', body: 'This cheque was not claimed in time and has been returned to the sender.' },
-  PENDING_FUNDING: { title: 'Not ready yet', body: 'The sender is still funding this cheque. Try again in a minute.' },
+  FAILED: { title: 'Payout failed', body: 'The mobile money payout did not complete. You can retry.' },
 };
 
 function chainLabel(chain?: DestinationChain | null): string {
@@ -98,6 +98,11 @@ export default function ClaimPage() {
   const [sessionToken, setSessionToken] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [sentTo, setSentTo] = useState('');
+  const [momoProvider, setMomoProvider] = useState<'MTN' | 'VOD' | 'ATL'>('MTN');
+  const [momoPhone, setMomoPhone] = useState('');
+  const [momoBusy, setMomoBusy] = useState(false);
+  const [momoError, setMomoError] = useState('');
+  const [momoDone, setMomoDone] = useState(false);
   const idem = useRef('');
   const { address: walletAddress, connect, busy: walletBusy } = useWallet();
 
@@ -229,7 +234,7 @@ export default function ClaimPage() {
       ? 'View receipt'
       : `View receipt on ${chainLabel(cheque.destinationChain)}`;
 
-  if (cheque.state === 'SETTLED') {
+  if (cheque.state === 'SETTLED' || cheque.state === 'PAID') {
     const net = cheque.netUsdc ? `${cheque.netUsdc} USDC` : fmtMoney(cheque.amount, cheque.currency);
     const toNet: NetworkId | null = cheque.destinationChain ?? 'stellar';
     return (
@@ -267,7 +272,7 @@ export default function ClaimPage() {
     );
   }
 
-  if (['AUTHORIZED', 'SETTLING'].includes(cheque.state)) {
+  if (['AUTHORIZED', 'SETTLING', 'OFFRAMP_PENDING'].includes(cheque.state)) {
     const dest = cheque.destinationChain ?? 'stellar';
     const failed = cheque.payoutStatus === 'FAILED';
     return (
@@ -488,13 +493,36 @@ export default function ClaimPage() {
               </p>
             )}
 
-            {/* local payout methods: shown now so people know they are coming */}
-            <div className="rounded-md border-[1.5px] border-dashed border-green-900/20 p-3.5">
-              <p className="text-xs font-bold uppercase tracking-[.1em] text-ink-mute">Local payout</p>
-              <div className="mt-2 flex items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-cream-200"><Smartphone className="h-5 w-5 text-ink-mute" aria-hidden /></span>
-                <p className="min-w-0 flex-1 text-sm font-bold">{COUNTRIES[cheque.corridor ?? 'GH'].localRail}</p>
-                <span className="badge bg-cream-200 text-ink-mute">Coming soon</span>
+            {/* Mobile Money off-ramp (Ghana) */}
+            <div className="rounded-md border-[1.5px] border-green-900/15 bg-white p-3.5">
+              <p className="text-xs font-bold uppercase tracking-[.1em] text-ink-mute">Mobile Money (Ghana)</p>
+              <div className="mt-2 space-y-2">
+                <select className="field" value={momoProvider} onChange={(e) => setMomoProvider(e.target.value as 'MTN' | 'VOD' | 'ATL')}>
+                  <option value="MTN">MTN</option>
+                  <option value="VOD">Telecel</option>
+                  <option value="ATL">AirtelTigo</option>
+                </select>
+                <input className="field" placeholder="+233... or 024..." value={momoPhone} onChange={(e) => setMomoPhone(e.target.value)} />
+                <button type="button" className="btn-primary w-full" disabled={momoBusy || !momoPhone.trim() || momoDone} onClick={() => run(async () => {
+                  setMomoBusy(true);
+                  setMomoError('');
+                  try {
+                    const res = await publicApi.post<{ state: string }>('/offramp/create-order', {
+                      chequeToken: token,
+                      phoneNumber: momoPhone.trim(),
+                      provider: momoProvider,
+                    });
+                    setMomoDone(true);
+                    await refresh();
+                  } catch (e) {
+                    setMomoError(e instanceof ApiError ? e.message : 'Off-ramp failed.');
+                  } finally {
+                    setMomoBusy(false);
+                  }
+                })}>
+                  {momoBusy && <Spinner />} {momoDone ? 'Submitted' : 'Claim to Mobile Money'}
+                </button>
+                {momoError && <p className="text-xs font-bold text-cedi">{momoError}</p>}
               </div>
             </div>
 

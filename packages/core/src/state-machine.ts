@@ -3,16 +3,19 @@ import { ChequeState } from './types.js';
 export const VALID_TRANSITIONS: Record<ChequeState, readonly ChequeState[]> = {
   DRAFT: ['PENDING_FUNDING', 'CANCELLED'],
   PENDING_FUNDING: ['ACTIVE', 'CANCELLED'],
-  ACTIVE: ['CLAIMING', 'AUTHORIZED', 'CANCELLED', 'EXPIRED', 'REFUNDING'],
+  ACTIVE: ['CLAIMING', 'AUTHORIZED', 'CANCELLED', 'EXPIRED', 'REFUNDING', 'OFFRAMP_PENDING'],
   CANCELLED: [],
-  CLAIMING: ['AUTHORIZED', 'ACTIVE', 'REFUNDING', 'REFUND_REVIEW'],
+  CLAIMING: ['AUTHORIZED', 'ACTIVE', 'REFUNDING', 'REFUND_REVIEW', 'OFFRAMP_PENDING'],
   AUTHORIZED: ['SETTLING', 'ACTIVE', 'REFUND_REVIEW'],
   SETTLING: ['SETTLED', 'AUTHORIZED', 'REFUND_REVIEW'],
-  SETTLED: [],
+  SETTLED: ['PAID'],
   EXPIRED: ['REFUNDING', 'REFUND_REVIEW'],
   REFUNDING: ['REFUNDED', 'REFUND_REVIEW'],
   REFUNDED: [],
   REFUND_REVIEW: ['REFUNDED', 'AUTHORIZED', 'REFUNDING'],
+  OFFRAMP_PENDING: ['PAID', 'FAILED', 'CLAIMING'],
+  PAID: [],
+  FAILED: ['ACTIVE', 'CLAIMING'],
 };
 
 export interface TransitionCheckContext {
@@ -73,5 +76,5 @@ export function canSenderCancel(state: ChequeState): boolean {
 }
 
 export function isTerminalState(state: ChequeState): boolean {
-  return state === 'SETTLED' || state === 'CANCELLED' || state === 'REFUNDED';
+  return state === 'SETTLED' || state === 'CANCELLED' || state === 'REFUNDED' || state === 'PAID';
 }

@@ -8,6 +8,7 @@ import {
   getPool,
   closePool,
   runMigrations,
+  hashClaimToken,
 } from '@cheque/core';
 import {
   SenderAuthService,
@@ -18,6 +19,8 @@ import {
 } from '@cheque/notify';
 import { createOutboxWorker } from './outbox-worker.js';
 import { buildChainHandlerFromEnv } from './chain-runtime.js';
+import { FonbnkClient } from './fonbnk.js';
+import { sendEscrowUsdc } from './stellar-payout.js';
 import { createChainAppliedHook, registerChequeRoutes, startSweeper, sweepExpiredCheques } from './cheque-service.js';
 import { buildCctpAdapterFromEnv, buildCctpHandlerFromEnv } from './cctp-runtime.js';
 import { RateLimiter } from './rate-limit.js';
@@ -202,6 +205,146 @@ ${params.text}
     const processed = await outboxWorker.pollAndProcess();
     const swept = await sweepExpiredCheques(pool);
     return { ok: true, processed, swept };
+  });
+
+  // --- FONBNK OFF-RAMP (fiat payout to mobile money) ---
+
+  apiApp.get('/offramp/quote', async (request, reply) => {
+    const q = (request.query ?? {}) as Record<string, string>;
+    const amount = Number(q.amount ?? '0');
+    if (!Number.isFinite(amount) || amount <= 0) return reply.badRequest('amount must be a positive number');
+    const client = new FonbnkClient(env);
+    try {
+      const quote = await client.getOfframpQuote({
+        amountUsdc: amount,
+        countryIsoCode: q.countryIsoCode || 'GH',
+        paymentChannel: q.paymentChannel || 'mobile_money',
+        network: q.network || 'STELLAR',
+        asset: q.asset || 'USDC',
+      });
+      return quote;
+    } catch (e) {
+      return reply.badGateway((e as Error).message);
+    }
+  });
+
+  apiApp.post('/offramp/create-order', async (request, reply) => {
+    const body = (request.body ?? {}) as {
+      chequeToken?: string;
+      amountUsdc?: number;
+      phoneNumber?: string;
+      provider?: string;
+      recipientName?: string;
+      userEmail?: string;
+    };
+    if (!body.chequeToken || !body.phoneNumber || !body.provider) {
+      return reply.badRequest('chequeToken, phoneNumber and provider are required');
+    }
+    const found = await (async () => {
+      const res = await pool.query(
+        `SELECT id, public_code, state, expires_at, usdc_amount_stroops, version FROM cheques WHERE claim_token_hash = $1`,
+        [hashClaimToken(body.chequeToken!)],
+      );
+      return res.rows[0];
+    })();
+    if (!found) return reply.notFound('This cheque link is not valid.');
+    if (found.state !== 'ACTIVE') return reply.conflict(`Cheque is ${found.state}; cannot off-ramp now.`);
+    if (new Date(found.expires_at).getTime() <= Date.now()) return reply.conflict('This cheque has expired.');
+
+    const amountUsdc = body.amountUsdc ?? Number(found.usdc_amount_stroops ?? 0) / 1e7;
+    // Lock ACTIVE -> CLAIMING
+    const locked = await pool.query(
+      `UPDATE cheques SET state = 'CLAIMING', version = version + 1, claimed_at = NOW(), payout_method = 'MOBILE_MONEY', momo_provider = $2, momo_phone_number = $3, updated_at = NOW()
+       WHERE id = $1 AND state = 'ACTIVE' AND version = $4 RETURNING version`,
+      [found.id, body.provider, body.phoneNumber, found.version],
+    );
+    if (!locked.rowCount) return reply.conflict('Cheque could not be locked for claiming.');
+
+    const client = new FonbnkClient(env);
+    let order;
+    try {
+      order = await client.createOfframpOrder({
+        chequeId: found.id,
+        amountUsdc,
+        phoneNumber: body.phoneNumber,
+        provider: body.provider,
+        recipientName: body.recipientName,
+        userEmail: body.userEmail,
+      });
+    } catch (e) {
+      await pool.query(`UPDATE cheques SET state = 'ACTIVE', claimed_at = NULL, updated_at = NOW() WHERE id = $1`, [found.id]);
+      return reply.badGateway((e as Error).message);
+    }
+
+    if (!order.depositAddress) {
+      await pool.query(`UPDATE cheques SET state = 'ACTIVE', claimed_at = NULL, updated_at = NOW() WHERE id = $1`, [found.id]);
+      return reply.badGateway('Fonbnk did not return a deposit address.');
+    }
+
+    // Execute Stellar USDC transfer
+    let txHash: string;
+    try {
+      const res = await sendEscrowUsdc(env, {
+        destination: order.depositAddress,
+        amount: amountUsdc.toFixed(7),
+        memo: order.memo,
+        memoType: order.memoType,
+      });
+      txHash = res.txHash;
+    } catch (e) {
+      await pool.query(
+        `UPDATE cheques SET state = 'FAILED', payout_error = $2, updated_at = NOW() WHERE id = $1`,
+        [found.id, (e as Error).message],
+      );
+      return reply.badGateway((e as Error).message);
+    }
+
+    await pool.query(
+      `UPDATE cheques SET state = 'OFFRAMP_PENDING', fonbnk_order_id = $2, stellar_tx_hash = $3, updated_at = NOW() WHERE id = $1`,
+      [found.id, order.orderId, txHash],
+    );
+
+    return reply.code(202).send({
+      state: 'OFFRAMP_PENDING',
+      fonbnkOrderId: order.orderId,
+      stellarTxHash: txHash,
+    });
+  });
+
+  apiApp.post('/webhooks/fonbnk', async (request, reply) => {
+    const rawBody = JSON.stringify(request.body ?? {});
+    const sig = (request.headers['x-signature'] as string | undefined) || (request.headers['x-fonbnk-signature'] as string | undefined);
+    const client = new FonbnkClient(env);
+    if (!client.verifyWebhookSignature(rawBody, sig)) {
+      return reply.unauthorized('Invalid webhook signature');
+    }
+    const payload = (request.body ?? {}) as { data?: { orderId?: string; status?: string; date?: string }; hash?: string };
+    const data = payload.data || (payload as Record<string, unknown>);
+    const orderId = (data as { orderId?: string }).orderId;
+    const status = (data as { status?: string }).status;
+    if (!orderId) return reply.badRequest('orderId is required');
+
+    // Idempotent: if already processed, return 200
+    const chequeRes = await pool.query(`SELECT id, state FROM cheques WHERE fonbnk_order_id = $1`, [orderId]);
+    if (!chequeRes.rowCount) {
+      // Try orderParams match not available; acknowledge to avoid retries
+      return reply.code(200).send({ ok: true, ignored: true });
+    }
+    const chequeId = chequeRes.rows[0].id as string;
+
+    if (status === 'offramp_success' || status === 'transaction_confirmed') {
+      await pool.query(
+        `UPDATE cheques SET state = 'PAID', paid_at = NOW(), updated_at = NOW() WHERE id = $1 AND state <> 'PAID'`,
+        [chequeId],
+      );
+    } else if (status === 'offramp_failed' || status === 'transaction_failed' || status === 'expired' || status === 'cancelled') {
+      const reason = (data as { reason?: string }).reason || status;
+      await pool.query(
+        `UPDATE cheques SET state = 'FAILED', payout_error = $2, updated_at = NOW() WHERE id = $1 AND state <> 'PAID'`,
+        [chequeId, reason],
+      );
+    }
+    return reply.code(200).send({ ok: true });
   });
 
   // --- SENDER AUTHENTICATION ROUTES (email OTP) ---

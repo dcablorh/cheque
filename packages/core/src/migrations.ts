@@ -32,13 +32,21 @@ CREATE TABLE IF NOT EXISTS cheques (
     state IN (
       'DRAFT', 'PENDING_FUNDING', 'ACTIVE', 'CLAIMING', 'AUTHORIZED',
       'SETTLING', 'SETTLED', 'CANCELLED', 'EXPIRED', 'REFUNDING',
-      'REFUNDED', 'REFUND_REVIEW'
+      'REFUNDED', 'REFUND_REVIEW', 'OFFRAMP_PENDING', 'PAID', 'FAILED'
     )
   ),
   expires_at TIMESTAMPTZ NOT NULL,
   quote_id VARCHAR(128),
   usdc_amount_stroops BIGINT CHECK (usdc_amount_stroops IS NULL OR usdc_amount_stroops > 0),
   fx_rate NUMERIC(18, 6),
+  payout_method VARCHAR(20) CHECK (payout_method IN ('USDC_WALLET', 'MOBILE_MONEY')),
+  momo_provider VARCHAR(10) CHECK (momo_provider IN ('MTN', 'VOD', 'ATL')),
+  momo_phone_number VARCHAR(32),
+  fonbnk_order_id VARCHAR(128),
+  stellar_tx_hash VARCHAR(128),
+  payout_error TEXT,
+  claimed_at TIMESTAMPTZ,
+  paid_at TIMESTAMPTZ,
   version INT NOT NULL DEFAULT 1 CHECK (version >= 1),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -268,7 +276,26 @@ UPDATE claim_sessions
    AND session_token !~ '^[0-9a-f]{64}$';
 
 -- Cross-chain USDC claims (Stellar escrow -> Stellar / Base / Solana via CCTP).
+ALTER TABLE cheques DROP CONSTRAINT IF EXISTS cheques_state_check;
+ALTER TABLE cheques ADD CONSTRAINT cheques_state_check CHECK (
+  state IN (
+    'DRAFT', 'PENDING_FUNDING', 'ACTIVE', 'CLAIMING', 'AUTHORIZED',
+    'SETTLING', 'SETTLED', 'CANCELLED', 'EXPIRED', 'REFUNDING',
+    'REFUNDED', 'REFUND_REVIEW', 'OFFRAMP_PENDING', 'PAID', 'FAILED'
+  )
+);
+
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS momo_provider VARCHAR(10);
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS momo_phone_number VARCHAR(32);
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fonbnk_order_id VARCHAR(128);
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS stellar_tx_hash VARCHAR(128);
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS payout_error TEXT;
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS claimed_at TIMESTAMPTZ;
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
+
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS payout_method VARCHAR(20);
 ALTER TABLE destinations ADD COLUMN IF NOT EXISTS chain VARCHAR(16) NOT NULL DEFAULT 'stellar';
+
 ALTER TABLE destinations DROP CONSTRAINT IF EXISTS destinations_chain_check;
 ALTER TABLE destinations ADD CONSTRAINT destinations_chain_check
   CHECK (chain IN ('stellar', 'base', 'solana'));
