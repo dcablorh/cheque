@@ -101,6 +101,13 @@ export interface ChequeServiceDeps {
   fxRateService?: FxRateService;
 }
 
+/** h*****@gmail.com: enough for the recipient to recognise their inbox, not enough to leak it. */
+function maskEmail(email: string): string {
+  const [user, domain] = email.split('@');
+  if (!domain) return 'your email';
+  return `${user[0] ?? ''}${'2022'.repeat(Math.min(Math.max(user.length - 1, 3), 6))}@${domain}`;
+}
+
 function maskName(name: string): string {
   return name
     .split(/\s+/)
@@ -867,7 +874,7 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
         to: email,
         ...otpEmail({ code: otp, purpose: 'claim your cheque' }),
       });
-      return { success: true, message: 'Verification code sent.' };
+      return { success: true, message: 'Verification code sent.', sentTo: maskEmail(email) };
     } catch (e) {
       const msg = (e as Error).message;
       if (msg.includes('Too many requests') || msg.includes('Please wait')) {
