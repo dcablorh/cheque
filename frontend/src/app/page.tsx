@@ -231,7 +231,7 @@ export default function Home() {
             <p className="mt-2 truncate rounded-full bg-white px-3 py-1.5 font-mono text-xs text-green-800">sencheq.com/c/8fK2…</p>
           </div>
         </Reveal>
-        <Divider kind="dark-to-cream" className="absolute inset-x-0 -bottom-px" />
+        <Divider kind="dark-to-cream" className="absolute inset-x-0 -bottom-[3px]" />
       </header>
 
       {/* works with any messaging app */}
