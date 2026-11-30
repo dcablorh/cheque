@@ -10,8 +10,19 @@ const display = Anton({ subsets: ['latin'], weight: '400', variable: '--font-dis
 const wide = Archivo_Black({ subsets: ['latin'], weight: '400', variable: '--font-wide' });
 const mono = DM_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono' });
 
+/**
+ * Absolute origin for link previews (og:image must be a full public URL). Prefer the configured
+ * app URL, then Vercel's production domain, then the deployment URL, and only then localhost.
+ */
+function siteUrl(): string {
+  if (process.env.NEXT_PUBLIC_APP_URL) return process.env.NEXT_PUBLIC_APP_URL;
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return 'http://localhost:3100';
+}
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3100'),
+  metadataBase: new URL(siteUrl()),
   title: 'sencheq — if you can send a message, you can send money',
   description:
     'Write a cheque, share the link, and whoever holds it can claim. If you can send a message, you can send money.',
@@ -20,6 +31,8 @@ export const metadata: Metadata = {
     description: 'Write a cheque, share the link, and whoever holds it can claim.',
     images: [{ url: '/brand/og.jpg', width: 1200, height: 630, alt: 'sencheq — if you can send a message, you can send money' }],
     type: 'website',
+    siteName: 'sencheq',
+    url: '/',
   },
   twitter: {
     card: 'summary_large_image',
