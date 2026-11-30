@@ -34,7 +34,7 @@ JWT_SECRET=your-32-char-minimum-jwt-secret-here
 OTP_SALT=your-32-char-minimum-otp-salt-here
 
 # ────────────────────────────────────────────────────────────────
-# Email (Resend) — OTPs and cheque alerts; leave unset in dev to print to console
+# Email (Brevo) — OTPs and cheque alerts; leave unset in dev to print to console
 # ────────────────────────────────────────────────────────────────
 EMAIL_API_KEY=re_xxxxxxxxxxxxxxxxxxxxxxxx
 
@@ -155,7 +155,7 @@ Runs on `http://localhost:3100`
 ## 6. Verify End-to-End Flow
 
 1. Open `http://localhost:3100` → click **Write a cheque**
-2. Sign in with email (OTP sent via Resend)
+2. Sign in with email (code sent by email)
 3. Create a cheque: recipient name, amount, country (GH/NG/US)
 4. Fund the cheque (wallet funding if enabled, or manual deposit)
 5. Copy the claim link → open in incognito/different browser
@@ -177,7 +177,7 @@ pnpm test:watch
 pnpm vitest run api/test/api.test.ts
 ```
 
-**Note**: Email OTP tests require `EMAIL_API_KEY` (Resend). CCTP tests require Circle sandbox credentials.
+**Note**: Email OTP tests require `EMAIL_API_KEY` (Brevo). CCTP tests require Circle sandbox credentials.
 
 ---
 
@@ -187,7 +187,7 @@ pnpm vitest run api/test/api.test.ts
 |-------|-----|
 | `ECONNREFUSED 5432` | `docker compose up -d` (PostgreSQL not running) |
 | `ECONNREFUSED 6379` | `docker compose up -d` (Redis not running) |
-| `401` on email OTP | Add valid `EMAIL_API_KEY` from Resend |
+| `401` on email OTP | Add valid `EMAIL_API_KEY` from Brevo |
 | `CCTP not configured` | Set `CCTP_TOKEN_MESSENGER_MINTER`, `SOLANA_RPC_URL` and `SOLANA_USDC_MINT` (see docs/DEPLOY.md §3.4) |
 | Contract deploy fails | Ensure `CONTRACT_ADMIN_SECRET` has testnet XLM (friendbot) |
 | Wallet connect fails | Use a Stellar wallet (Freighter, Albedo, Lobstr) on testnet |
@@ -204,7 +204,7 @@ stellar/cheque/
 │   ├── core/               # Shared business logic, migrations, ledger
 │   ├── shared/             # Env loading, config types
 │   ├── chain/              # Stellar/Soroban contract interactions
-│   └── notify/             # Email delivery (Resend), OTP service
+│   └── notify/             # Email delivery (Brevo), OTP service
 ├── contract/               # Soroban smart contract (Rust)
 ├── scripts/                # Bootstrap, deploy, E2E test scripts
 ├── docker-compose.yml      # Postgres + Redis
