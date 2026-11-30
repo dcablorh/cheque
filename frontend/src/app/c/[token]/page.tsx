@@ -2,7 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, ExternalLink, Clock, ShieldCheck, Smartphone, Wallet, XCircle } from 'lucide-react';
+import { ExternalLink, Clock, Lock, ShieldCheck, Smartphone, Wallet, XCircle } from 'lucide-react';
 import {
   ApiError,
   detectDestinationChain,
@@ -15,7 +15,7 @@ import {
   type DestinationChain,
 } from '@/lib/api';
 import { COUNTRIES, type CountryCode } from '@/lib/countries';
-import { ChequePaper, CorridorMap, DotsLoader, ErrorNote, FailureNote, Logo, ProcessingRail, Skeleton, Spinner } from '@/components/ui';
+import { ChequePaper, Divider, DotsLoader, ErrorNote, FailureNote, Illustration, Logo, ProcessingRail, Shape, Skeleton, Spinner, SuccessCheck } from '@/components/ui';
 import { useWallet, shortAddress } from '@/lib/wallet';
 
 interface PublicCheque {
@@ -62,9 +62,9 @@ interface PayoutQuote {
 type Step = 'summary' | 'verify' | 'destination';
 
 const RAILS: { id: DestinationChain; title: string; hint: string; placeholder: string }[] = [
-  { id: 'stellar', title: 'Stellar USDC', hint: 'Held in Soroban escrow · arrives in seconds', placeholder: 'G…' },
-  { id: 'base', title: 'Base', hint: 'Bridged from Stellar via CCTP · Base Sepolia on testnet', placeholder: '0x…' },
-  { id: 'solana', title: 'Solana', hint: 'Bridged from Stellar via CCTP · paste your wallet, not a token account', placeholder: 'Solana wallet address' },
+  { id: 'stellar', title: 'USDC wallet', hint: 'Arrives in minutes', placeholder: 'G…' },
+  { id: 'base', title: 'Base', hint: 'Arrives in minutes', placeholder: '0x…' },
+  { id: 'solana', title: 'Solana', hint: 'Paste your wallet address, not a token account', placeholder: 'Solana wallet address' },
 ];
 
 const DEAD: Record<string, { title: string; body: string }> = {
@@ -78,7 +78,7 @@ const DEAD: Record<string, { title: string; body: string }> = {
 function chainLabel(chain?: DestinationChain | null): string {
   if (chain === 'base') return 'Base';
   if (chain === 'solana') return 'Solana';
-  return 'Stellar';
+  return 'USDC wallet';
 }
 
 export default function ClaimPage() {
@@ -146,7 +146,7 @@ export default function ClaimPage() {
       } catch (e) {
         if (!cancelled) {
           setQuote(null);
-          setQuoteError(e instanceof ApiError ? e.message : 'Could not estimate the bridging fee.');
+          setQuoteError(e instanceof ApiError ? e.message : 'Could not work out the network fee.');
         }
       }
     }, 300);
@@ -190,14 +190,14 @@ export default function ClaimPage() {
     idem.current = crypto.randomUUID();
   }, [detectedChain, chain]);
 
-  // Autofill Stellar address from connected wallet
+  // Autofill address from connected wallet
   useEffect(() => {
     if (chain === 'stellar' && walletAddress && !address) {
       setAddress(walletAddress);
     }
   }, [chain, walletAddress, address]);
 
-  if (missing) return <Shell><Dead icon={XCircle} title="Link not valid" body="This cheque link doesn't exist. Check that you copied the whole link." /></Shell>;
+  if (missing) return <Shell><Dead art="state-not-found" icon={XCircle} title="Link not valid" body="This cheque link doesn't exist. Check that you copied the whole link." /></Shell>;
   if (!cheque) {
     return (
       <Shell>
@@ -209,11 +209,11 @@ export default function ClaimPage() {
           </div>
         ) : (
           <div className="space-y-5" aria-busy="true" aria-label="Loading cheque">
-            <Skeleton className="h-[268px] w-full rounded-[10px]" />
+            <Skeleton className="h-[268px] w-full rounded-md" />
             <div className="card space-y-4 p-7">
               <Skeleton className="h-8 w-2/3 rounded-[6px]" />
               <Skeleton className="h-4 w-1/2 rounded-[6px]" />
-              <Skeleton className="h-12 w-full rounded-[10px]" />
+              <Skeleton className="h-12 w-full rounded-md" />
             </div>
             <div className="flex justify-center"><DotsLoader /></div>
           </div>
@@ -231,7 +231,7 @@ export default function ClaimPage() {
     (cheque.txHash ? explorerTxUrl(cheque.destinationChain ?? 'stellar', cheque.txHash, cheque.network) : null);
   const receiptLabel =
     (cheque.destinationChain ?? 'stellar') === 'stellar'
-      ? 'View receipt on Stellar'
+      ? 'View receipt'
       : `View receipt on ${chainLabel(cheque.destinationChain)}`;
 
   if (cheque.state === 'SETTLED') {
@@ -239,10 +239,8 @@ export default function ClaimPage() {
       <Shell>
         <ChequePaper currency={cheque.currency} amountValue={cheque.amount} amount={fmtMoney(cheque.amount, cheque.currency)} payee={cheque.payeeFullName ?? cheque.payee} from={cheque.senderFirstName} signature={cheque.signature} date={dateLabel(cheque)} note={cheque.note} code={cheque.publicCode} stamp="Paid" />
         <div className="card mt-5 animate-rise space-y-4 p-7 text-center" role="status">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-brand-500 text-night" aria-hidden>
-            <CheckCircle2 className="h-7 w-7" strokeWidth={2.4} />
-          </span>
-          <h1 className="display">{cheque.netUsdc ? `${cheque.netUsdc} USDC delivered` : `${fmtMoney(cheque.amount, cheque.currency)} delivered`}</h1>
+          <SuccessCheck className="mx-auto h-24 w-24" />
+          <h1 className="display text-[clamp(36px,6vw,52px)]">{cheque.netUsdc ? `${cheque.netUsdc} USDC delivered` : `${fmtMoney(cheque.amount, cheque.currency)} delivered`}</h1>
           <p className="break-all text-sm text-ink-soft">
             Sent to {chainLabel(cheque.destinationChain)} <span className="font-mono text-xs">{cheque.destination}</span>
           </p>
@@ -273,7 +271,7 @@ export default function ClaimPage() {
               title="Payout needs a manual recovery"
               body={
                 <>
-                  {cheque.payoutError ?? 'The USDC is still held in the settlement account. No automatic refund was issued.'}
+                  {cheque.payoutError ?? 'Your money is safe and the payout did not complete.'}
                   <br />
                   Keep this page open — support can complete the payout from here.
                 </>
@@ -289,17 +287,17 @@ export default function ClaimPage() {
                   </p>
                   <p className="text-sm text-ink-soft">
                     {dest === 'stellar'
-                      ? 'Redeeming the escrow. This usually takes under a minute. You can keep this page open.'
-                      : 'The escrow is redeeming, then the bridge mints USDC on the destination chain. Usually under a minute.'}
+                      ? 'This usually takes under a minute. You can keep this page open.'
+                      : 'Your money is moving to ${chainLabel(dest)}. Usually under a minute.'}
                   </p>
                 </div>
               </div>
               <ProcessingRail
-                steps={dest === 'stellar' ? ['Escrow redeemed', 'Delivered'] : ['Escrow redeemed', 'Mint on ' + chainLabel(dest), 'Delivered']}
+                steps={dest === 'stellar' ? ['Cheque opened', 'Delivered'] : ['Cheque opened', 'Arriving on ' + chainLabel(dest), 'Delivered']}
                 active={dest !== 'stellar' && cheque.burnTxHash ? 1 : 0}
               />
               {dest !== 'stellar' && cheque.burnTxHash && (
-                <p className="text-xs text-ink-mute">Burn submitted on the source chain. Waiting for the destination mint…</p>
+                <p className="text-xs text-ink-mute">Your money has left. Waiting for it to arrive…</p>
               )}
             </>
           )}
@@ -309,7 +307,7 @@ export default function ClaimPage() {
   }
 
   if (DEAD[cheque.state]) {
-    return <Shell><Dead icon={cheque.state === 'PENDING_FUNDING' ? Clock : XCircle} {...DEAD[cheque.state]} /></Shell>;
+    return <Shell><Dead art={cheque.state === 'PENDING_FUNDING' ? 'state-maintenance' : 'state-error'} icon={cheque.state === 'PENDING_FUNDING' ? Clock : XCircle} {...DEAD[cheque.state]} /></Shell>;
   }
 
   const cctpAvailable = cheque.cctpEnabled ?? false;
@@ -322,20 +320,20 @@ export default function ClaimPage() {
     <Shell>
       <div className="animate-rise space-y-5">
         {paper}
-        <p className="eyebrow flex items-center justify-center gap-2 text-ink-mute">
-          <Clock className="h-3.5 w-3.5" /> {timeLeft(cheque.expiresAt)}
+        <p className="flex items-center justify-center gap-2 text-sm font-bold text-ink-mute">
+          <Clock className="h-4 w-4" aria-hidden /> {timeLeft(cheque.expiresAt)}
         </p>
 
         {step === 'summary' && (
           <div className="card space-y-4 p-6">
             <div className="flex gap-3">
-              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" />
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" />
               <p className="text-sm text-ink-soft">
-                This cheque is funded in USDC in a Stellar (Soroban) escrow. Claim it, then choose a Stellar, Base, or Solana wallet.
+                This cheque is paid in USDC. Claim it, then paste the wallet address where you want the money.
               </p>
             </div>
             <ErrorNote>{error}</ErrorNote>
-            <button className="btn-primary w-full py-4" disabled={busy} onClick={() => run(async () => {
+            <button className="btn-primary sticky bottom-4 z-10 w-full shadow-toast sm:static sm:shadow-none" disabled={busy} onClick={() => run(async () => {
               try {
                 const res = await publicApi.post<{ skipped?: boolean }>(`/claim/${token}/otp/send`, {});
                 if (res.skipped) {
@@ -367,7 +365,7 @@ export default function ClaimPage() {
             });
           }} className="card space-y-5 p-6">
             <div>
-              <h2 className="display">Verify your email</h2>
+              <h2 className="display text-[clamp(28px,4.5vw,36px)]">Verify your email</h2>
               <p className="mt-1 text-sm text-ink-soft">Enter the 6-digit code we sent to your email.</p>
             </div>
             <div>
@@ -376,7 +374,7 @@ export default function ClaimPage() {
                 value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} />
             </div>
             <ErrorNote>{error}</ErrorNote>
-            <button className="btn-primary w-full py-4" disabled={busy || otp.length !== 6}>
+            <button className="btn-primary w-full" disabled={busy || otp.length !== 6}>
               {busy && <Spinner />} Verify
             </button>
             <button type="button" className="w-full text-sm text-ink-mute underline" disabled={busy} onClick={() => run(async () => {
@@ -389,7 +387,7 @@ export default function ClaimPage() {
         {step === 'destination' && (
           <form onSubmit={redeem} className="card space-y-5 p-6">
             <div>
-              <h2 className="display">Where should it go?</h2>
+              <h2 className="display text-[clamp(28px,4.5vw,36px)]">Where should it go?</h2>
               <p className="mt-1 text-sm text-ink-soft">
                 Paste any wallet address — we recognise the network automatically.
               </p>
@@ -399,11 +397,7 @@ export default function ClaimPage() {
               <label className="label flex items-center justify-between" htmlFor="addr">
                 <span>Wallet address</span>
                 {detectedChain && (
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[.14em] ${
-                      bridgingBlocked ? 'bg-sun/60 text-night' : 'bg-brand-100 text-brand-900'
-                    }`}
-                  >
+                  <span className={`badge ${bridgingBlocked ? '!bg-warning-100 !text-[#7A5600]' : ''}`}>
                     {rail.title} detected
                   </span>
                 )}
@@ -424,20 +418,20 @@ export default function ClaimPage() {
               </div>
               <p id="addr-help" className={`mt-1.5 text-xs ${addressTouched && !addressValid ? 'font-semibold text-cedi' : 'text-ink-mute'}`}>
                 {!addressTouched
-                  ? 'Stellar (G…), Base (0x…) or Solana — the network is detected from the address itself.'
+                  ? 'Paste any USDC wallet address. We recognise the network from the address itself.'
                   : !detectedChain
-                    ? 'Unrecognised address. Expected Stellar (G…, 56 characters), Base (0x…, 42 characters) or a Solana wallet address.'
+                    ? 'That does not look like a wallet address. Check it and try again.'
                     : bridgingBlocked
-                      ? `${rail.title} payouts need bridging configured on this server. Use a Stellar (G…) address for now.`
+                      ? `${rail.title} payouts are not available right now. Use a different wallet address for now.`
                       : rail.id === 'stellar'
-                        ? 'Stellar wallet detected. It must already hold a USDC trustline.'
+                        ? 'Wallet recognised. It must already be set up to hold USDC.'
                         : rail.id === 'base'
-                          ? 'Base wallet detected. You do not need gas on Base — the forwarding fee is taken from the bridged USDC.'
-                          : 'Solana wallet detected. Paste your wallet address, not a token account or ATA.'}
+                          ? 'Base wallet recognised. You do not need anything extra: the network fee comes out of the amount.'
+                          : 'Solana wallet recognised. Paste your wallet address, not a token account or ATA.'}
               </p>
             </div>
 
-            <div className="flex items-center gap-3 rounded-[10px] border border-ink/10 bg-ink/[.03] p-3.5 opacity-70">
+            <div className="flex items-center gap-3 rounded-md border border-ink/10 bg-ink/[.03] p-3.5 opacity-70">
               <Smartphone className="h-5 w-5 shrink-0 text-ink-mute" aria-hidden />
               <p className="text-sm">
                 <span className="font-semibold">{COUNTRIES[cheque.corridor ?? 'GH'].localRail}</span>
@@ -446,14 +440,14 @@ export default function ClaimPage() {
             </div>
 
             {quote && (
-              <div className="rounded-[10px] border border-ink/10 bg-paper p-4 text-sm">
+              <div className="rounded-md border border-ink/10 bg-paper p-4 text-sm">
                 {chain === 'stellar' ? (
-                  <p>You will receive <span className="font-semibold">{quote.amountUsdc} USDC</span> on Stellar.</p>
+                  <p>You will receive <span className="font-semibold">{quote.amountUsdc} USDC</span>.</p>
                 ) : (
                   <>
-                    <p>Estimated amount received on {chainLabel(chain)}: <span className="font-semibold">{quote.netUsdc} USDC</span></p>
+                    <p>You will receive about <span className="font-semibold">{quote.netUsdc} USDC</span> on {chainLabel(chain)}.</p>
                     <p className="mt-1 text-xs text-ink-mute">
-                      Bridging fee from Stellar: {quote.feeUsdc} USDC
+                      Network fee: {quote.feeUsdc} USDC
                       {quote.includeRecipientSetup ? ' (includes Solana token-account setup)' : ''}
                     </p>
                   </>
@@ -463,13 +457,13 @@ export default function ClaimPage() {
             {quoteError && chain !== 'stellar' && <p className="text-xs text-cedi">{quoteError}</p>}
             {netTooLow && (
               <p className="text-xs font-semibold text-cedi">
-                After the forwarding fee this would deliver less than {quote.minNetUsdc} USDC. Claim to a Stellar USDC address instead.
+                After the forwarding fee this would deliver less than {quote.minNetUsdc} USDC. Try a different wallet address instead.
               </p>
             )}
 
             <ErrorNote>{error}</ErrorNote>
-            <button className="btn-primary w-full py-4" disabled={busy || !addressValid || netTooLow || bridgingBlocked}>
-              {busy && <Spinner />} {bridgingBlocked ? 'Bridging unavailable' : `Get my ${chain === 'stellar' ? fmtMoney(cheque.amount, cheque.currency) : `${quote?.netUsdc ?? ''} USDC`}`}
+            <button className="btn-primary w-full" disabled={busy || !addressValid || netTooLow || bridgingBlocked}>
+              {busy && <Spinner />} {bridgingBlocked ? 'Payout unavailable' : `Get my ${chain === 'stellar' ? fmtMoney(cheque.amount, cheque.currency) : `${quote?.netUsdc ?? ''} USDC`}`}
             </button>
           </form>
         )}
@@ -481,26 +475,40 @@ export default function ClaimPage() {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen">
-      <div className="relative overflow-hidden bg-night pb-28 pt-5 text-paper">
+      <div className="on-dark relative overflow-hidden bg-green-900 pb-28 pt-5 text-cream-100">
+        <Shape name="swoosh-trio" className="absolute -left-20 -top-4 w-[520px] max-w-none opacity-60" />
         <div className="relative z-10 mx-auto flex h-10 max-w-xl items-center justify-between px-5">
           <Logo tone="light" />
-          <span className="eyebrow !text-[11px] text-brand-500">Secured until claimed</span>
+          <span className="badge bg-green-700 text-lime-500">
+            <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Private link
+          </span>
         </div>
-        <CorridorMap className="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full" />
+        <Divider kind="dark-to-cream" className="absolute inset-x-0 -bottom-px" />
       </div>
-      <main className="mx-auto -mt-16 max-w-xl px-5 pb-16">
+      <main className="mx-auto -mt-10 max-w-xl px-5 pb-16">
         {children}
-        <p className="eyebrow mt-8 text-center !text-[10px] !tracking-[.14em] text-sage sm:!text-[11px] sm:!tracking-[.22em]">Secured by on-chain escrow</p>
+        <p className="mt-8 text-center text-xs text-ink-mute">sencheq is not a bank. Fees are shown before you confirm.</p>
       </main>
     </div>
   );
 }
 
-function Dead({ icon: Icon, title, body }: { icon: React.ComponentType<{ className?: string }>; title: string; body: string }) {
+function Dead({
+  icon: Icon,
+  title,
+  body,
+  art = 'state-error',
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  body: string;
+  art?: string;
+}) {
   return (
     <div className="card animate-rise space-y-3 p-10 text-center">
-      <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-night text-brand-500"><Icon className="h-7 w-7" /></span>
-      <h1 className="display">{title}</h1>
+      <Illustration name={art} className="mx-auto h-36 w-auto" />
+      <span className="sr-only"><Icon /></span>
+      <h1 className="display text-[clamp(36px,6vw,52px)]">{title}</h1>
       <p className="mx-auto max-w-sm text-sm text-ink-soft">{body}</p>
     </div>
   );
