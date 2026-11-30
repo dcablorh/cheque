@@ -2,65 +2,216 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --green-950: #0b1a0f;
+  --green-900: #122315;
+  --green-700: #1f3a24;
+  --green-600: #2b4a31;
+  --lime-500: #4ed44a;
+  --lime-400: #6fe06b;
+  --lime-300: #9fe870;
+  --cream-100: #f3ede4;
+  --cream-200: #e9e1d3;
+  --pink-500: #e85dc8;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --focus-ring: 0 0 0 2px #122315, 0 0 0 4px #4ed44a;
+}
+
 html,
 body {
   background: #f3ede4;
 }
 
 body {
-  @apply bg-paper text-ink font-sans antialiased min-h-screen;
+  @apply bg-paper font-sans text-ink antialiased min-h-screen;
+  font-variant-numeric: tabular-nums;
 }
 
 ::selection {
-  background: #55dd4a;
+  background: #4ed44a;
   color: #122315;
+}
+
+/* one focus treatment everywhere: 2px lime ring with a dark gap */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.on-dark :focus-visible {
+  box-shadow: 0 0 0 2px #122315, 0 0 0 4px #4ed44a;
 }
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-[10px] px-5 py-3 text-[13px] font-medium uppercase tracking-[.16em] transition sm:px-7 sm:py-3.5
-      active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none
-      focus-visible:ring-2 focus-visible:ring-night focus-visible:ring-offset-2 focus-visible:ring-offset-paper;
+    @apply inline-flex h-14 min-h-[44px] items-center justify-center gap-2.5 whitespace-nowrap rounded-full border-[1.5px] border-transparent px-7 text-base font-bold transition duration-150 ease-brand
+      active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 focus:outline-none;
   }
   .btn-primary {
-    @apply btn bg-brand-500 text-night hover:bg-brand-600;
+    @apply btn bg-lime-500 text-green-900 hover:bg-lime-400;
   }
   .btn-gold {
     @apply btn-primary;
   }
+  .btn-dark {
+    @apply btn bg-green-900 text-cream-100 hover:bg-green-700;
+  }
   .btn-ghost {
-    @apply btn border border-night/70 bg-transparent text-night hover:bg-night/5;
+    @apply btn border-green-900 bg-transparent text-green-900 hover:bg-green-900/5;
   }
   .btn-ghost-light {
-    @apply btn border border-paper/60 bg-transparent text-paper hover:bg-paper/10;
+    @apply btn border-cream-100/70 bg-transparent text-cream-100 hover:bg-cream-100/10;
   }
   .btn-danger {
-    @apply btn border border-cedi/50 bg-transparent text-cedi hover:bg-cedi/5;
+    @apply btn border-cedi/60 bg-transparent text-cedi hover:bg-danger-100;
+  }
+  .btn-sm {
+    @apply !h-10 !px-[18px] !text-sm;
+  }
+  .btn-lg {
+    @apply !h-16 !px-9 !text-lg;
   }
   .field {
-    @apply w-full rounded-[10px] border border-sage/60 bg-[#faf7f1] px-4 py-3.5 text-base text-ink
-      placeholder:text-moss transition focus:border-night focus:outline-none focus:ring-2 focus:ring-brand-500;
+    @apply h-14 w-full rounded-md border-[1.5px] border-green-900/15 bg-white px-4 text-base font-medium text-ink
+      placeholder:font-normal placeholder:text-moss transition duration-150 hover:border-green-900/35 focus:border-green-900 focus:outline-none focus:shadow-focus;
+  }
+  textarea.field {
+    @apply h-auto py-3.5;
+  }
+  .field[aria-invalid='true'] {
+    @apply border-danger;
+  }
+  .on-dark .field {
+    @apply border-cream-100/15 bg-green-700 text-cream-100 placeholder:text-cream-100/45 hover:border-cream-100/35 focus:border-lime-500;
   }
   .label {
-    @apply mb-2 block text-[12px] font-medium uppercase tracking-[.18em] text-sage;
+    @apply mb-2 block text-sm font-bold text-ink;
+  }
+  .on-dark .label {
+    @apply text-cream-100;
   }
   .card {
-    @apply rounded-[20px] border border-sage bg-[#faf7f1] shadow-card;
+    @apply rounded-lg border border-green-900/10 bg-white;
+  }
+  .card-dark {
+    @apply rounded-lg bg-green-900 text-cream-100;
   }
   .eyebrow {
-    @apply text-[12px] font-medium uppercase tracking-[.22em];
+    @apply text-[13px] font-bold uppercase tracking-[.12em];
   }
   .display {
-    /* Anton is a single black weight — no font-bold here or it faux-bolds */
-    @apply font-serif uppercase leading-[.85] tracking-[-.01em];
+    /* Anton is a single black weight: no font-bold here or it faux-bolds */
+    @apply font-serif uppercase leading-[.95] tracking-[.005em];
   }
+  .wide {
+    @apply font-wide tracking-[-.01em];
+  }
+  /* the one pink highlight word per headline */
+  .hl {
+    @apply relative inline-block -rotate-[1.2deg] rounded-[.1em] bg-pink-500 px-[.14em] text-cream-100;
+    box-decoration-break: clone;
+  }
+  .badge {
+    @apply inline-flex h-[26px] items-center rounded-full bg-lime-100 px-2.5 text-xs font-bold tracking-[.02em] text-green-800;
+  }
+  .badge-pink {
+    @apply badge bg-pink-500 text-cream-100;
+  }
+  .badge-dark {
+    @apply badge bg-green-900 text-lime-500;
+  }
+  .toast {
+    @apply fixed bottom-6 left-1/2 z-50 inline-flex -translate-x-1/2 animate-toast items-center gap-3 rounded-full bg-green-900 px-5 py-3.5 font-semibold text-cream-100 shadow-toast;
+  }
+}
+
+/* ---- loading + feedback (brand kit loading.css, ported) ---- */
+.skel {
+  position: relative;
+  overflow: hidden;
+  min-height: 14px;
+  border-radius: 10px;
+  background: #e9e1d3;
+}
+.skel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: shimmer 1.4s infinite;
+}
+.on-dark .skel,
+.skel-dark {
+  background: #1f3a24;
+}
+.on-dark .skel::after,
+.skel-dark::after {
+  background: linear-gradient(90deg, transparent, rgba(243, 237, 228, 0.1), transparent);
+}
+@keyframes shimmer {
+  to { transform: translateX(100%); }
+}
+
+.progress {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #e9e1d3;
+}
+.progress > i {
+  display: block;
+  height: 100%;
+  width: var(--v, 40%);
+  border-radius: 5px;
+  background: #4ed44a;
+  transition: width 0.4s var(--ease);
+}
+.progress-indet > i {
+  width: 35%;
+  animation: indet 1.2s infinite ease-in-out;
+}
+@keyframes indet {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+/* success tick: circle pops, check draws in */
+.success-check circle {
+  transform-origin: center;
+  animation: pop 0.45s var(--ease) both;
+}
+.success-check path {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: draw 0.4s 0.35s ease-out forwards;
+}
+@keyframes pop {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes draw {
+  to { stroke-dashoffset: 0; }
+}
+
+.processing::after {
+  content: '';
+  display: inline-block;
+  width: 1.2em;
+  text-align: left;
+  animation: ell 1.2s steps(4, end) infinite;
+}
+@keyframes ell {
+  0% { content: ''; }
+  25% { content: '.'; }
+  50% { content: '..'; }
+  75% { content: '...'; }
 }
 
 /* scroll reveal: pairs with <Reveal> which adds .in when the block enters the viewport */
 .reveal {
   opacity: 0;
   transform: translateY(22px);
-  transition: opacity 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: opacity 0.5s var(--ease), transform 0.5s var(--ease);
   transition-delay: var(--reveal-delay, 0ms);
 }
 .reveal.in {
@@ -89,12 +240,95 @@ body {
   .animate-bob,
   .animate-pulse-soft,
   .animate-bounce-dot,
-  .marquee-track {
+  .animate-ring-pulse,
+  .animate-indet,
+  .progress-indet > i,
+  .skel::after,
+  .marquee-track,
+  .processing::after {
     animation: none !important;
+  }
+  .success-check circle,
+  .success-check path {
+    animation: none !important;
+    stroke-dashoffset: 0;
   }
   .reveal {
     opacity: 1;
     transform: none;
     transition: none;
   }
+}
+
+/* ---- phone layouts: card rows become swipeable snap carousels ---- */
+@media (max-width: 639px) {
+  .snap-row {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    margin-inline: -20px;
+    padding: 4px 20px 12px;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 20px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .snap-row::-webkit-scrollbar {
+    display: none;
+  }
+  .snap-row > * {
+    flex: 0 0 80%;
+    scroll-snap-align: start;
+  }
+  .snap-row .reveal {
+    opacity: 1;
+    transform: none;
+  }
+  .snap-row.snap-wide > * {
+    flex-basis: 86%;
+  }
+}
+
+/* little things: arrows nudge on hover, links underline slide */
+.btn > svg:last-child:not(:first-child) {
+  transition: transform 0.2s var(--ease);
+}
+.btn:hover > svg:last-child:not(:first-child) {
+  transform: translateX(4px);
+}
+
+/* claim celebration */
+.cash {
+  opacity: 0;
+  animation-name: cashfall;
+  animation-timing-function: cubic-bezier(0.35, 0.1, 0.5, 1);
+  animation-fill-mode: forwards;
+}
+@keyframes cashfall {
+  0% { opacity: 0; transform: translate(0, -50px) rotate(var(--r0)) rotateX(0); }
+  8% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--sx), 600px) rotate(var(--r1)) rotateX(540deg); }
+}
+.rise-1 { animation: rise 0.5s var(--ease) 0.2s both; }
+.rise-2 { animation: rise 0.5s var(--ease) 0.45s both; }
+.rise-3 { animation: rise 0.5s var(--ease) 0.7s both; }
+.rise-4 { animation: rise 0.5s var(--ease) 0.95s both; }
+@media (prefers-reduced-motion: reduce) {
+  .rise-1, .rise-2, .rise-3, .rise-4 { animation: none; }
+}
+
+/* sending: cheques glide into the wallet and shrink away */
+.animate-fly {
+  animation: fly 1.8s var(--ease) infinite;
+  opacity: 0;
+}
+@keyframes fly {
+  0% { opacity: 0; transform: translateX(-120px) rotate(-6deg); }
+  20% { opacity: 1; }
+  70% { opacity: 1; transform: translateX(70px) rotate(0) scale(0.55); }
+  100% { opacity: 0; transform: translateX(96px) scale(0.2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-fly { animation: none; opacity: 1; transform: translateX(10px); }
 }

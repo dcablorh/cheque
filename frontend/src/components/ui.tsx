@@ -1,5 +1,5 @@
 import { ScaleToFit } from './ScaleToFit';
-import { CircleCheck, Loader2, XCircle } from 'lucide-react';
+import { CircleCheck, Loader2, Mail, Wallet, XCircle } from 'lucide-react';
 import { STATE_LABEL } from '@/lib/api';
 import { amountInWords } from '@/lib/words';
 
@@ -21,19 +21,17 @@ export function Spinner({ className = '' }: { className?: string }) {
 }
 
 const TONES = {
-  green: 'bg-brand-100 text-night ring-brand-500/50',
-  amber: 'bg-sun/60 text-night ring-sun',
-  gray: 'bg-night/5 text-ink-soft ring-sage/40',
-  red: 'bg-cedi/10 text-cedi ring-cedi/30',
-  blue: 'bg-river/30 text-night ring-river',
+  green: 'bg-lime-100 text-green-800',
+  amber: 'bg-warning-100 text-[#7A5600]',
+  gray: 'bg-green-900/5 text-ink-soft',
+  red: 'bg-danger-100 text-[#9C1D12]',
+  blue: 'bg-cream-200 text-green-900',
 };
 
 export function StatusPill({ state }: { state: string }) {
   const s = STATE_LABEL[state] ?? { label: state, tone: 'gray' as const };
   return (
-    <span
-      className={`inline-flex items-center rounded-[20px] px-3 py-1 text-[11px] font-medium uppercase tracking-[.16em] ring-1 ring-inset ${TONES[s.tone]}`}
-    >
+    <span className={`inline-flex h-[26px] items-center rounded-full px-2.5 text-xs font-bold tracking-[.02em] ${TONES[s.tone]}`}>
       {s.label}
     </span>
   );
@@ -42,41 +40,157 @@ export function StatusPill({ state }: { state: string }) {
 export function ErrorNote({ children }: { children?: React.ReactNode }) {
   if (!children) return null;
   return (
-    <p role="alert" className="rounded-[10px] border border-cedi/40 bg-cedi/5 px-4 py-3 text-sm text-cedi">
-      {children}
-    </p>
-  );
-}
-
-/** Meadow success note — the counterpart to ErrorNote. */
-export function SuccessNote({ children, className = '' }: { children?: React.ReactNode; className?: string }) {
-  if (!children) return null;
-  return (
-    <p
-      role="status"
-      className={`flex items-start gap-2.5 rounded-[10px] border border-brand-500/50 bg-brand-50 px-4 py-3 text-sm text-brand-900 ${className}`}
-    >
-      <CircleCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" aria-hidden />
+    <p role="alert" className="flex items-start gap-3 rounded-md bg-danger-100 px-4 py-3.5 text-[15px] text-[#7A150C]">
+      <XCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
       <span>{children}</span>
     </p>
   );
 }
 
-/** Flat poster failure note: cedi border, rotated sticker head. No shadow. */
+/** Lime success banner, the counterpart to ErrorNote. */
+export function SuccessNote({ children, className = '' }: { children?: React.ReactNode; className?: string }) {
+  if (!children) return null;
+  return (
+    <p role="status" className={`flex items-start gap-3 rounded-md bg-lime-100 px-4 py-3.5 text-[15px] text-green-800 ${className}`}>
+      <CircleCheck className="mt-0.5 h-5 w-5 shrink-0 text-green-800" aria-hidden />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/** Failure banner with a title and what to do next. Colour is never the only signal: icon plus words. */
 export function FailureNote({ title, body, className = '' }: { title: string; body?: React.ReactNode; className?: string }) {
   return (
-    <div role="alert" className={`rounded-[10px] border border-cedi/50 bg-cedi/5 px-4 py-3.5 ${className}`}>
-      <p className="flex items-center gap-2 text-sm font-semibold text-cedi">
-        <XCircle className="h-4 w-4 shrink-0" aria-hidden /> {title}
+    <div role="alert" className={`rounded-md bg-danger-100 px-4 py-3.5 ${className}`}>
+      <p className="flex items-center gap-2 text-[15px] font-bold text-[#7A150C]">
+        <XCircle className="h-5 w-5 shrink-0" aria-hidden /> {title}
       </p>
-      {body && <p className="mt-1 pl-6 text-sm text-ink-soft">{body}</p>}
+      {body && <p className="mt-1 pl-7 text-[15px] text-[#7A150C]/90">{body}</p>}
+    </div>
+  );
+}
+
+/** One pink marker word inside a headline. Use once per headline. */
+export function Marker({ children }: { children: React.ReactNode }) {
+  return <span className="hl">{children}</span>;
+}
+
+/** Brand illustration from public/brand/illustrations (decorative unless alt is given). */
+export function Illustration({ name, alt = '', className = '' }: { name: string; alt?: string; className?: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/brand/illustrations/${name}.svg`} alt={alt} aria-hidden={alt ? undefined : true} className={`select-none ${className}`} draggable={false} />
+  );
+}
+
+/** Decorative shape from public/brand/shapes. Sits behind or beside content, never over text. */
+export function Shape({ name, className = '' }: { name: string; className?: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/brand/shapes/${name}.svg`} alt="" aria-hidden className={`pointer-events-none select-none ${className}`} draggable={false} />
+  );
+}
+
+/** Wave divider between full-bleed sections (kit assets/web). */
+export function Divider({ kind, className = '' }: { kind: 'cream-to-dark' | 'dark-to-cream' | 'lime-to-dark'; className?: string }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/brand/web/divider-${kind}.svg`} alt="" aria-hidden className={`block w-full select-none ${className}`} draggable={false} />
+  );
+}
+
+/** Animated success tick: the disc pops, the check draws in. */
+export function SuccessCheck({ className = 'h-24 w-24' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 96 96" className={`success-check ${className}`} role="img" aria-label="Done">
+      <circle cx="48" cy="48" r="44" fill="#4ED44A" />
+      <path d="M28 50 L42 64 L68 34" fill="none" stroke="#122315" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Page-level loader: a pulsing lime disc. */
+export function PageLoader({ label = 'Loading' }: { label?: string }) {
+  return (
+    <div role="status" className="flex flex-col items-center gap-4 py-16">
+      <span className="grid h-[72px] w-[72px] animate-ring-pulse place-items-center rounded-full bg-lime-500">
+        <Loader2 className="h-8 w-8 animate-spin text-green-900" aria-hidden />
+      </span>
+      <span className="text-sm font-bold text-ink-mute">{label}</span>
+    </div>
+  );
+}
+
+/** Progress bar: pass a 0-100 value, or omit it for an indeterminate sweep. */
+export function ProgressBar({ value, className = '' }: { value?: number; className?: string }) {
+  return (
+    <div
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={value}
+      className={`progress ${value === undefined ? 'progress-indet' : ''} ${className}`}
+    >
+      <i style={value === undefined ? undefined : ({ ['--v' as string]: `${Math.max(0, Math.min(100, value))}%` } as React.CSSProperties)} />
+    </div>
+  );
+}
+
+/** "Checking the best rate": coins travelling between two currencies. */
+export function RateLoader({ from, to, label = 'Checking the best rate' }: { from: React.ReactNode; to: React.ReactNode; label?: string }) {
+  const coin = 'absolute top-1/2 -mt-2 h-4 w-4 animate-[travel_1.4s_ease-in-out_infinite] rounded-full';
+  return (
+    <div role="status" aria-label={label} className="flex items-center justify-center">
+      {from}
+      <span className="relative mx-3 h-1 w-28 rounded-sm bg-green-900/15">
+        <i className={`${coin} bg-pink-500`} />
+        <i className={`${coin} bg-lime-500 [animation-delay:.45s]`} />
+        <i className={`${coin} bg-cream-200 [animation-delay:.9s]`} />
+      </span>
+      {to}
+    </div>
+  );
+}
+
+/** Ephemeral toast: dark pill, lime check, bottom centre. Render it while the message is live. */
+export function Toast({ children, tone = 'ok' }: { children: React.ReactNode; tone?: 'ok' | 'error' }) {
+  return (
+    <div role="status" className="toast">
+      {tone === 'ok' ? (
+        <CircleCheck className="h-5 w-5 text-lime-500" aria-hidden />
+      ) : (
+        <XCircle className="h-5 w-5 text-danger" aria-hidden />
+      )}
+      {children}
+    </div>
+  );
+}
+
+/** Empty state: swoosh illustration, one line of copy, one action. */
+export function EmptyState({
+  art,
+  title,
+  body,
+  action,
+}: {
+  art: 'transactions' | 'recipients' | 'notifications';
+  title: string;
+  body?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center px-4 py-10 text-center">
+      <Illustration name={`state-empty-${art}`} className="h-40 w-auto" />
+      <p className="mt-4 text-lg font-bold">{title}</p>
+      {body && <p className="mt-1 max-w-sm text-[15px] text-ink-mute">{body}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
 
 /**
- * Transaction processing rail: done steps fill meadow, the active one pulses, upcoming stay
- * hollow. Flat poster ink — no gradients, no shadows.
+ * Transaction processing rail: done steps fill lime, the active one pulses, upcoming stay
+ * hollow. Flat colour, no gradients.
  */
 export function ProcessingRail({ steps, active }: { steps: string[]; active: number }) {
   return (
@@ -89,30 +203,19 @@ export function ProcessingRail({ steps, active }: { steps: string[]; active: num
             <div className="flex w-16 shrink-0 flex-col items-center gap-1.5 sm:w-20">
               <span
                 aria-hidden
-                className={`grid h-6 w-6 place-items-center rounded-full border-2 transition ${
+                className={`grid h-7 w-7 place-items-center rounded-full border-2 transition duration-200 ${
                   done
-                    ? 'border-brand-500 bg-brand-500 text-night'
+                    ? 'border-lime-500 bg-lime-500 text-green-900'
                     : current
-                      ? 'animate-pulse-soft border-brand-500 bg-brand-100'
-                      : 'border-sage/60 bg-transparent'
+                      ? 'animate-pulse-soft border-lime-500 bg-lime-100'
+                      : 'border-green-900/25 bg-transparent'
                 }`}
               >
-                {done ? <CircleCheck className="h-3.5 w-3.5" strokeWidth={3} /> : current ? <span className="h-2 w-2 rounded-full bg-brand-500" /> : null}
+                {done ? <CircleCheck className="h-4 w-4" strokeWidth={3} /> : current ? <span className="h-2 w-2 rounded-full bg-lime-500" /> : null}
               </span>
-              <span
-                className={`text-center text-[10px] font-medium uppercase leading-tight tracking-[.12em] ${
-                  done || current ? 'text-ink' : 'text-moss'
-                }`}
-              >
-                {s}
-              </span>
+              <span className={`text-center text-[11px] font-bold leading-tight ${done || current ? 'text-ink' : 'text-moss'}`}>{s}</span>
             </div>
-            {i < steps.length - 1 && (
-              <span
-                aria-hidden
-                className={`mt-3 h-0.5 flex-1 ${done ? 'bg-brand-500' : 'bg-sage/40'}`}
-              />
-            )}
+            {i < steps.length - 1 && <span aria-hidden className={`mt-3.5 h-0.5 flex-1 rounded ${done ? 'bg-lime-500' : 'bg-green-900/15'}`} />}
           </li>
         );
       })}
@@ -120,30 +223,26 @@ export function ProcessingRail({ steps, active }: { steps: string[]; active: num
   );
 }
 
-/** Pulsing placeholder block for loading layouts. */
+/** Shimmering placeholder block for loading layouts. */
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div aria-hidden className={`animate-pulse-soft rounded-[10px] bg-ink/[.07] ${className}`} />;
+  return <div aria-hidden className={`skel ${className}`} />;
 }
 
-/** Three meadow dots — the poster loader for short waits. */
+/** Three bouncing dots (lime, pink, cream): the loader for short waits. */
 export function DotsLoader({ className = '' }: { className?: string }) {
+  const colors = ['bg-lime-500', 'bg-pink-500', 'bg-cream-200 ring-1 ring-green-900/15'];
   return (
     <span className={`inline-flex items-center gap-1.5 ${className}`} role="status" aria-label="Loading">
-      {[0, 1, 2].map((i) => (
-        <span
-          key={i}
-          className="h-2 w-2 animate-bounce-dot rounded-full bg-brand-500"
-          style={{ animationDelay: `${i * 140}ms` }}
-          aria-hidden
-        />
+      {colors.map((c, i) => (
+        <span key={i} className={`h-2.5 w-2.5 animate-bounce-dot rounded-full ${c}`} style={{ animationDelay: `${i * 150}ms` }} aria-hidden />
       ))}
     </span>
   );
 }
 
-/** Kept for call-site compatibility: a flat meadow rule. */
+/** Kept for call-site compatibility: a flat lime rule. */
 export function Tricolor({ className = '' }: { className?: string }) {
-  return <div aria-hidden className={`h-1 bg-brand-500 ${className}`} />;
+  return <div aria-hidden className={`h-1 bg-lime-500 ${className}`} />;
 }
 
 /** Circular enamel-pin badge: deep navy disc, cream ring, flat illustration. No shadow. */
@@ -166,42 +265,42 @@ export function Patch({
       style={{ ['--r' as string]: `${rotate}deg`, width: size, height: size } as React.CSSProperties}
     >
       <svg viewBox="0 0 140 140" width={size} height={size} role="img" aria-label={label}>
-        <circle cx="70" cy="70" r="67" fill="#0a071b" stroke="#f3ede4" strokeWidth="2.5" />
+        <circle cx="70" cy="70" r="67" fill="#0B1A0F" stroke="#f3ede4" strokeWidth="2.5" />
         <circle cx="70" cy="70" r="56" fill="none" stroke="#f3ede4" strokeWidth=".8" strokeDasharray="2 4" opacity=".6" />
         {kind === 'star' && (
           <>
             {/* Stellar: a star inside its orbit */}
             <ellipse cx="70" cy="64" rx="38" ry="14" fill="none" stroke="#f3ede4" strokeWidth="3" transform="rotate(-20 70 64)" />
-            <path d="M70 34 L77 58 L102 64 L77 70 L70 94 L63 70 L38 64 L63 58 Z" fill="#ffed52" />
+            <path d="M70 34 L77 58 L102 64 L77 70 L70 94 L63 70 L38 64 L63 58 Z" fill="#9FE870" />
           </>
         )}
         {kind === 'chat' && (
           <>
             {/* a message bubble: if you can message them, you can pay them */}
-            <path d="M34 40 H106 a8 8 0 0 1 8 8 V78 a8 8 0 0 1 -8 8 H68 L50 100 V86 H34 a8 8 0 0 1 -8 -8 V48 a8 8 0 0 1 8 -8 Z" fill="#55dd4a" />
-            <circle cx="52" cy="63" r="5" fill="#0a071b" />
-            <circle cx="70" cy="63" r="5" fill="#0a071b" />
-            <circle cx="88" cy="63" r="5" fill="#0a071b" />
+            <path d="M34 40 H106 a8 8 0 0 1 8 8 V78 a8 8 0 0 1 -8 8 H68 L50 100 V86 H34 a8 8 0 0 1 -8 -8 V48 a8 8 0 0 1 8 -8 Z" fill="#4ED44A" />
+            <circle cx="52" cy="63" r="5" fill="#0B1A0F" />
+            <circle cx="70" cy="63" r="5" fill="#0B1A0F" />
+            <circle cx="88" cy="63" r="5" fill="#0B1A0F" />
           </>
         )}
         {kind === 'globe' && (
           <>
-            <circle cx="70" cy="64" r="30" fill="none" stroke="#73d3eb" strokeWidth="4" />
-            <ellipse cx="70" cy="64" rx="13" ry="30" fill="none" stroke="#73d3eb" strokeWidth="3" />
-            <path d="M40 64 H100 M45 50 H95 M45 78 H95" stroke="#73d3eb" strokeWidth="3" />
+            <circle cx="70" cy="64" r="30" fill="none" stroke="#F3EDE4" strokeWidth="4" />
+            <ellipse cx="70" cy="64" rx="13" ry="30" fill="none" stroke="#F3EDE4" strokeWidth="3" />
+            <path d="M40 64 H100 M45 50 H95 M45 78 H95" stroke="#F3EDE4" strokeWidth="3" />
             <path d="M30 92 Q70 46 112 84" fill="none" stroke="#f3ede4" strokeWidth="4" strokeLinecap="round" strokeDasharray="1 7" />
-            <circle cx="112" cy="84" r="5" fill="#55dd4a" />
+            <circle cx="112" cy="84" r="5" fill="#4ED44A" />
           </>
         )}
         {kind === 'coin' && (
           <>
             {/* local currencies cashing out: cedi, naira, dollar */}
-            <circle cx="46" cy="72" r="20" fill="#55dd4a" />
-            <text x="46" y="82" textAnchor="middle" fontSize="28" fontWeight="700" fill="#0a071b" fontFamily="var(--font-display), Impact, sans-serif">₵</text>
-            <circle cx="94" cy="72" r="20" fill="#73d3eb" />
-            <text x="94" y="82" textAnchor="middle" fontSize="28" fontWeight="700" fill="#0a071b" fontFamily="var(--font-display), Impact, sans-serif">$</text>
-            <circle cx="70" cy="52" r="22" fill="#ffed52" />
-            <text x="70" y="63" textAnchor="middle" fontSize="30" fontWeight="700" fill="#0a071b" fontFamily="var(--font-display), Impact, sans-serif">₦</text>
+            <circle cx="46" cy="72" r="20" fill="#4ED44A" />
+            <text x="46" y="82" textAnchor="middle" fontSize="28" fontWeight="700" fill="#0B1A0F" fontFamily="var(--font-display), Impact, sans-serif">₵</text>
+            <circle cx="94" cy="72" r="20" fill="#F3EDE4" />
+            <text x="94" y="82" textAnchor="middle" fontSize="28" fontWeight="700" fill="#0B1A0F" fontFamily="var(--font-display), Impact, sans-serif">$</text>
+            <circle cx="70" cy="52" r="22" fill="#E85DC8" />
+            <text x="70" y="63" textAnchor="middle" fontSize="30" fontWeight="700" fill="#0B1A0F" fontFamily="var(--font-display), Impact, sans-serif">₦</text>
           </>
         )}
         <defs>
@@ -232,20 +331,19 @@ export function CorridorMap({ className = '' }: { className?: string }) {
   return (
     <svg aria-hidden viewBox="0 0 1440 420" preserveAspectRatio="xMidYMax slice" className={className}>
       <circle cx="80" cy="40" r="2" fill="#f3ede4" opacity=".7" /><circle cx="210" cy="110" r="2" fill="#f3ede4" opacity=".7" /><circle cx="330" cy="60" r="2" fill="#f3ede4" opacity=".7" /><circle cx="1180" cy="50" r="2" fill="#f3ede4" opacity=".7" /><circle cx="1300" cy="120" r="2" fill="#f3ede4" opacity=".7" /><circle cx="1390" cy="40" r="2" fill="#f3ede4" opacity=".7" /><circle cx="640" cy="30" r="2" fill="#f3ede4" opacity=".7" /><circle cx="860" cy="70" r="2" fill="#f3ede4" opacity=".7" /><circle cx="990" cy="25" r="2" fill="#f3ede4" opacity=".7" />
-      <circle cx="720" cy="900" r="640" fill="#0a071b" stroke="#f3ede4" strokeWidth="3" />
-      <path d={MAP_DOTS} stroke="#73d3eb" strokeWidth="3" strokeLinecap="round" opacity=".55" />
+      <circle cx="720" cy="900" r="640" fill="#0B1A0F" stroke="#f3ede4" strokeWidth="3" />
+      <path d={MAP_DOTS} stroke="#F3EDE4" strokeWidth="3" strokeLinecap="round" opacity=".55" />
       <path d="M520 360 Q690 130 860 345" fill="none" stroke="#f3ede4" strokeWidth="3" strokeDasharray="2 9" strokeLinecap="round" />
-      <path d="M520 360 Q740 150 960 335" fill="none" stroke="#55dd4a" strokeWidth="3.5" strokeDasharray="2 9" strokeLinecap="round" />
-      <path d="M860 345 Q910 300 960 335" fill="none" stroke="#73d3eb" strokeWidth="3" strokeDasharray="2 8" strokeLinecap="round" />
-      <circle cx="690" cy="241" r="11" fill="#ffed52" />
-      <circle cx="740" cy="249" r="9" fill="#55dd4a" stroke="#f3ede4" strokeWidth="2" />
+      <path d="M520 360 Q740 150 960 335" fill="none" stroke="#4ED44A" strokeWidth="3.5" strokeDasharray="2 9" strokeLinecap="round" />
+      <path d="M860 345 Q910 300 960 335" fill="none" stroke="#F3EDE4" strokeWidth="3" strokeDasharray="2 8" strokeLinecap="round" />
+      <circle cx="690" cy="241" r="11" fill="#9FE870" />
+      <circle cx="740" cy="249" r="9" fill="#4ED44A" stroke="#f3ede4" strokeWidth="2" />
       {PINS.map((p, i) => (
         <g key={i}>
-          <circle cx={p.x} cy={p.y} r="16" fill="#55dd4a" opacity=".25" />
-          <circle cx={p.x} cy={p.y} r="8" fill="#55dd4a" stroke="#f3ede4" strokeWidth="2.5" />
+          <circle cx={p.x} cy={p.y} r="16" fill="#4ED44A" opacity=".25" />
+          <circle cx={p.x} cy={p.y} r="8" fill="#4ED44A" stroke="#f3ede4" strokeWidth="2.5" />
         </g>
       ))}
-      <rect x="0" y="404" width="1440" height="16" fill="#f3ede4" />
     </svg>
   );
 }
@@ -283,19 +381,19 @@ export function ChequePaper(props: {
     props.amountValue !== undefined ? Math.round(Number(props.amountValue) * 100).toString().padStart(10, '0') : '0000000000';
   return (
     <ScaleToFit width={720}>
-    <div className="relative overflow-hidden rounded-[10px] border border-night/40 bg-[#f4efe0] text-night shadow-cheque">
+    <div className="relative overflow-hidden rounded-lg border border-night/40 bg-[#F7F2E6] text-night shadow-cheque">
       {/* guilloche security pattern */}
       <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full opacity-[.16]">
         <defs>
           <pattern id="guilloche" width="120" height="14" patternUnits="userSpaceOnUse">
-            <path d="M0 7 Q15 -2 30 7 T60 7 T90 7 T120 7" fill="none" stroke="#2b8a24" strokeWidth=".8" />
+            <path d="M0 7 Q15 -2 30 7 T60 7 T90 7 T120 7" fill="none" stroke="#1F7A1B" strokeWidth=".8" />
             <path d="M0 7 Q15 16 30 7 T60 7 T90 7 T120 7" fill="none" stroke="#0f3a1c" strokeWidth=".6" />
           </pattern>
         </defs>
         <rect width="100%" height="100%" fill="url(#guilloche)" />
       </svg>
       {/* inner security border */}
-      <div aria-hidden className="pointer-events-none absolute inset-1.5 rounded-[6px] border border-night/20" />
+      <div aria-hidden className="pointer-events-none absolute inset-1.5 rounded-[18px] border border-night/20" />
 
       <div className="relative px-7 pb-3 pt-6">
         {/* issuer, number, date */}
@@ -331,7 +429,7 @@ export function ChequePaper(props: {
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <span className="text-[13px] font-bold">{currency}</span>
-            <div className="rounded-[4px] border-2 border-night bg-paper/70 px-3 py-1.5">
+            <div className="rounded-md border-2 border-night bg-paper/70 px-3 py-1.5">
               <p className={`display text-[38px] !leading-none tabular-nums`}>{props.amount}</p>
             </div>
           </div>
@@ -392,5 +490,135 @@ export function ChequePaper(props: {
       )}
     </div>
     </ScaleToFit>
+  );
+}
+
+/** "Code sent to h•••••@gmail.com": confirms where the one-time code went, so people know which inbox to open. */
+export function SentNotice({ to, again }: { to?: string; again?: boolean }) {
+  return (
+    <div role="status" className="flex items-start gap-3 rounded-md bg-lime-100 px-4 py-3.5 text-green-800">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-lime-500 text-green-900">
+        <Mail className="h-[18px] w-[18px]" aria-hidden />
+      </span>
+      <p className="min-w-0 text-[15px] leading-snug">
+        <span className="font-bold">{again ? 'Sent again.' : 'Code sent.'}</span> We emailed a 6-digit code to{' '}
+        <span className="mt-0.5 block font-bold [overflow-wrap:anywhere]">{to || "your email"}</span>It can take a minute, and check spam if you do not see it.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * One-shot celebration: banknotes and coins rain down over the content once. The parent must be
+ * `relative`. Pure CSS, deterministic, and hidden for reduced motion.
+ */
+export function Burst({ notes = 16, coins = 9 }: { notes?: number; coins?: number }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[620px] overflow-hidden motion-reduce:hidden">
+      {Array.from({ length: notes }).map((_, i) => (
+        <span
+          key={`n${i}`}
+          className="cash absolute top-0 block rounded-[5px] border-2 border-green-900 bg-lime-500"
+          style={
+            {
+              left: `${4 + ((i * 53) % 90)}%`,
+              width: 46 + (i % 3) * 8,
+              height: 24 + (i % 3) * 4,
+              ['--sx' as string]: `${((i % 5) - 2) * 26}px`,
+              ['--r0' as string]: `${((i * 41) % 60) - 30}deg`,
+              ['--r1' as string]: `${((i * 97) % 240) - 120}deg`,
+              animationDelay: `${0.1 + (i % 8) * 0.14}s`,
+              animationDuration: `${2.2 + (i % 4) * 0.35}s`,
+            } as React.CSSProperties
+          }
+        >
+          <span className="absolute left-1/2 top-1/2 h-[55%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-green-900/70 bg-lime-300" />
+          <span className="absolute bottom-[3px] left-[4px] h-[3px] w-[30%] rounded bg-green-900/50" />
+        </span>
+      ))}
+      {Array.from({ length: coins }).map((_, i) => (
+        <span
+          key={`c${i}`}
+          className="cash absolute top-0 grid h-6 w-6 place-items-center rounded-full border-2 border-green-900 bg-warning text-[11px] font-black leading-none text-green-900"
+          style={
+            {
+              left: `${8 + ((i * 71) % 84)}%`,
+              ['--sx' as string]: `${((i % 3) - 1) * 18}px`,
+              ['--r0' as string]: '0deg',
+              ['--r1' as string]: `${360 + i * 40}deg`,
+              animationDelay: `${0.3 + (i % 6) * 0.17}s`,
+              animationDuration: `${1.9 + (i % 3) * 0.3}s`,
+            } as React.CSSProperties
+          }
+        >
+          $
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * "Your money is on its way": little cheques slide into a wallet, which pulses as each one lands.
+ * Deliberately one simple hop (no chains, no hops, no bridge) so it reads as a single send.
+ */
+export function SendingAnim() {
+  const card = 'absolute left-1/2 top-1/2 -mt-5 -ml-14 h-10 w-28 rounded-md border-[1.5px] border-green-900/25 bg-cream-100 animate-fly';
+  return (
+    <div role="status" aria-label="Sending your money" className="relative mx-auto h-28 w-full max-w-[280px]">
+      <span aria-hidden className="absolute left-0 top-1/2 h-1 w-10 -translate-y-1/2 rounded bg-green-900/10" />
+      {[0, 0.55, 1.1].map((d) => (
+        <span key={d} aria-hidden className={card} style={{ animationDelay: `${d}s` }}>
+          <span className="absolute left-2 top-2 h-1.5 w-12 rounded bg-green-900/20" />
+          <span className="absolute bottom-2 right-2 h-3 w-8 rounded-sm bg-lime-500" />
+        </span>
+      ))}
+      <span aria-hidden className="absolute right-3 top-1/2 grid h-16 w-16 -translate-y-1/2 animate-ring-pulse place-items-center rounded-full bg-lime-500 text-green-900">
+        <Wallet className="h-7 w-7" />
+      </span>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- networks */
+
+export type NetworkId = 'stellar' | 'base' | 'solana';
+
+export const NETWORKS: Record<NetworkId, { name: string; hint: string; example: string }> = {
+  stellar: { name: 'Stellar', hint: 'Starts with G', example: 'GA7K…Q2LM' },
+  base: { name: 'Base', hint: 'Starts with 0x', example: '0x71C…9a3F' },
+  solana: { name: 'Solana', hint: '32 to 44 characters', example: '7xKX…gAsU' },
+};
+
+/** A round mark per network, drawn in the brand palette so the three read as a family. */
+export function NetworkIcon({ id, className = 'h-6 w-6' }: { id: NetworkId; className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} role="img" aria-label={NETWORKS[id].name}>
+      <circle cx="16" cy="16" r="16" fill="#122315" />
+      {id === 'stellar' && <path d="M16 6.5l2.3 7.2L25.5 16l-7.2 2.3L16 25.5l-2.3-7.2L6.5 16l7.2-2.3z" fill="#4ED44A" />}
+      {id === 'base' && (
+        <>
+          <circle cx="16" cy="16" r="9" fill="#4ED44A" />
+          <rect x="15" y="14.4" width="11" height="3.2" fill="#122315" />
+        </>
+      )}
+      {id === 'solana' && (
+        <>
+          <path d="M10.5 9h14l-3 3.6h-14z" fill="#4ED44A" />
+          <path d="M7.5 14.2h14l3 3.6h-14z" fill="#4ED44A" />
+          <path d="M10.5 19.4h14l-3 3.6h-14z" fill="#4ED44A" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/** Pill with the network mark and name. */
+export function NetworkBadge({ id, className = '' }: { id: NetworkId; className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-2 rounded-full bg-green-900 py-1 pl-1 pr-3 text-sm font-bold text-cream-100 ${className}`}>
+      <NetworkIcon id={id} className="h-6 w-6" />
+      {NETWORKS[id].name}
+    </span>
   );
 }

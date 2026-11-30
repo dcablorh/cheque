@@ -11,19 +11,28 @@ export interface EmailContent {
   html: string;
 }
 
-const INK = '#122315';
-const PAPER = '#f3ede4';
-const MEADOW = '#55dd4a';
-const SAGE = '#566053';
-const MOSS = '#999c91';
-const CEDI = '#c8402f';
+const INK = '#122315'; // green-900
+const PAPER = '#F3EDE4'; // cream-100
+const MEADOW = '#4ED44A'; // lime-500: the only action colour
+const PINK = '#E85DC8'; // one highlight word per email
+const SAGE = '#4A5A4D'; // muted text on light
+const MOSS = '#8A978C';
+const MIST = '#9FB3A2'; // muted text on dark
+const LINE = '#E1D9CB';
+const CEDI = '#C2281C';
+const GREEN_TEXT = '#1F7A1B'; // green on light surfaces
 
-const DISPLAY = `Impact, 'Arial Narrow', 'Helvetica Neue Condensed', 'Helvetica Neue', sans-serif`;
-const BODY_FONT = `-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`;
+const DISPLAY = `Anton, Impact, 'Haettenschweiler', 'Arial Narrow Bold', sans-serif`;
+const BODY_FONT = `'DM Sans', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`;
 const MONO = `'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace`;
+
+/** Public origin that serves /brand/email/*. Without it, emails fall back to a text wordmark. */
+const assetBase = (): string => (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || '').replace(/\/$/, '');
 
 const esc = (v: string): string =>
   v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+type EmailArt = 'state-success-sent' | 'state-verify-email' | 'state-lock-pin' | 'feature-send-money' | 'state-error';
 
 interface WrapperOptions {
   preheader: string;
@@ -32,57 +41,88 @@ interface WrapperOptions {
   body: string;
   cta?: { label: string; url: string; note?: string };
   footerNote?: string;
+  /** Illustration shown at the top of the white body (needs a public origin). */
+  art?: EmailArt;
+}
+
+/** Heading with its last word on a pink marker, the way the brand sets headlines. */
+function headingHtml(heading: string): string {
+  const words = esc(heading).split(' ');
+  if (words.length < 2) return words.join(' ');
+  const last = words.pop() as string;
+  return `${words.join(' ')} <span style="background:${PINK};color:${PAPER};padding:0 8px;border-radius:6px;">${last}</span>`;
 }
 
 function wrap(opts: WrapperOptions): string {
+  const base = assetBase();
   const cta = opts.cta
-    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px auto 0;">
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0;">
          <tr>
-           <td bgcolor="${MEADOW}" style="border-radius:10px;">
-             <a href="${opts.cta.url}" style="display:inline-block;padding:14px 28px;font-family:${BODY_FONT};font-size:13px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;color:${INK};border-radius:10px;">${esc(opts.cta.label)}</a>
+           <td bgcolor="${MEADOW}" style="border-radius:999px;">
+             <a href="${opts.cta.url}" style="display:inline-block;padding:18px 36px;font-family:${BODY_FONT};font-size:16px;font-weight:700;line-height:1;text-decoration:none;color:${INK};border-radius:999px;">${esc(opts.cta.label)}</a>
            </td>
          </tr>
        </table>
        ${
          opts.cta.note
-           ? `<p style="margin:12px 0 0;font-family:${BODY_FONT};font-size:12px;line-height:1.5;color:${MOSS};">${opts.cta.note}</p>`
+           ? `<p style="margin:14px 0 0;font-family:${BODY_FONT};font-size:12px;line-height:1.5;color:${SAGE};">${opts.cta.note}</p>`
            : ''
        }`
     : '';
+
+  const logo = base
+    ? `<img src="${base}/brand/email/logo-cream.png" height="32" alt="sencheq" style="display:block;border:0;height:32px;width:auto;">`
+    : `<span style="font-family:${DISPLAY};font-size:28px;color:${PAPER};letter-spacing:.01em;text-transform:lowercase;">sencheq</span><span style="font-family:${DISPLAY};font-size:28px;color:${MEADOW};">.</span>`;
+  const swoosh = base
+    ? `<tr><td bgcolor="${INK}" style="background-color:${INK};"><img src="${base}/brand/email/swoosh-band.png" width="600" alt="" style="display:block;width:100%;height:auto;border:0;"></td></tr>`
+    : '';
+  const art =
+    base && opts.art
+      ? `<img src="${base}/brand/email/${opts.art}.png" width="200" alt="" style="display:block;margin:0 auto 20px;border:0;max-width:100%;height:auto;">`
+      : '';
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light only">
+  <meta name="supported-color-schemes" content="light only">
   <title>${esc(opts.heading)}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>@media (max-width:620px){.w{width:100%!important}.p{padding:28px 20px!important}.h{font-size:44px!important}}</style>
 </head>
-<body style="margin:0;padding:0;background:${PAPER};">
-  <span style="display:none;font-size:1px;color:${PAPER};">${esc(opts.preheader)}</span>
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:${PAPER};">
+<body style="margin:0;padding:0;background:${PAPER};-webkit-text-size-adjust:100%;">
+  <span style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;color:${PAPER};">${esc(opts.preheader)}</span>
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="${PAPER}" style="background:${PAPER};">
     <tr>
-      <td align="center" style="padding:32px 16px;">
-        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:600px;max-width:100%;">
+      <td align="center" style="padding:24px 12px;">
+        <table role="presentation" class="w" cellpadding="0" cellspacing="0" border="0" width="600" style="width:600px;max-width:600px;border-collapse:collapse;">
           <tr>
-            <td bgcolor="${INK}" style="background-color:${INK};border-radius:20px 20px 0 0;padding:22px 32px;">
-              <span style="font-family:${DISPLAY};font-size:26px;color:${PAPER};letter-spacing:.02em;text-transform:lowercase;">sencheq</span>
-              <span style="font-family:${DISPLAY};font-size:26px;color:${MEADOW};">.</span>
-            </td>
+            <td class="p" bgcolor="${INK}" style="background-color:${INK};border-radius:28px 28px 0 0;padding:28px 40px;">${logo}</td>
           </tr>
           <tr>
-            <td bgcolor="#faf7f1" style="background-color:#faf7f1;border:1px solid ${SAGE};border-top:0;padding:36px 32px 32px;">
-              <h1 style="margin:0;font-family:${DISPLAY};font-weight:normal;font-size:34px;line-height:.95;letter-spacing:-.01em;text-transform:uppercase;color:${INK};">${opts.heading}</h1>
-              <div style="margin-top:20px;font-family:${BODY_FONT};font-size:15px;line-height:1.55;color:#333333;">
+            <td class="p" bgcolor="${INK}" style="background-color:${INK};padding:0 40px 36px;">
+              <div class="h" style="font-family:${DISPLAY};font-weight:400;font-size:52px;line-height:1.14;letter-spacing:.005em;text-transform:uppercase;color:${PAPER};">${headingHtml(opts.heading)}</div>
+            </td>
+          </tr>
+          ${swoosh}
+          <tr>
+            <td class="p" bgcolor="#FFFFFF" style="background-color:#FFFFFF;padding:40px;">
+              ${art}
+              <div style="font-family:${BODY_FONT};font-size:16px;line-height:1.6;color:${INK};">
                 ${opts.body}
               </div>
               ${cta}
             </td>
           </tr>
           <tr>
-            <td bgcolor="${INK}" style="background-color:${INK};border-radius:0 0 20px 20px;padding:20px 32px;">
-              <p style="margin:0;font-family:${BODY_FONT};font-size:11px;line-height:1.6;color:${MOSS};">
-                ${opts.footerNote ?? 'If you can send a message, you can send money.'}<br>
-                Sent by sencheq — you are receiving this because someone used your email address. No reply is monitored.
+            <td class="p" bgcolor="${INK}" style="background-color:${INK};border-radius:0 0 28px 28px;padding:28px 40px;">
+              <p style="margin:0 0 8px;font-family:${BODY_FONT};font-size:12px;line-height:1.6;color:${MIST};">
+                ${opts.footerNote ?? 'If you can send a message, you can send money.'}
+              </p>
+              <p style="margin:0;font-family:${BODY_FONT};font-size:12px;line-height:1.6;color:${MIST};">
+                Sent by sencheq. You are receiving this because someone used your email address. No reply is monitored. sencheq is not a bank.
               </p>
             </td>
           </tr>
@@ -95,19 +135,19 @@ function wrap(opts: WrapperOptions): string {
 }
 
 function para(html: string): string {
-  return `<p style="margin:0 0 12px;">${html}</p>`;
+  return `<p style="margin:0 0 16px;">${html}</p>`;
 }
 
 function detailTable(rows: { label: string; value: string; mono?: boolean }[]): string {
   const trs = rows
     .map(
       (r) => `<tr>
-        <td style="padding:9px 0;border-bottom:1px solid #e5e7eb;font-family:${BODY_FONT};font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:${SAGE};white-space:nowrap;padding-right:16px;">${esc(r.label)}</td>
-        <td style="padding:9px 0;border-bottom:1px solid #e5e7eb;font-family:${BODY_FONT};font-size:14px;font-weight:600;color:${INK};text-align:right;${r.mono ? `font-family:${MONO};` : ''}">${r.value}</td>
+        <td style="padding:12px 0;border-bottom:1px solid ${LINE};font-family:${BODY_FONT};font-size:15px;line-height:1.4;color:${SAGE};white-space:nowrap;padding-right:16px;">${esc(r.label)}</td>
+        <td align="right" style="padding:12px 0;border-bottom:1px solid ${LINE};font-family:${r.mono ? MONO : BODY_FONT};font-size:15px;line-height:1.4;font-weight:700;color:${INK};text-align:right;">${r.value}</td>
       </tr>`
     )
     .join('');
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:20px 0 4px;">${trs}</table>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:8px 0 4px;">${trs}</table>`;
 }
 
 /* -------------------------------------------------------------------------- OTP */
@@ -120,11 +160,12 @@ export function otpEmail(params: {
   const { code, purpose, minutes = 5 } = params;
   const digits = code
     .split('')
-    .map((d) => `<td style="padding:0 6px;"><span style="display:inline-block;min-width:44px;padding:12px 0;background:${PAPER};border:1px solid ${SAGE};border-radius:10px;font-family:${MONO};font-size:28px;font-weight:600;letter-spacing:.1em;color:${INK};text-align:center;">${esc(d)}</span></td>`)
+    .map((d) => `<td style="padding:0 6px;"><span style="display:inline-block;min-width:48px;padding:12px 0;background:${PAPER};border:1.5px solid ${LINE};border-radius:16px;font-family:${DISPLAY};font-size:34px;font-weight:400;letter-spacing:.1em;color:${INK};text-align:center;">${esc(d)}</span></td>`)
     .join('');
   const html = wrap({
     preheader: `Your code is ${code} — it expires in ${minutes} minutes.`,
     heading: purpose === 'sign in to sencheq' ? 'Enter your code.' : 'One code to claim.',
+    art: 'state-verify-email',
     body: `
       ${para(`Use this code to ${esc(purpose)}. It expires in <strong>${minutes} minutes</strong>.`)}
       <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:24px 0;"><tr>${digits}</tr></table>
@@ -155,6 +196,7 @@ export function chequeReceivedEmail(params: {
   const html = wrap({
     preheader: `${from} sent you ${amount} — open the link to claim it.`,
     heading: 'A cheque for you.',
+    art: 'feature-send-money',
     body: `
       ${para(`${greeting}<strong>${from}</strong> sent you a cheque for <strong>${esc(amount)} ${esc(currency)}</strong>.`)}
       ${para('There is nothing to sign up for and no app to install. Open the link, choose where the money goes — a USDC wallet today, local cash-out where available — and it is yours.')}
@@ -191,6 +233,7 @@ export function chequePaidSenderEmail(params: {
   const html = wrap({
     preheader: `Cheque ${code} for ${amount} has been paid to ${payeeName}.`,
     heading: 'Cheque paid.',
+    art: 'state-success-sent',
     body: `
       ${para(`Your cheque <strong>${esc(code)}</strong> for <strong>${esc(amount)}</strong> has been claimed and paid${chainStr} to <strong>${esc(payeeName)}</strong>.`)}
       ${detailTable([
@@ -199,7 +242,7 @@ export function chequePaidSenderEmail(params: {
         { label: 'Paid to', value: esc(payeeName) },
         ...(chain ? [{ label: 'Delivered on', value: esc(chain) }] : []),
       ])}
-      ${explorerUrl ? para(`<a href="${explorerUrl}" style="color:${MEADOW === '#55dd4a' ? '#2b8a24' : INK};">View the receipt on-chain →</a>`) : ''}
+      ${explorerUrl ? para(`<a href="${explorerUrl}" style="color:${GREEN_TEXT};">View your receipt →</a>`) : ''}
     `,
   });
   return {
@@ -220,6 +263,7 @@ export function chequePaidPayeeEmail(params: {
   const html = wrap({
     preheader: `${amount} has arrived — cheque ${code} is paid.`,
     heading: 'Money delivered.',
+    art: 'state-success-sent',
     body: `
       ${para(`Cheque <strong>${esc(code)}</strong> for <strong>${esc(amount)}</strong> has been delivered${chainStr}. Check your wallet — it is yours.`)}
       ${detailTable([
@@ -227,7 +271,7 @@ export function chequePaidPayeeEmail(params: {
         { label: 'Amount', value: esc(amount) },
         ...(chain ? [{ label: 'Delivered on', value: esc(chain) }] : []),
       ])}
-      ${explorerUrl ? para(`<a href="${explorerUrl}" style="color:#2b8a24;">View the receipt on-chain →</a>`) : ''}
+      ${explorerUrl ? para(`<a href="${explorerUrl}" style="color:${GREEN_TEXT};">View your receipt →</a>`) : ''}
     `,
   });
   return {
@@ -242,6 +286,7 @@ export function chequeRefundedEmail(params: { code: string; payeeName: string; a
   const html = wrap({
     preheader: `Cheque ${code} expired unclaimed — ${amount} returned to your wallet.`,
     heading: 'Returned to you.',
+    art: 'state-lock-pin',
     body: `
       ${para(`Your cheque <strong>${esc(code)}</strong> for <strong>${esc(amount)}</strong> to <strong>${esc(payeeName)}</strong> expired without being claimed. The full amount has been refunded to the wallet that funded it — no action needed.`)}
       ${para(`You can always issue a fresh cheque from <strong style="color:${INK};">your dashboard</strong> if you still want to send it.`)}

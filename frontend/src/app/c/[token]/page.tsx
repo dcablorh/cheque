@@ -2,7 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, ExternalLink, Clock, ShieldCheck, Smartphone, Wallet, XCircle } from 'lucide-react';
+import { Check, ClipboardPaste, ExternalLink, Clock, Lock, X, ShieldCheck, Smartphone, Wallet, XCircle } from 'lucide-react';
 import {
   ApiError,
   detectDestinationChain,
@@ -15,8 +15,9 @@ import {
   type DestinationChain,
 } from '@/lib/api';
 import { COUNTRIES, type CountryCode } from '@/lib/countries';
-import { ChequePaper, CorridorMap, DotsLoader, ErrorNote, FailureNote, Logo, ProcessingRail, Skeleton, Spinner } from '@/components/ui';
+import { ChequePaper, Divider, DotsLoader, ErrorNote, Burst, FailureNote, Illustration, Logo, Marker, NETWORKS, NetworkBadge, NetworkIcon, type NetworkId, SendingAnim, SentNotice, ProcessingRail, Shape, Skeleton, Spinner, SuccessCheck } from '@/components/ui';
 import { useWallet, shortAddress } from '@/lib/wallet';
+import { OtpInput } from '@/components/Extras';
 
 interface PublicCheque {
   publicCode: string;
@@ -62,9 +63,9 @@ interface PayoutQuote {
 type Step = 'summary' | 'verify' | 'destination';
 
 const RAILS: { id: DestinationChain; title: string; hint: string; placeholder: string }[] = [
-  { id: 'stellar', title: 'Stellar USDC', hint: 'Held in Soroban escrow · arrives in seconds', placeholder: 'G…' },
-  { id: 'base', title: 'Base', hint: 'Bridged from Stellar via CCTP · Base Sepolia on testnet', placeholder: '0x…' },
-  { id: 'solana', title: 'Solana', hint: 'Bridged from Stellar via CCTP · paste your wallet, not a token account', placeholder: 'Solana wallet address' },
+  { id: 'stellar', title: 'USDC wallet', hint: 'Arrives in minutes', placeholder: 'G…' },
+  { id: 'base', title: 'Base', hint: 'Arrives in minutes', placeholder: '0x…' },
+  { id: 'solana', title: 'Solana', hint: 'Paste your wallet address, not a token account', placeholder: 'Solana wallet address' },
 ];
 
 const DEAD: Record<string, { title: string; body: string }> = {
@@ -78,7 +79,7 @@ const DEAD: Record<string, { title: string; body: string }> = {
 function chainLabel(chain?: DestinationChain | null): string {
   if (chain === 'base') return 'Base';
   if (chain === 'solana') return 'Solana';
-  return 'Stellar';
+  return 'USDC wallet';
 }
 
 export default function ClaimPage() {
@@ -96,6 +97,7 @@ export default function ClaimPage() {
   const [otp, setOtp] = useState('');
   const [sessionToken, setSessionToken] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  const [sentTo, setSentTo] = useState('');
   const idem = useRef('');
   const { address: walletAddress, connect, busy: walletBusy } = useWallet();
 
@@ -146,7 +148,7 @@ export default function ClaimPage() {
       } catch (e) {
         if (!cancelled) {
           setQuote(null);
-          setQuoteError(e instanceof ApiError ? e.message : 'Could not estimate the bridging fee.');
+          setQuoteError(e instanceof ApiError ? e.message : 'Could not work out the network fee.');
         }
       }
     }, 300);
@@ -190,14 +192,14 @@ export default function ClaimPage() {
     idem.current = crypto.randomUUID();
   }, [detectedChain, chain]);
 
-  // Autofill Stellar address from connected wallet
+  // Autofill address from connected wallet
   useEffect(() => {
     if (chain === 'stellar' && walletAddress && !address) {
       setAddress(walletAddress);
     }
   }, [chain, walletAddress, address]);
 
-  if (missing) return <Shell><Dead icon={XCircle} title="Link not valid" body="This cheque link doesn't exist. Check that you copied the whole link." /></Shell>;
+  if (missing) return <Shell><Dead art="state-not-found" icon={XCircle} title="Link not valid" body="This cheque link doesn't exist. Check that you copied the whole link." /></Shell>;
   if (!cheque) {
     return (
       <Shell>
@@ -209,11 +211,11 @@ export default function ClaimPage() {
           </div>
         ) : (
           <div className="space-y-5" aria-busy="true" aria-label="Loading cheque">
-            <Skeleton className="h-[268px] w-full rounded-[10px]" />
+            <Skeleton className="h-[268px] w-full rounded-md" />
             <div className="card space-y-4 p-7">
               <Skeleton className="h-8 w-2/3 rounded-[6px]" />
               <Skeleton className="h-4 w-1/2 rounded-[6px]" />
-              <Skeleton className="h-12 w-full rounded-[10px]" />
+              <Skeleton className="h-12 w-full rounded-md" />
             </div>
             <div className="flex justify-center"><DotsLoader /></div>
           </div>
@@ -231,31 +233,42 @@ export default function ClaimPage() {
     (cheque.txHash ? explorerTxUrl(cheque.destinationChain ?? 'stellar', cheque.txHash, cheque.network) : null);
   const receiptLabel =
     (cheque.destinationChain ?? 'stellar') === 'stellar'
-      ? 'View receipt on Stellar'
+      ? 'View receipt'
       : `View receipt on ${chainLabel(cheque.destinationChain)}`;
 
   if (cheque.state === 'SETTLED') {
+    const net = cheque.netUsdc ? `${cheque.netUsdc} USDC` : fmtMoney(cheque.amount, cheque.currency);
+    const toNet: NetworkId | null = cheque.destinationChain ?? 'stellar';
     return (
-      <Shell>
-        <ChequePaper currency={cheque.currency} amountValue={cheque.amount} amount={fmtMoney(cheque.amount, cheque.currency)} payee={cheque.payeeFullName ?? cheque.payee} from={cheque.senderFirstName} signature={cheque.signature} date={dateLabel(cheque)} note={cheque.note} code={cheque.publicCode} stamp="Paid" />
-        <div className="card mt-5 animate-rise space-y-4 p-7 text-center" role="status">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-brand-500 text-night" aria-hidden>
-            <CheckCircle2 className="h-7 w-7" strokeWidth={2.4} />
-          </span>
-          <h1 className="display">{cheque.netUsdc ? `${cheque.netUsdc} USDC delivered` : `${fmtMoney(cheque.amount, cheque.currency)} delivered`}</h1>
-          <p className="break-all text-sm text-ink-soft">
-            Sent to {chainLabel(cheque.destinationChain)} <span className="font-mono text-xs">{cheque.destination}</span>
-          </p>
-          {cheque.feeUsdc && cheque.destinationChain && cheque.destinationChain !== 'stellar' && (
-            <p className="text-xs text-ink-mute">Forwarding fee: {cheque.feeUsdc} USDC</p>
-          )}
-          {receiptHref && (
-            <a className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 underline underline-offset-4"
-              target="_blank" rel="noreferrer"
-              href={receiptHref}>
-              {receiptLabel} <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          )}
+      <Shell wide>
+        {/* the cheque is the hero: big, centred, with the cash falling over it */}
+        <div className="relative">
+          <Burst />
+          <div className="rise-1 mx-auto max-w-[900px] [filter:drop-shadow(0_24px_40px_rgba(11,26,15,.28))]">
+            <ChequePaper currency={cheque.currency} amountValue={cheque.amount} amount={fmtMoney(cheque.amount, cheque.currency)} payee={cheque.payeeFullName ?? cheque.payee} from={cheque.senderFirstName} signature={cheque.signature} date={dateLabel(cheque)} note={cheque.note} code={cheque.publicCode} stamp="Paid" />
+          </div>
+        </div>
+
+        {/* everything else shrinks to one calm strip */}
+        <div className="rise-3 mx-auto mt-6 max-w-xl rounded-lg bg-white p-4 sm:p-5" role="status">
+          <div className="flex items-center gap-4">
+            <SuccessCheck className="h-12 w-12 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-bold leading-tight">It is yours: {net}</p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
+                {toNet && <NetworkBadge id={toNet} className="!py-0.5 !text-xs" />}
+                <span className="font-mono text-xs">{cheque.destination ? `${cheque.destination.slice(0, 6)}…${cheque.destination.slice(-4)}` : ''}</span>
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-green-900/10 pt-3">
+            {receiptHref ? (
+              <a className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 underline underline-offset-4" target="_blank" rel="noreferrer" href={receiptHref}>
+                {receiptLabel} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              </a>
+            ) : <span />}
+            <a href="/app" className="btn-dark btn-sm">Send a cheque of your own</a>
+          </div>
         </div>
       </Shell>
     );
@@ -273,7 +286,7 @@ export default function ClaimPage() {
               title="Payout needs a manual recovery"
               body={
                 <>
-                  {cheque.payoutError ?? 'The USDC is still held in the settlement account. No automatic refund was issued.'}
+                  {cheque.payoutError ?? 'Your money is safe and the payout did not complete.'}
                   <br />
                   Keep this page open — support can complete the payout from here.
                 </>
@@ -281,26 +294,14 @@ export default function ClaimPage() {
             />
           ) : (
             <>
-              <div className="flex items-center gap-3">
-                <DotsLoader className="shrink-0" />
+              <div className="flex flex-col items-center gap-4 text-center">
+                <SendingAnim />
                 <div>
-                  <p className="font-semibold">
-                    {dest === 'stellar' ? 'Sending your money…' : `Bridging to ${chainLabel(dest)}…`}
-                  </p>
-                  <p className="text-sm text-ink-soft">
-                    {dest === 'stellar'
-                      ? 'Redeeming the escrow. This usually takes under a minute. You can keep this page open.'
-                      : 'The escrow is redeeming, then the bridge mints USDC on the destination chain. Usually under a minute.'}
-                  </p>
+                  <p className="text-lg font-bold">Sending your money…</p>
+                  <p className="text-sm text-ink-soft">This usually takes under a minute. You can keep this page open.</p>
                 </div>
               </div>
-              <ProcessingRail
-                steps={dest === 'stellar' ? ['Escrow redeemed', 'Delivered'] : ['Escrow redeemed', 'Mint on ' + chainLabel(dest), 'Delivered']}
-                active={dest !== 'stellar' && cheque.burnTxHash ? 1 : 0}
-              />
-              {dest !== 'stellar' && cheque.burnTxHash && (
-                <p className="text-xs text-ink-mute">Burn submitted on the source chain. Waiting for the destination mint…</p>
-              )}
+              <ProcessingRail steps={['Cheque opened', 'On its way', 'Delivered']} active={1} />
             </>
           )}
         </div>
@@ -309,7 +310,7 @@ export default function ClaimPage() {
   }
 
   if (DEAD[cheque.state]) {
-    return <Shell><Dead icon={cheque.state === 'PENDING_FUNDING' ? Clock : XCircle} {...DEAD[cheque.state]} /></Shell>;
+    return <Shell><Dead art={cheque.state === 'PENDING_FUNDING' ? 'state-maintenance' : 'state-error'} icon={cheque.state === 'PENDING_FUNDING' ? Clock : XCircle} {...DEAD[cheque.state]} /></Shell>;
   }
 
   const cctpAvailable = cheque.cctpEnabled ?? false;
@@ -321,23 +322,25 @@ export default function ClaimPage() {
   return (
     <Shell>
       <div className="animate-rise space-y-5">
+<h1 className="display text-center text-[clamp(34px,8vw,52px)] !leading-[1.1]">          {cheque.senderFirstName ?? 'Someone'} sent you <Marker>{fmtMoney(cheque.amount, cheque.currency)}</Marker>        </h1>
         {paper}
-        <p className="eyebrow flex items-center justify-center gap-2 text-ink-mute">
-          <Clock className="h-3.5 w-3.5" /> {timeLeft(cheque.expiresAt)}
+        <p className="flex items-center justify-center gap-2 text-sm font-bold text-ink-mute">
+          <Clock className="h-4 w-4" aria-hidden /> {timeLeft(cheque.expiresAt)}
         </p>
 
         {step === 'summary' && (
           <div className="card space-y-4 p-6">
             <div className="flex gap-3">
-              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" />
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-700" />
               <p className="text-sm text-ink-soft">
-                This cheque is funded in USDC in a Stellar (Soroban) escrow. Claim it, then choose a Stellar, Base, or Solana wallet.
+                This cheque is paid in USDC. Claim it, then paste the wallet address where you want the money.
               </p>
             </div>
             <ErrorNote>{error}</ErrorNote>
-            <button className="btn-primary w-full py-4" disabled={busy} onClick={() => run(async () => {
+            <button className="btn-primary sticky bottom-4 z-10 w-full shadow-toast sm:static sm:shadow-none" disabled={busy} onClick={() => run(async () => {
               try {
-                const res = await publicApi.post<{ skipped?: boolean }>(`/claim/${token}/otp/send`, {});
+                const res = await publicApi.post<{ skipped?: boolean; sentTo?: string }>(`/claim/${token}/otp/send`, {});
+                if (res.sentTo) setSentTo(res.sentTo);
                 if (res.skipped) {
                   setStep('destination');
                   return;
@@ -367,20 +370,20 @@ export default function ClaimPage() {
             });
           }} className="card space-y-5 p-6">
             <div>
-              <h2 className="display">Verify your email</h2>
-              <p className="mt-1 text-sm text-ink-soft">Enter the 6-digit code we sent to your email.</p>
+              <h2 className="display text-[clamp(28px,4.5vw,36px)]">Verify your email</h2>
+              <SentNotice to={sentTo} />
             </div>
             <div>
               <label className="label" htmlFor="otp">Verification code</label>
-              <input id="otp" className="field font-mono text-lg tracking-widest" placeholder="000000" inputMode="numeric" maxLength={6}
-                value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+              <OtpInput id="otp" value={otp} onChange={setOtp} autoFocus />
             </div>
             <ErrorNote>{error}</ErrorNote>
-            <button className="btn-primary w-full py-4" disabled={busy || otp.length !== 6}>
+            <button className="btn-primary w-full" disabled={busy || otp.length !== 6}>
               {busy && <Spinner />} Verify
             </button>
             <button type="button" className="w-full text-sm text-ink-mute underline" disabled={busy} onClick={() => run(async () => {
-              await publicApi.post(`/claim/${token}/otp/send`, {});
+              const again = await publicApi.post<{ sentTo?: string }>(`/claim/${token}/otp/send`, {});
+              if (again.sentTo) setSentTo(again.sentTo);
               setOtpSent(true);
             })}>Resend code</button>
           </form>
@@ -389,87 +392,121 @@ export default function ClaimPage() {
         {step === 'destination' && (
           <form onSubmit={redeem} className="card space-y-5 p-6">
             <div>
-              <h2 className="display">Where should it go?</h2>
-              <p className="mt-1 text-sm text-ink-soft">
-                Paste any wallet address — we recognise the network automatically.
-              </p>
+              <h2 className="display text-[clamp(28px,4.5vw,36px)]">Where should it go?</h2>
+              <p className="mt-1 text-sm text-ink-soft">Paste your wallet address. We spot the network for you.</p>
+            </div>
+
+            {/* the three networks we pay out to: the one your address belongs to lights up */}
+            <div className="grid grid-cols-3 gap-2" role="list" aria-label="Supported networks">
+              {(['stellar', 'base', 'solana'] as NetworkId[]).map((id) => {
+                const on = detectedChain === id;
+                return (
+                  <div
+                    key={id}
+                    role="listitem"
+                    className={`relative rounded-md border-[1.5px] px-2 py-3 text-center transition duration-200 ease-brand ${
+                      on ? 'scale-[1.03] border-lime-500 bg-lime-100' : detectedChain ? 'border-green-900/10 opacity-45' : 'border-green-900/15 bg-white'
+                    }`}
+                  >
+                    <NetworkIcon id={id} className="mx-auto h-9 w-9" />
+                    <p className="mt-1.5 text-sm font-bold">{NETWORKS[id].name}</p>
+                    <p className="text-[11px] leading-tight text-ink-mute">{NETWORKS[id].hint}</p>
+                    {on && (
+                      <span className="absolute -right-1.5 -top-1.5 grid h-6 w-6 animate-pop place-items-center rounded-full bg-lime-500 text-green-900">
+                        <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             <div>
-              <label className="label flex items-center justify-between" htmlFor="addr">
-                <span>Wallet address</span>
-                {detectedChain && (
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[.14em] ${
-                      bridgingBlocked ? 'bg-sun/60 text-night' : 'bg-brand-100 text-brand-900'
-                    }`}
-                  >
-                    {rail.title} detected
+              <label className="label" htmlFor="addr">Wallet address</label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">
+                  {detectedChain ? <NetworkIcon id={detectedChain} className="h-8 w-8 animate-pop" /> : <Wallet className="h-6 w-6 text-moss" aria-hidden />}
+                </span>
+                <input id="addr" className="field !pl-14 !pr-24 font-mono text-sm" placeholder="Paste address here" spellCheck={false}
+                  autoCapitalize="none" autoComplete="off" aria-invalid={addressTouched && !addressValid} aria-describedby="addr-help"
+                  value={address} onChange={(e) => setAddress(e.target.value.trim())} />
+                <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                  {addressTouched ? (
+                    <button type="button" aria-label="Clear address" onClick={() => setAddress('')} className="grid h-10 w-10 place-items-center rounded-full text-ink-mute hover:bg-green-900/5">
+                      <X className="h-5 w-5" aria-hidden />
+                    </button>
+                  ) : (
+                    <button type="button" onClick={async () => { try { setAddress((await navigator.clipboard.readText()).trim()); } catch { /* clipboard blocked */ } }} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-green-900 px-3 text-sm font-bold text-cream-100 hover:bg-green-700">
+                      <ClipboardPaste className="h-4 w-4" aria-hidden /> Paste
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div id="addr-help" className="mt-2 min-h-[24px] text-sm" aria-live="polite">
+                {!addressTouched ? (
+                  <span className="text-ink-mute">
+                    e.g. <span className="font-mono text-xs">{NETWORKS.stellar.example}</span>, <span className="font-mono text-xs">{NETWORKS.base.example}</span> or <span className="font-mono text-xs">{NETWORKS.solana.example}</span>
+                  </span>
+                ) : !detectedChain ? (
+                  <span className="font-bold text-cedi">That does not look like a wallet address. Check it and try again.</span>
+                ) : bridgingBlocked ? (
+                  <span className="font-bold text-[#7A5600]">{NETWORKS[detectedChain].name} payouts are not available right now. Use a different wallet address.</span>
+                ) : (
+                  <span className="flex flex-wrap items-center gap-2 text-ink-soft">
+                    <NetworkBadge id={detectedChain} />
+                    {detectedChain === 'stellar'
+                      ? 'Recognised. It must already be set up to hold USDC.'
+                      : detectedChain === 'base'
+                        ? 'Recognised. No gas needed: the network fee comes out of the amount.'
+                        : 'Recognised. Use your wallet address, not a token account.'}
                   </span>
                 )}
-              </label>
-              <div className="flex items-center gap-2">
-                <input id="addr" className="field font-mono text-sm flex-1" placeholder="G… · 0x… · Solana address" spellCheck={false}
-                  autoCapitalize="none"
-                  autoComplete="off" aria-invalid={addressTouched && !addressValid} aria-describedby="addr-help"
-                  value={address} onChange={(e) => setAddress(e.target.value.trim())} />
-                {chain === 'stellar' && !walletAddress && !walletBusy && (
-                  <button type="button" className="btn-ghost !px-3 !py-2" onClick={connect}>
-                    <Wallet className="h-4 w-4" /> Connect
-                  </button>
-                )}
-                {chain === 'stellar' && walletAddress && (
-                  <span className="text-xs text-brand-700" title={walletAddress}>{shortAddress(walletAddress)}</span>
-                )}
               </div>
-              <p id="addr-help" className={`mt-1.5 text-xs ${addressTouched && !addressValid ? 'font-semibold text-cedi' : 'text-ink-mute'}`}>
-                {!addressTouched
-                  ? 'Stellar (G…), Base (0x…) or Solana — the network is detected from the address itself.'
-                  : !detectedChain
-                    ? 'Unrecognised address. Expected Stellar (G…, 56 characters), Base (0x…, 42 characters) or a Solana wallet address.'
-                    : bridgingBlocked
-                      ? `${rail.title} payouts need bridging configured on this server. Use a Stellar (G…) address for now.`
-                      : rail.id === 'stellar'
-                        ? 'Stellar wallet detected. It must already hold a USDC trustline.'
-                        : rail.id === 'base'
-                          ? 'Base wallet detected. You do not need gas on Base — the forwarding fee is taken from the bridged USDC.'
-                          : 'Solana wallet detected. Paste your wallet address, not a token account or ATA.'}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3 rounded-[10px] border border-ink/10 bg-ink/[.03] p-3.5 opacity-70">
-              <Smartphone className="h-5 w-5 shrink-0 text-ink-mute" aria-hidden />
-              <p className="text-sm">
-                <span className="font-semibold">{COUNTRIES[cheque.corridor ?? 'GH'].localRail}</span>
-                <span className="text-ink-mute"> — cash-out coming soon. USDC wallets work today.</span>
-              </p>
+              {chain === 'stellar' && !walletAddress && !walletBusy && !addressTouched && (
+                <button type="button" className="mt-2 text-sm font-bold text-brand-700 underline underline-offset-4" onClick={connect}>
+                  Or connect a wallet instead
+                </button>
+              )}
+              {chain === 'stellar' && walletAddress && (
+                <p className="mt-2 text-xs text-brand-700" title={walletAddress}>Connected: {shortAddress(walletAddress)}</p>
+              )}
             </div>
 
             {quote && (
-              <div className="rounded-[10px] border border-ink/10 bg-paper p-4 text-sm">
-                {chain === 'stellar' ? (
-                  <p>You will receive <span className="font-semibold">{quote.amountUsdc} USDC</span> on Stellar.</p>
-                ) : (
-                  <>
-                    <p>Estimated amount received on {chainLabel(chain)}: <span className="font-semibold">{quote.netUsdc} USDC</span></p>
-                    <p className="mt-1 text-xs text-ink-mute">
-                      Bridging fee from Stellar: {quote.feeUsdc} USDC
-                      {quote.includeRecipientSetup ? ' (includes Solana token-account setup)' : ''}
-                    </p>
-                  </>
+              <div className="rounded-md bg-cream-100 p-4 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-ink-soft">You will receive</span>
+                  <span className="display text-[28px] !leading-none">{chain === 'stellar' ? quote.amountUsdc : quote.netUsdc} USDC</span>
+                </div>
+                {chain !== 'stellar' && (
+                  <p className="mt-2 flex items-center justify-between text-xs text-ink-mute">
+                    <span>Network fee{quote.includeRecipientSetup ? ' (includes token account setup)' : ''}</span>
+                    <span className="font-bold">{quote.feeUsdc} USDC</span>
+                  </p>
                 )}
               </div>
             )}
-            {quoteError && chain !== 'stellar' && <p className="text-xs text-cedi">{quoteError}</p>}
-            {netTooLow && (
-              <p className="text-xs font-semibold text-cedi">
-                After the forwarding fee this would deliver less than {quote.minNetUsdc} USDC. Claim to a Stellar USDC address instead.
+            {quoteError && chain !== 'stellar' && <p className="text-xs font-bold text-cedi">{quoteError}</p>}
+            {netTooLow && quote && (
+              <p className="text-xs font-bold text-cedi">
+                After the network fee this would deliver less than {quote.minNetUsdc} USDC. Try a different wallet address instead.
               </p>
             )}
 
+            {/* local payout methods: shown now so people know they are coming */}
+            <div className="rounded-md border-[1.5px] border-dashed border-green-900/20 p-3.5">
+              <p className="text-xs font-bold uppercase tracking-[.1em] text-ink-mute">Local payout</p>
+              <div className="mt-2 flex items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-cream-200"><Smartphone className="h-5 w-5 text-ink-mute" aria-hidden /></span>
+                <p className="min-w-0 flex-1 text-sm font-bold">{COUNTRIES[cheque.corridor ?? 'GH'].localRail}</p>
+                <span className="badge bg-cream-200 text-ink-mute">Coming soon</span>
+              </div>
+            </div>
+
             <ErrorNote>{error}</ErrorNote>
-            <button className="btn-primary w-full py-4" disabled={busy || !addressValid || netTooLow || bridgingBlocked}>
-              {busy && <Spinner />} {bridgingBlocked ? 'Bridging unavailable' : `Get my ${chain === 'stellar' ? fmtMoney(cheque.amount, cheque.currency) : `${quote?.netUsdc ?? ''} USDC`}`}
+            <button className="btn-primary w-full" disabled={busy || !addressValid || netTooLow || bridgingBlocked}>
+              {busy && <Spinner />} {bridgingBlocked ? 'Payout unavailable' : `Get my ${chain === 'stellar' ? fmtMoney(cheque.amount, cheque.currency) : `${quote?.netUsdc ?? ''} USDC`}`}
             </button>
           </form>
         )}
@@ -478,29 +515,43 @@ export default function ClaimPage() {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <div className="min-h-screen">
-      <div className="relative overflow-hidden bg-night pb-28 pt-5 text-paper">
+      <div className="on-dark relative overflow-hidden bg-green-900 pb-28 pt-5 text-cream-100">
+        <Shape name="swoosh-trio" className="absolute -left-20 -top-4 w-[520px] max-w-none opacity-60" />
         <div className="relative z-10 mx-auto flex h-10 max-w-xl items-center justify-between px-5">
           <Logo tone="light" />
-          <span className="eyebrow !text-[11px] text-brand-500">Secured until claimed</span>
+          <span className="badge bg-green-700 text-lime-500">
+            <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Private link
+          </span>
         </div>
-        <CorridorMap className="pointer-events-none absolute inset-x-0 bottom-0 h-28 w-full" />
+        <Divider kind="dark-to-cream" className="absolute inset-x-0 -bottom-px" />
       </div>
-      <main className="mx-auto -mt-16 max-w-xl px-5 pb-16">
+      <main className={`mx-auto -mt-10 px-5 pb-16 ${wide ? "max-w-3xl" : "max-w-xl"}`}>
         {children}
-        <p className="eyebrow mt-8 text-center !text-[10px] !tracking-[.14em] text-sage sm:!text-[11px] sm:!tracking-[.22em]">Secured by on-chain escrow</p>
+        <p className="mt-8 text-center text-xs text-ink-mute">sencheq is not a bank. Fees are shown before you confirm.</p>
       </main>
     </div>
   );
 }
 
-function Dead({ icon: Icon, title, body }: { icon: React.ComponentType<{ className?: string }>; title: string; body: string }) {
+function Dead({
+  icon: Icon,
+  title,
+  body,
+  art = 'state-error',
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  body: string;
+  art?: string;
+}) {
   return (
     <div className="card animate-rise space-y-3 p-10 text-center">
-      <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-night text-brand-500"><Icon className="h-7 w-7" /></span>
-      <h1 className="display">{title}</h1>
+      <Illustration name={art} className="mx-auto h-36 w-auto" />
+      <span className="sr-only"><Icon /></span>
+      <h1 className="display text-[clamp(36px,6vw,52px)]">{title}</h1>
       <p className="mx-auto max-w-sm text-sm text-ink-soft">{body}</p>
     </div>
   );

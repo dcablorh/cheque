@@ -20,9 +20,29 @@ import { SignaturePad } from '@/components/SignaturePad';
 import { DepositCard } from '@/components/DepositCard';
 import { WalletButton } from '@/components/WalletButton';
 import { shortAddress, useWallet } from '@/lib/wallet';
-import { ChequePaper, DotsLoader, ErrorNote, Logo, Patch, Skeleton, Spinner, StatusPill, SuccessNote } from '@/components/ui';
+import {
+  ChequePaper,
+  DotsLoader,
+  EmptyState,
+  ErrorNote,
+  Illustration,
+  Burst,
+  ProgressBar,
+  Logo,
+  Marker,
+  PageLoader,
+  Shape,
+  Skeleton,
+  Spinner,
+  SentNotice,
+  StatusPill,
+  SuccessCheck,
+  SuccessNote,
+  Toast,
+} from '@/components/ui';
 import { COUNTRIES, COUNTRY_LIST, type CountryCode } from '@/lib/countries';
 import { Flag } from '@/components/Flag';
+import { OtpInput } from '@/components/Extras';
 
 const LINKS_KEY = 'cheque.links.v1';
 const readLinks = (): Record<string, string> => {
@@ -149,25 +169,24 @@ function SignIn({ onDone }: { onDone: () => void }) {
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       {/* poster panel */}
-      <aside className="relative hidden overflow-hidden bg-night text-paper lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <Link href="/" className="justify-self-start">
+      <aside className="on-dark relative hidden overflow-hidden bg-green-900 text-cream-100 lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <Shape name="swoosh-trio" className="absolute -right-56 -top-6 w-[600px] max-w-none opacity-60" />
+        <Link href="/" className="relative justify-self-start" aria-label="sencheq home">
           <Logo tone="light" />
         </Link>
         <div className="relative">
-          <p className="eyebrow text-brand-500">Cross-border cheques</p>
-          <h2 className="display mt-6 text-[clamp(56px,6.5vw,96px)]">
+          <p className="badge bg-green-700 text-lime-500">Cross-border cheques</p>
+          <h2 className="display mt-6 text-[clamp(56px,6.5vw,96px)] !leading-[1.05]">
             Money moves
             <br />
-            <span className="text-brand-500">like a message.</span>
+            like a <Marker>message.</Marker>
           </h2>
-          <p className="mt-6 max-w-sm text-paper/75">
-            Write a cheque, send the link on any chat app. Your recipient needs no account and no app — they open it
+          <p className="mt-6 max-w-sm text-lg text-cream-100/85">
+            Write a cheque, send the link on any chat app. Your recipient needs no account and no app. They open it
             and choose where the money goes.
           </p>
-          <Patch kind="globe" label="Across borders" rotate={-7} size={148} className="absolute -right-6 -top-28 hidden xl:block" />
-          <Patch kind="chat" label="Send in any chat" rotate={8} size={120} className="absolute -bottom-24 right-24 hidden xl:block" />
         </div>
-        <p className="eyebrow !text-[11px] text-moss">Cross-border digital cheques</p>
+        <p className="relative text-xs text-cream-100/60">sencheq is not a bank. Fees are shown before you confirm.</p>
       </aside>
 
       {/* form column */}
@@ -186,11 +205,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
           </Link>
 
           <h1 className="display mt-8 text-[clamp(40px,7vw,58px)]">{step === 'email' ? 'Welcome back.' : 'Enter your code.'}</h1>
-          <p className="mt-3 text-ink-soft">
-            {step === 'email'
-              ? 'Sign in with your email. We will send you a one-time code.'
-              : `We sent a 6-digit code to ${email}.`}
-          </p>
+{step === 'email' ? (            <p className="mt-3 text-ink-soft">Sign in with your email. We will send you a one-time code.</p>          ) : (            <div className="mt-5"><SentNotice to={email} again={!!notice} /></div>          )}
 
           {step === 'email' ? (
             <form onSubmit={requestCode} className="mt-8 space-y-5">
@@ -208,15 +223,12 @@ function SignIn({ onDone }: { onDone: () => void }) {
             <form onSubmit={verify} className="mt-8 space-y-5">
               <div>
                 <label className="label" htmlFor="code">6-digit code</label>
-                <input id="code" className="field text-center font-mono text-2xl tracking-[.5em]" inputMode="numeric"
-                  maxLength={6} autoComplete="one-time-code" value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} autoFocus />
+                <OtpInput id="code" value={code} onChange={setCode} autoFocus />
               </div>
               <div>
                 <label className="label" htmlFor="name">Your name <span className="font-normal normal-case text-ink-mute">(first time only)</span></label>
                 <input id="name" className="field" placeholder="Ama Owusu" value={name} onChange={(e) => setName(e.target.value)} />
               </div>
-              {notice && <p className="text-sm font-medium text-brand-700">{notice}</p>}
               <ErrorNote>{error}</ErrorNote>
               <button className="btn-primary w-full" disabled={busy || code.length !== 6}>
                 {busy && <Spinner />} Verify and continue
@@ -269,14 +281,14 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
   const shared = typeof view === 'object' ? cheques?.find((c) => c.id === view.shared) : undefined;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-20 pt-5 sm:px-5 sm:pt-6">
+    <main className="mx-auto max-w-4xl px-4 pb-28 pt-5 sm:px-5 sm:pb-20 sm:pt-6">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <Link href="/" className="shrink-0"><Logo /></Link>
         <div className="flex min-w-0 items-center justify-end gap-2.5">
           <WalletButton />
           {s && (
             <div
-              className="flex min-w-0 items-center gap-2.5 rounded-full border border-sage/50 bg-paper py-1.5 pl-1.5 pr-4"
+              className="flex min-w-0 items-center gap-2.5 rounded-full border border-green-900/15 bg-white py-1.5 pl-1.5 pr-4"
               title={s.email}
             >
               <span
@@ -299,8 +311,8 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
       </header>
 
       {config && !config.chainEnabled && (
-        <p className="mt-6 rounded-[10px] border border-gold-400/50 bg-gold-300/30 px-4 py-3 text-sm text-[#5c4300]">
-          Settlement is not configured on this server yet, so new cheques cannot be issued.
+        <p className="mt-6 rounded-md bg-warning-100 px-4 py-3 text-sm text-[#5c4300]">
+          Sending is switched off right now, so new cheques cannot be issued. Please try again later.
         </p>
       )}
 
@@ -329,45 +341,85 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
         <>
           <div className="mt-8 flex flex-col gap-4 sm:mt-10 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h1 className="display ">Your cheques</h1>
+              <p className="eyebrow text-brand-700">Hi {(s?.name ?? 'there').split(' ')[0]}</p>
+              <h1 className="display mt-1 text-[clamp(40px,6vw,60px)]">Your cheques</h1>
               <p className="mt-1 text-sm text-ink-soft">Everything you have sent, and where it stands.</p>
             </div>
-            <button className="btn-primary w-full sm:w-auto" onClick={() => setView('new')} disabled={!!config && !config.chainEnabled}>
+            <button className="btn-primary hidden sm:inline-flex" onClick={() => setView('new')} disabled={!!config && !config.chainEnabled}>
               <Plus className="h-4 w-4" /> New cheque
             </button>
           </div>
+
+          {cheques && cheques.length > 0 && (
+            <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-4">
+              {[
+                { k: 'Waiting', v: cheques.filter((c) => ['ACTIVE', 'CLAIMING', 'PENDING_FUNDING'].includes(c.state)).length, cls: 'bg-lime-500 text-green-900' },
+                { k: 'Paid', v: cheques.filter((c) => c.state === 'SETTLED').length, cls: 'bg-green-900 text-cream-100' },
+                { k: 'All cheques', v: cheques.length, cls: 'bg-white' },
+              ].map((t) => (
+                <div key={t.k} className={`rounded-lg px-4 py-3 sm:px-5 sm:py-4 ${t.cls}`}>
+                  <p className="display text-[34px] !leading-none tabular-nums sm:text-[44px]">{t.v}</p>
+                  <p className="mt-1 text-xs font-bold opacity-80 sm:text-sm">{t.k}</p>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="mt-6 space-y-3">
             <ErrorNote>{error}</ErrorNote>
             {cheques === null && !error && (
               <div className="space-y-3" aria-busy="true" aria-label="Loading cheques">
                 {[0, 1, 2].map((i) => (
-                  <Skeleton key={i} className="h-[76px] w-full rounded-[20px]" />
+                  <Skeleton key={i} className="h-[76px] w-full rounded-lg" />
                 ))}
                 <div className="flex justify-center pt-4"><DotsLoader /></div>
               </div>
             )}
             {cheques?.length === 0 && (
-              <div className="card flex flex-col items-center px-6 py-14 text-center">
-                <div className="mb-4 grid h-14 w-14 place-items-center rounded-full bg-night text-brand-500"><Send className="h-6 w-6" /></div>
-                <h2 className="display ">Write your first cheque</h2>
-                <p className="mt-1 max-w-xs text-sm text-ink-soft">It takes under a minute. If you can send a message, you can send a cheque.</p>
+              <div className="card">
+                <EmptyState
+                  art="transactions"
+                  title="No cheques yet"
+                  body="Write your first cheque. It takes under a minute."
+                  action={
+                    <button className="btn-primary" onClick={() => setView('new')} disabled={!!config && !config.chainEnabled}>
+                      <Plus className="h-5 w-5" aria-hidden /> New cheque
+                    </button>
+                  }
+                />
               </div>
             )}
-            {cheques?.map((c) => (
-              <button key={c.id} onClick={() => setView({ shared: c.id })}
-                className="card flex w-full flex-wrap items-center gap-x-4 gap-y-3 p-4 text-left transition hover:-translate-y-0.5 hover:border-night/30 sm:flex-nowrap sm:p-5">
-                <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
-                  <p className="truncate display ">{c.payeeName}</p>
-                  <p className="mt-1 truncate font-mono text-xs text-ink-mute">
-                    {c.publicCode} · {['ACTIVE', 'CLAIMING'].includes(c.state) ? timeLeft(c.expiresAt) : fmtDate(c.createdAt)}
-                  </p>
-                </div>
-                <StatusPill state={c.state} />
-                <p className="ml-auto text-right display text-2xl tabular-nums sm:ml-0 sm:min-w-24">{fmtMoney(c.amount, c.currency)}</p>
-                <ChevronRight className="hidden h-4 w-4 text-ink-mute sm:block" />
-              </button>
-            ))}
+            {cheques?.map((c) => {
+              const tone = ['ACTIVE', 'CLAIMING'].includes(c.state)
+                ? 'bg-lime-500 text-green-900'
+                : c.state === 'SETTLED'
+                  ? 'bg-green-900 text-lime-500'
+                  : ['CANCELLED', 'EXPIRED', 'REFUNDED', 'REFUNDING'].includes(c.state)
+                    ? 'bg-cream-200 text-ink-mute'
+                    : 'bg-warning-100 text-[#7A5600]';
+              return (
+                <button key={c.id} onClick={() => setView({ shared: c.id })}
+                  className="card group flex w-full flex-wrap items-center gap-x-4 gap-y-3 p-4 text-left transition duration-200 ease-brand hover:-translate-y-0.5 hover:border-green-900/30 sm:flex-nowrap sm:p-5">
+                  <span aria-hidden className={`display grid h-12 w-12 shrink-0 place-items-center rounded-full text-[22px] !leading-none ${tone}`}>
+                    {c.payeeName.trim().charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1 basis-[calc(100%-4rem)] sm:basis-auto">
+                    <p className="truncate display text-[28px]">{c.payeeName}</p>
+                    <p className="mt-1 truncate font-mono text-xs text-ink-mute">
+                      {c.publicCode} · {['ACTIVE', 'CLAIMING'].includes(c.state) ? timeLeft(c.expiresAt) : fmtDate(c.createdAt)}
+                    </p>
+                  </div>
+                  <StatusPill state={c.state} />
+                  <p className="ml-auto text-right display text-[32px] tabular-nums sm:ml-0 sm:min-w-24">{fmtMoney(c.amount, c.currency)}</p>
+                  <ChevronRight className="hidden h-4 w-4 text-ink-mute transition duration-200 group-hover:translate-x-1 sm:block" aria-hidden />
+                </button>
+              );
+            })}
+          </div>
+          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:hidden">
+            <button className="btn-primary pointer-events-auto w-full shadow-toast" onClick={() => setView('new')} disabled={!!config && !config.chainEnabled}>
+              <Plus className="h-5 w-5" aria-hidden /> New cheque
+            </button>
           </div>
         </>
       )}
@@ -463,11 +515,11 @@ function NewCheque({
   }
 
   // 16px on phones so iOS does not zoom when a field is focused; 14px from sm up.
-  const input = '!px-3 !py-2.5 !text-base sm:!text-sm';
+  const input = '';
   return (
     <form onSubmit={submit} className="mt-6 animate-rise space-y-5">
       <div>
-        <h1 className="display">New cheque</h1>
+        <h1 className="display text-[clamp(36px,6vw,52px)]">New cheque</h1>
         <p className="mt-1 text-sm text-ink-soft">Write it, share the link. Whoever holds the link can claim it.</p>
       </div>
 
@@ -477,14 +529,15 @@ function NewCheque({
       <div className="card grid gap-5 p-4 md:grid-cols-2">
         <div className="space-y-3">
         <div>
-          <label className="label !mb-1 !text-[10px]" htmlFor="corridor">Sending to</label>
+          <label className="label !mb-1.5" htmlFor="corridor">Sending to</label>
           <div className="relative">
             <Flag
+              round
               code={corridor}
               title={country.name}
-              className="pointer-events-none absolute left-3 top-1/2 h-[15px] w-[22px] -translate-y-1/2"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-6 w-6 -translate-y-1/2"
             />
-            <select id="corridor" className={`field ${input} !pl-9`} value={corridor}
+            <select id="corridor" className={`field ${input} !pl-12`} value={corridor}
               onChange={(e) => { setCorridor(e.target.value as CountryCode); setAmount(''); }}>
               {config.corridors.map((x) => (
                 <option key={x.code} value={x.code}>{x.name} · {x.currency}</option>
@@ -494,24 +547,24 @@ function NewCheque({
         </div>
 
         <div>
-          <label className="label !mb-1 !text-[10px]" htmlFor="payee">Recipient name</label>
+          <label className="label !mb-1.5" htmlFor="payee">Recipient name</label>
           <input id="payee" className={`field ${input}`} placeholder="Kojo Mensah" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </div>
 
         <div>
-          <label className="label !mb-1 !text-[10px]" htmlFor="payeeEmail">Recipient email <span className="font-normal normal-case text-ink-mute">(for claim alert)</span></label>
+          <label className="label !mb-1.5" htmlFor="payeeEmail">Recipient email <span className="font-normal normal-case text-ink-mute">(for claim alert)</span></label>
           <input id="payeeEmail" className={`field ${input}`} type="email" placeholder="kojo@example.com" value={payeeEmail} onChange={(e) => setPayeeEmail(e.target.value)} />
         </div>
 
         <div>
-          <label className="label !mb-1 !text-[10px]" htmlFor="amount">Amount ({country.currency})</label>
+          <label className="label !mb-1.5" htmlFor="amount">Amount ({country.currency})</label>
           <div className="relative">
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-mute">{country.symbol}</span>
-            <input id="amount" className={`field ${input} !pl-8 tabular-nums`} inputMode="decimal" placeholder="0.00"
+            <input id="amount" className={`field ${input} !pl-9 tabular-nums`} inputMode="decimal" aria-invalid={outOfRange} aria-describedby="amount-help" autoComplete="off" placeholder="0.00"
               value={amount} onChange={(e) => setAmount(sanitizeAmount(e.target.value))} />
           </div>
           {limits && (
-            <p className={`mt-1 text-[11px] ${outOfRange ? 'font-semibold text-cedi' : 'text-ink-mute'}`}>
+            <p id="amount-help" className={`mt-1.5 text-xs ${outOfRange ? 'font-semibold text-cedi' : 'text-ink-mute'}`}>
               {outOfRange
                 ? amt > limits.maxAmount
                   ? `Too high: the most you can send is ${fmtMoney(limits.maxAmount, country.currency)}.`
@@ -522,16 +575,16 @@ function NewCheque({
         </div>
 
         <div>
-          <label className="label !mb-1 !text-[10px]" htmlFor="note">Note <span className="font-normal normal-case">(optional)</span></label>
+          <label className="label !mb-1.5" htmlFor="note">Note <span className="font-normal normal-case">(optional)</span></label>
           <input id="note" className={`field ${input}`} maxLength={80} placeholder="For rent" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
 
         <div>
-          <span className="label !mb-1 !text-[10px]">Expires after</span>
+          <span className="label !mb-1.5">Expires after</span>
           <div className="flex gap-2">
             {EXPIRIES.map((x) => (
               <button type="button" key={x.h} onClick={() => setHours(x.h)} aria-pressed={hours === x.h}
-                className={`min-h-[40px] flex-1 rounded-[10px] border px-3 py-2 text-xs font-semibold transition ${hours === x.h ? 'border-night bg-night text-paper' : 'border-ink/15 bg-[#faf7f1] text-ink-soft hover:border-ink/30'}`}>
+                className={`min-h-[40px] flex-1 rounded-full border-[1.5px] px-3 py-2 text-sm font-bold transition duration-150 ${hours === x.h ? 'border-green-900 bg-green-900 text-lime-500' : 'border-green-900/15 bg-white text-ink-soft hover:border-green-900/35'}`}>
                 {x.label}
               </button>
             ))}
@@ -539,8 +592,8 @@ function NewCheque({
         </div>
         </div>
         <div className="flex flex-col">
-          <span className="label !mb-1 !text-[10px]">Your signature <span className="font-normal normal-case">(optional, appears on the cheque)</span></span>
-          <div className="relative flex-1 overflow-hidden rounded-[10px] border border-sage/60 bg-[#faf7f1]">
+          <span className="label !mb-1.5">Your signature <span className="font-normal normal-case">(optional, appears on the cheque)</span></span>
+          <div className="relative flex-1 overflow-hidden rounded-md border-[1.5px] border-green-900/15 bg-white">
             <SignaturePad onChange={setSignature} className="h-full min-h-[190px]" hint="Draw your signature here" />
           </div>
         </div>
@@ -557,15 +610,15 @@ function NewCheque({
         />
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="max-w-xs text-xs text-ink-mute">
+      <div className="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-green-900/10 bg-cream-100 px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+        <p className="w-full text-xs text-ink-mute sm:w-auto sm:max-w-xs text-ink-mute">
           {!valid && !busy && missing.length > 0
             ? `To issue, add ${missing.join(', ')}.`
             : 'Unclaimed cheques are refunded to the depositing wallet when they expire.'}
         </p>
-        <div className="flex gap-3">
+        <div className="flex w-full gap-3 sm:w-auto">
           <button type="button" className="btn-ghost" onClick={onCancel} disabled={busy}>Cancel</button>
-          <button className="btn-primary" disabled={!valid || busy}>
+          <button className="btn-primary flex-1 sm:flex-none" disabled={!valid || busy}>
             {busy ? <Spinner /> : <Send className="h-4 w-4" />} {busy ? 'Issuing…' : 'Issue cheque'}
           </button>
         </div>
@@ -621,7 +674,7 @@ function SharePanel({
     };
   }, [id, cheque?.state]);
 
-  if (!cheque) return <div className="flex justify-center py-24"><DotsLoader /></div>;
+  if (!cheque) return <PageLoader label="Loading your cheque" />;
 
   const live = cheque.state === 'ACTIVE';
   const walletMismatch = !!cheque.funderAddress && !!address && address !== cheque.funderAddress;
@@ -702,7 +755,7 @@ function SharePanel({
     }
   }
 
-  const destLabel = payout?.destChain === 'base' ? 'Base' : payout?.destChain === 'solana' ? 'Solana' : 'Stellar';
+  const destLabel = payout?.destChain === 'base' ? 'Base' : payout?.destChain === 'solana' ? 'Solana' : '';
 
   return (
     <div className="mt-8 animate-rise">
@@ -719,7 +772,7 @@ function SharePanel({
         } />
 
       {cheque.state === 'PENDING_FUNDING' && cheque.funderAddress && (
-        <div className="mt-4 space-y-3 rounded-[10px] border border-gold-400/50 bg-gold-300/30 px-4 py-3 text-sm text-[#5c4300]">
+        <div className="mt-4 space-y-3 rounded-md bg-warning-100 px-4 py-3 text-sm text-[#5c4300]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>
               {needsWalletConnect
@@ -744,13 +797,11 @@ function SharePanel({
         </div>
       )}
       {cheque.state === 'PENDING_FUNDING' && !cheque.funderAddress && (
-        <p className="mt-4 flex items-center gap-2.5 rounded-[10px] border border-gold-400/50 bg-gold-300/30 px-4 py-3 text-sm text-[#5c4300]">
-          <DotsLoader className="shrink-0" /> Locking funds in escrow. This usually takes a few seconds.
-        </p>
+<div className="mt-4 rounded-md bg-warning-100 px-4 py-4 text-[#5c4300]">          <p className="text-sm font-bold">Securing your funds. This usually takes a few seconds.</p>          <ProgressBar className="mt-3 !bg-white/60" />        </div>
       )}
 
       {payeeEmail && ['PENDING_FUNDING', 'ACTIVE'].includes(cheque.state) && (
-        <p className="mt-4 flex items-center gap-2 rounded-[10px] border border-sage/60 bg-paper px-4 py-2.5 text-xs text-ink-soft">
+        <p className="mt-4 flex items-center gap-2 rounded-md border border-sage/60 bg-paper px-4 py-2.5 text-xs text-ink-soft">
           <Mail className="h-3.5 w-3.5 shrink-0 text-brand-700" />
           {cheque.state === 'ACTIVE'
             ? `Claim alert queued for ${payeeEmail}. They will verify this email before claiming.`
@@ -761,12 +812,12 @@ function SharePanel({
       {live && (
         <div className="card mt-5 space-y-4 p-6">
           <div>
-            <h2 className="display  ">Send it to {cheque.payeeName.split(' ')[0]}</h2>
+            <div className="flex items-center gap-4"><SuccessCheck className="h-14 w-14 shrink-0" /><div><p className="eyebrow text-brand-700">Cheque issued</p><h2 className="display text-[clamp(28px,4.5vw,36px)]">Send it to {cheque.payeeName.split(' ')[0]}</h2></div></div>
             <p className="mt-1 text-sm text-ink-soft">Share the claim link. Whoever holds this link can claim the money, so send it only to them.</p>
           </div>
           {url ? (
             <>
-              <div className="flex items-center gap-2 rounded-[10px] border border-ink/10 bg-paper px-3 py-2">
+              <div className="flex items-center gap-2 rounded-md border border-ink/10 bg-paper px-3 py-2">
                 <code className="min-w-0 flex-1 truncate text-sm" title={url}>{url}</code>
                 <button onClick={copy} className="btn-ghost !px-3 !py-2" aria-label={copied ? 'Link copied' : 'Copy claim link'} title="Copy link">
                   {copied ? <Check className="h-4 w-4 text-brand-700" /> : <Copy className="h-4 w-4" />}
@@ -787,7 +838,7 @@ function SharePanel({
               </div>
             </>
           ) : (
-            <p className="rounded-[10px] bg-paper px-4 py-3 text-sm text-ink-soft">
+            <p className="rounded-md bg-paper px-4 py-3 text-sm text-ink-soft">
               The claim link is only shown once, on the device that created this cheque, and isn&apos;t available here.
             </p>
           )}
@@ -808,26 +859,40 @@ function SharePanel({
         </div>
       )}
       {cheque.state === 'SETTLED' && (
-        <SuccessNote className="mt-5">
-          <span className="font-semibold">Delivered.</span> {cheque.payeeName} has been paid{payout ? ` on ${destLabel}` : ''}.
-          {payout?.explorerUrl && (
-            <>
-              {' '}
-              <a
-                href={payout.explorerUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-brand-700 underline underline-offset-4"
-              >
-                View receipt <ExternalLink className="h-3.5 w-3.5" />
+        <div className="relative mt-5">
+          <Burst notes={12} coins={7} />
+          <div className="card space-y-3 p-6 text-center" role="status">
+            <SuccessCheck className="mx-auto h-20 w-20" />
+            <p className="eyebrow text-brand-700">Delivered</p>
+            <h2 className="display text-[clamp(30px,6vw,44px)] !leading-none">{cheque.payeeName} has been paid</h2>
+            <p className="mx-auto max-w-sm text-sm text-ink-soft">
+              {fmtMoney(cheque.amount, cheque.currency)} reached {cheque.payeeName.split(' ')[0]}{payout && destLabel ? ` on ${destLabel}` : ''}. Nothing more for you to do.
+            </p>
+            {payout?.explorerUrl && (
+              <a href={payout.explorerUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 underline underline-offset-4">
+                View receipt <ExternalLink className="h-3.5 w-3.5" aria-hidden />
               </a>
-            </>
-          )}
-        </SuccessNote>
+            )}
+          </div>
+        </div>
+      )}
+      {['CANCELLED', 'EXPIRED', 'REFUNDING', 'REFUNDED'].includes(cheque.state) && (
+        <div className="card mt-5 p-6 text-center" role="status">
+          <Illustration name="state-empty-transactions" className="mx-auto h-32 w-auto" />
+          <h2 className="display mt-2 text-[clamp(28px,5vw,36px)]">{cheque.state === 'CANCELLED' ? 'Cheque cancelled' : cheque.state === 'REFUNDED' ? 'Money returned' : 'Coming back to you'}</h2>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-ink-soft">
+            {cheque.state === 'CANCELLED'
+              ? 'You cancelled this cheque. The money is on its way back to you.'
+              : cheque.state === 'REFUNDED'
+                ? 'This cheque was not claimed in time, so the full amount has been returned to you.'
+                : 'This cheque was not claimed in time. The money is being returned to you now.'}
+          </p>
+        </div>
       )}
       <p className="mt-6 text-center text-xs text-ink-mute">
         <button onClick={onRefresh} className="inline-flex items-center gap-1 underline"><RefreshCw className="h-3 w-3" />Refresh</button>
       </p>
+      {copied && <Toast>Link copied</Toast>}
     </div>
   );
 }
