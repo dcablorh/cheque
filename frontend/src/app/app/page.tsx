@@ -25,6 +25,9 @@ import {
   DotsLoader,
   EmptyState,
   ErrorNote,
+  Illustration,
+  Burst,
+  ProgressBar,
   Logo,
   Marker,
   PageLoader,
@@ -794,9 +797,7 @@ function SharePanel({
         </div>
       )}
       {cheque.state === 'PENDING_FUNDING' && !cheque.funderAddress && (
-        <p className="mt-4 flex items-center gap-2.5 rounded-md bg-warning-100 px-4 py-3 text-sm text-[#5c4300]">
-          <DotsLoader className="shrink-0" /> Securing your funds. This usually takes a few seconds.
-        </p>
+<div className="mt-4 rounded-md bg-warning-100 px-4 py-4 text-[#5c4300]">          <p className="text-sm font-bold">Securing your funds. This usually takes a few seconds.</p>          <ProgressBar className="mt-3 !bg-white/60" />        </div>
       )}
 
       {payeeEmail && ['PENDING_FUNDING', 'ACTIVE'].includes(cheque.state) && (
