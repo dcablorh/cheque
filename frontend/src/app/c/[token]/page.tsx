@@ -393,48 +393,55 @@ export default function ClaimPage() {
           <form onSubmit={redeem} className="card space-y-5 p-6">
             <div>
               <h2 className="display text-[clamp(28px,4.5vw,36px)]">Where should it go?</h2>
-              <p className="mt-1 text-sm text-ink-soft">
-                Paste any wallet address — we recognise the network automatically.
-              </p>
+              <p className="mt-1 text-sm text-ink-soft">Paste your wallet address. We spot the network for you.</p>
+            </div>
+
+            {/* the three networks we pay out to: the one your address belongs to lights up */}
+            <div className="grid grid-cols-3 gap-2" role="list" aria-label="Supported networks">
+              {(['stellar', 'base', 'solana'] as NetworkId[]).map((id) => {
+                const on = detectedChain === id;
+                return (
+                  <div
+                    key={id}
+                    role="listitem"
+                    className={`relative rounded-md border-[1.5px] px-2 py-3 text-center transition duration-200 ease-brand ${
+                      on ? 'scale-[1.03] border-lime-500 bg-lime-100' : detectedChain ? 'border-green-900/10 opacity-45' : 'border-green-900/15 bg-white'
+                    }`}
+                  >
+                    <NetworkIcon id={id} className="mx-auto h-9 w-9" />
+                    <p className="mt-1.5 text-sm font-bold">{NETWORKS[id].name}</p>
+                    <p className="text-[11px] leading-tight text-ink-mute">{NETWORKS[id].hint}</p>
+                    {on && (
+                      <span className="absolute -right-1.5 -top-1.5 grid h-6 w-6 animate-pop place-items-center rounded-full bg-lime-500 text-green-900">
+                        <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             <div>
-              <label className="label flex items-center justify-between" htmlFor="addr">
-                <span>Wallet address</span>
-                {detectedChain && (
-                  <span className={`badge ${bridgingBlocked ? '!bg-warning-100 !text-[#7A5600]' : ''}`}>
-                    {rail.title} detected
-                  </span>
-                )}
-              </label>
-              <div className="flex items-center gap-2">
-                <input id="addr" className="field font-mono text-sm flex-1" placeholder="G… · 0x… · Solana address" spellCheck={false}
-                  autoCapitalize="none"
-                  autoComplete="off" aria-invalid={addressTouched && !addressValid} aria-describedby="addr-help"
+              <label className="label" htmlFor="addr">Wallet address</label>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">
+                  {detectedChain ? <NetworkIcon id={detectedChain} className="h-8 w-8 animate-pop" /> : <Wallet className="h-6 w-6 text-moss" aria-hidden />}
+                </span>
+                <input id="addr" className="field !pl-14 !pr-24 font-mono text-sm" placeholder="Paste address here" spellCheck={false}
+                  autoCapitalize="none" autoComplete="off" aria-invalid={addressTouched && !addressValid} aria-describedby="addr-help"
                   value={address} onChange={(e) => setAddress(e.target.value.trim())} />
-                {chain === 'stellar' && !walletAddress && !walletBusy && (
-                  <button type="button" className="btn-ghost !px-3 !py-2" onClick={connect}>
-                    <Wallet className="h-4 w-4" /> Connect
-                  </button>
-                )}
-                {chain === 'stellar' && walletAddress && (
-                  <span className="text-xs text-brand-700" title={walletAddress}>{shortAddress(walletAddress)}</span>
-                )}
+                <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                  {addressTouched ? (
+                    <button type="button" aria-label="Clear address" onClick={() => setAddress('')} className="grid h-10 w-10 place-items-center rounded-full text-ink-mute hover:bg-green-900/5">
+                      <X className="h-5 w-5" aria-hidden />
+                    </button>
+                  ) : (
+                    <button type="button" onClick={async () => { try { setAddress((await navigator.clipboard.readText()).trim()); } catch { /* clipboard blocked */ } }} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-green-900 px-3 text-sm font-bold text-cream-100 hover:bg-green-700">
+                      <ClipboardPaste className="h-4 w-4" aria-hidden /> Paste
+                    </button>
+                  )}
+                </div>
               </div>
-              <p id="addr-help" className={`mt-1.5 text-xs ${addressTouched && !addressValid ? 'font-semibold text-cedi' : 'text-ink-mute'}`}>
-                {!addressTouched
-                  ? 'Paste any USDC wallet address. We recognise the network from the address itself.'
-                  : !detectedChain
-                    ? 'That does not look like a wallet address. Check it and try again.'
-                    : bridgingBlocked
-                      ? `${rail.title} payouts are not available right now. Use a different wallet address for now.`
-                      : rail.id === 'stellar'
-                        ? 'Wallet recognised. It must already be set up to hold USDC.'
-                        : rail.id === 'base'
-                          ? 'Base wallet recognised. You do not need anything extra: the network fee comes out of the amount.'
-                          : 'Solana wallet recognised. Paste your wallet address, not a token account or ATA.'}
-              </p>
-            </div>
 
             <div className="flex items-center gap-3 rounded-md border border-ink/10 bg-ink/[.03] p-3.5 opacity-70">
               <Smartphone className="h-5 w-5 shrink-0 text-ink-mute" aria-hidden />
