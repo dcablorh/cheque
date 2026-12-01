@@ -507,8 +507,8 @@ function NewCheque({
       <ChequePaper currency={country.currency} amountValue={amt || 0} amount={fmtMoney(amt || 0, country.currency)} payee={name.trim() || 'Recipient name'} note={note.trim() || null}
         from={session.get()?.name ?? 'You'} code={chequeNo} date={today} signature={signature} />
 
-      <div className="card grid gap-5 p-4 md:grid-cols-2">
-        <div className="space-y-3">
+      <div className="card space-y-6 p-4 sm:p-6">
+        <div className="grid gap-4 md:grid-cols-2">
         <div>
           <label className="label !mb-1.5" htmlFor="corridor">Sending to</label>
           <div className="relative">
@@ -572,10 +572,10 @@ function NewCheque({
           </div>
         </div>
         </div>
-        <div className="flex flex-col">
-          <span className="label !mb-1.5">Your signature <span className="font-normal normal-case">(optional, appears on the cheque)</span></span>
-          <div className="relative flex-1 overflow-hidden rounded-md border-[1.5px] border-green-900/15 bg-white">
-            <SignaturePad onChange={setSignature} className="h-full min-h-[190px]" hint="Draw your signature here" />
+        <div className="border-t border-green-900/10 pt-5">
+          <span className="label !mb-1.5">Your signature <span className="font-normal text-ink-mute">(optional, it appears on the cheque)</span></span>
+          <div className="relative overflow-hidden rounded-md border-[1.5px] border-green-900/15 bg-white">
+            <SignaturePad onChange={setSignature} className="h-36 sm:h-40" hint="Draw your signature here" />
           </div>
         </div>
       </div>
