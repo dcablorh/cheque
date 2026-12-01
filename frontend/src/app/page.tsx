@@ -13,7 +13,7 @@ import {
   Wallet,
   Zap,
 } from 'lucide-react';
-import { ChequePaper, CorridorMap, Divider, Illustration, Logo, Marker, Shape } from '@/components/ui';
+import { ChequePaper, CorridorMap, Divider, Illustration, Logo, Marker, NetworkBadge, Shape, type NetworkId } from '@/components/ui';
 import { Flag } from '@/components/Flag';
 import { Reveal } from '@/components/Reveal';
 import { MobileDock } from '@/components/MobileDock';
@@ -25,7 +25,7 @@ const STEPS = [
   {
     n: '01',
     title: 'Write the cheque',
-    body: 'The recipient’s name and an amount. Pick the country they live in and we show the exact amount in their currency.',
+    body: 'The recipient’s name and an amount in cedis, naira or US dollars. You see the exact total before you send.',
   },
   {
     n: '02',
@@ -40,29 +40,33 @@ const STEPS = [
   {
     n: '04',
     title: 'They cash it',
-    body: 'The money goes straight to the USDC wallet they choose, in minutes. Local cash-out is rolling out country by country.',
+    body: 'The money goes to the USDC wallet they choose, wherever they live, in minutes. Local cash-out is coming country by country.',
   },
 ];
 
-/** Corridors live today, in cheque order. */
-const LIVE_COUNTRIES = [
-  { code: 'GH', name: 'Ghana', currency: 'GHS', symbol: '₵', local: 'Mobile Money', note: 'MTN, Telecel and AT' },
-  { code: 'NG', name: 'Nigeria', currency: 'NGN', symbol: '₦', local: 'Bank transfer', note: 'Any Nigerian bank account' },
-  { code: 'US', name: 'United States', currency: 'USD', symbol: '$', local: 'Bank transfer (ACH)', note: 'Routing and account number' },
+/**
+ * Claiming works anywhere: the money lands in a USDC wallet, which has no borders. These are
+ * just a sample of places for the ticker; the list is not a limit.
+ */
+const ANYWHERE = [
+  { code: 'GH', name: 'Ghana' },
+  { code: 'NG', name: 'Nigeria' },
+  { code: 'US', name: 'United States' },
+  { code: 'KE', name: 'Kenya' },
+  { code: 'GB', name: 'United Kingdom' },
+  { code: 'PH', name: 'Philippines' },
+  { code: 'ZA', name: 'South Africa' },
+  { code: 'IN', name: 'India' },
+  { code: 'BR', name: 'Brazil' },
+  { code: 'EU', name: 'Europe' },
+  { code: 'CA', name: 'Canada' },
 ];
 
-const LIVE_CODES = new Set<string>(LIVE_COUNTRIES.map((c) => c.code));
-
-/** Corridors on the roadmap — the ticker and the waitlist row are built for this list to grow. */
-const COMING_COUNTRIES = [
-  { code: 'KE', name: 'Kenya', currency: 'KES' },
-  { code: 'GB', name: 'United Kingdom', currency: 'GBP' },
-  { code: 'PH', name: 'Philippines', currency: 'PHP' },
-  { code: 'ZA', name: 'South Africa', currency: 'ZAR' },
-  { code: 'IN', name: 'India', currency: 'INR' },
-  { code: 'BR', name: 'Brazil', currency: 'BRL' },
-  { code: 'EU', name: 'Eurozone', currency: 'EUR' },
-  { code: 'CA', name: 'Canada', currency: 'CAD' },
+/** Local cash-out (mobile money, bank) is coming country by country. First in line: */
+const CASHOUT_SOON = [
+  { code: 'GH', name: 'Ghana', local: 'Mobile Money', note: 'MTN, Telecel and AT' },
+  { code: 'NG', name: 'Nigeria', local: 'Bank transfer', note: 'Any Nigerian bank account' },
+  { code: 'US', name: 'United States', local: 'Bank transfer (ACH)', note: 'Routing and account number' },
 ];
 
 const FEATURES = [
@@ -105,11 +109,11 @@ const FAQ = [
   },
   {
     q: 'Which countries can I send to?',
-    a: 'Ghana, Nigeria and the United States today. Each cheque is written in the recipient’s currency: cedis, naira or dollars.',
+    a: 'Any country. If your recipient has a USDC wallet on Stellar, Base or Solana, they can claim it wherever they live. You write the cheque in Ghanaian cedis, Nigerian naira or US dollars today.',
   },
   {
     q: 'How does the recipient receive the money?',
-    a: 'Today they can receive USDC in their own wallet. Cash-out to Mobile Money in Ghana and to bank accounts in Nigeria and the US is being connected next. The claim page tells them what is available for their cheque.',
+    a: 'Today they receive USDC in their own wallet, in any country. Local cash-out is coming soon, starting with Mobile Money in Ghana and bank accounts in Nigeria and the US. The claim page shows what is available.',
   },
   {
     q: 'What if I send the cheque to the wrong person?',
@@ -270,69 +274,75 @@ export default function Home() {
 
       <Divider kind="cream-to-dark" />
 
-      {/* countries: built to scale from three corridors to dozens */}
+      {/* anywhere: claiming has no borders, local cash-out is coming country by country */}
       <section id="countries" className="on-dark -mt-px scroll-mt-20 overflow-hidden bg-green-900 text-cream-100">
         <div className="mx-auto max-w-[1200px] px-5 pb-12 pt-6">
-          <SectionHead light eyebrow="Countries" title={<>Pay them in<br /><span className="text-lime-500">their money.</span></>} />
+          <SectionHead light eyebrow="Anywhere" title={<>Send it to<br /><span className="text-lime-500">any country.</span></>} />
           <Reveal delay={120}>
             <p className="mt-6 max-w-lg text-lg text-cream-100/85">
-              Write the cheque for the country your recipient lives in. They see the amount in their own currency, and
-              can cash out to a USDC wallet today.
+              If they have a USDC wallet, they can claim it, wherever they live. No borders, no correspondent banks, no
+              waiting days.
             </p>
           </Reveal>
         </div>
 
-        {/* ticker: one pill per corridor, live first, roadmap behind it. Scales to any count. */}
+        {/* ticker: a sample of places, all equal, because the wallet is the same everywhere */}
         <Reveal delay={200}>
           <div aria-hidden className="overflow-hidden py-2 [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
             <div className="marquee-track">
-              {[...LIVE_COUNTRIES, ...COMING_COUNTRIES, ...LIVE_COUNTRIES, ...COMING_COUNTRIES].map((c, i) => {
-                const live = LIVE_CODES.has(c.code);
-                return (
-                  <span
-                    key={`${c.name}-${i}`}
-                    className={`mr-3 inline-flex h-12 shrink-0 items-center gap-3 rounded-full border-[1.5px] pl-2 pr-5 ${
-                      live ? 'border-lime-500 bg-green-700' : 'border-cream-100/20 bg-transparent opacity-70'
-                    }`}
-                  >
-                    <FlagDot code={c.code} name={c.name} />
-                    <span className="text-[15px] font-bold">{c.name}</span>
-                    <span className={`text-xs font-bold ${live ? 'text-lime-500' : 'text-cream-100/60'}`}>{c.currency}</span>
-                  </span>
-                );
-              })}
+              {[...ANYWHERE, ...ANYWHERE].map((c, i) => (
+                <span key={`${c.code}-${i}`} className="mr-3 inline-flex h-12 shrink-0 items-center gap-3 rounded-full border-[1.5px] border-cream-100/20 bg-green-700 pl-2 pr-5">
+                  <FlagDot code={c.code} name={c.name} />
+                  <span className="text-[15px] font-bold">{c.name}</span>
+                </span>
+              ))}
+              {[0, 1].map((k) => (
+                <span key={`more-${k}`} className="mr-3 inline-flex h-12 shrink-0 items-center rounded-full bg-lime-500 px-5 text-[15px] font-bold text-green-900">
+                  and everywhere else
+                </span>
+              ))}
             </div>
           </div>
         </Reveal>
 
-        {/* live corridors: one card each, so new countries are one array entry away */}
-        <div className="mx-auto max-w-[1200px] px-5 pb-20 pt-8">
+        <div className="mx-auto max-w-[1200px] px-5 pb-20 pt-10">
           <Reveal>
-            <ul className="snap-row snap-wide grid gap-4 md:grid-cols-3">
-              {LIVE_COUNTRIES.map((c) => (
-                <li key={c.code} className="rounded-lg bg-green-700 p-6">
-                  <div className="flex items-center gap-4">
-                    <FlagDot code={c.code} name={c.name} size={48} />
-                    <div>
-                      <h3 className="display text-[32px] !leading-none">{c.name}</h3>
-                      <p className="mt-1 text-sm font-bold text-lime-500">{c.currency}</p>
-                    </div>
-                  </div>
-                  <p className="mt-5 text-[15px] text-cream-100/85">
-                    Cash out to {c.local.toLowerCase()}. <span className="text-cream-100/60">{c.note}.</span>
-                  </p>
-                  <div className="mt-5 flex flex-wrap items-center gap-2">
-                    <span className="badge bg-lime-500 text-green-900"><Wallet className="mr-1.5 h-3.5 w-3.5" aria-hidden /> USDC wallet: live</span>
-                    <span className="badge border border-cream-100/30 bg-transparent text-cream-100/85">{c.local}: soon</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <div className="grid gap-4 md:grid-cols-[1.1fr_1fr]">
+              {/* live now, everywhere */}
+              <div className="rounded-lg bg-lime-500 p-6 text-green-900">
+                <span className="badge bg-green-900 text-lime-500"><Wallet className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Live in every country</span>
+                <h3 className="display mt-4 text-[clamp(32px,4vw,44px)] !leading-none">Paid to a USDC wallet</h3>
+                <p className="mt-3 max-w-md text-[15px] text-green-900/85">
+                  They paste their wallet address and we recognise the network. The money arrives in minutes.
+                </p>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {(['stellar', 'base', 'solana'] as NetworkId[]).map((id) => (
+                    <NetworkBadge key={id} id={id} />
+                  ))}
+                </div>
+              </div>
+              {/* coming soon, country by country */}
+              <div className="rounded-lg bg-green-700 p-6">
+                <span className="badge border border-cream-100/30 bg-transparent text-cream-100/85">Coming soon</span>
+                <h3 className="display mt-4 text-[clamp(28px,3.5vw,36px)] !leading-none">Local cash-out</h3>
+                <p className="mt-3 text-[15px] text-cream-100/80">Straight to mobile money or a bank account, starting with:</p>
+                <ul className="mt-4 space-y-3">
+                  {CASHOUT_SOON.map((c) => (
+                    <li key={c.code} className="flex items-center gap-3">
+                      <FlagDot code={c.code} name={c.name} />
+                      <span className="min-w-0">
+                        <span className="block text-[15px] font-bold">{c.name}: {c.local}</span>
+                        <span className="block text-xs text-cream-100/60">{c.note}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           </Reveal>
           <Reveal delay={120}>
-            <p className="mt-8 flex items-center gap-3 text-[15px] text-cream-100/75">
-              <span className="inline-block h-2 w-2 shrink-0 animate-pulse-soft rounded-full bg-lime-500" aria-hidden />
-              Next in line: {COMING_COUNTRIES[0].name}, {COMING_COUNTRIES[1].name} and {COMING_COUNTRIES[2].name}.
+            <p className="mt-6 text-[15px] text-cream-100/75">
+              Write the cheque in Ghanaian cedis, Nigerian naira or US dollars. More currencies are on the way.
             </p>
           </Reveal>
         </div>
@@ -408,7 +418,7 @@ export default function Home() {
           </div>
           <div className="mt-12 grid grid-cols-3 gap-2 sm:mt-16 sm:gap-4">
             {[
-              { k: '3', v: 'countries live today' },
+              { k: '3', v: 'wallet networks you can get paid on' },
               { k: '100%', v: 'returned if unclaimed' },
               { k: '0', v: 'apps for the recipient' },
             ].map((s) => (
@@ -512,7 +522,7 @@ export default function Home() {
             <ul className="mt-4 space-y-3 text-[17px] font-semibold">
               {[
                 ['How it works', '#how'],
-                ['Countries', '#countries'],
+                ['Anywhere', '#countries'],
                 ['Why cheques', '#why'],
                 ['Your rules', '#control'],
                 ['Questions', '#faq'],
@@ -528,7 +538,7 @@ export default function Home() {
               <li><Link href="/app" className="underline-offset-4 hover:text-lime-500 hover:underline">New cheque</Link></li>
             </ul>
             <p className="mt-8 inline-flex items-center gap-2 rounded-full bg-green-700 px-4 py-2 text-sm font-bold">
-              <span className="h-2 w-2 animate-pulse-soft rounded-full bg-lime-500" aria-hidden /> Ghana, Nigeria and the US live
+              <span className="h-2 w-2 animate-pulse-soft rounded-full bg-lime-500" aria-hidden /> Claim from any country
             </p>
           </nav>
         </div>

@@ -8,9 +8,9 @@
 
 sencheq is a cross-border digital cheque. You write a cheque for someone in another country, get a link, and send it on WhatsApp, Telegram, Instagram, SMS or email. Whoever holds the link opens it, sees the cheque, and chooses where the money goes. They need no app and no account. If nobody claims it in time, it comes back to you.
 
-Live corridors: **Ghana (GHS), Nigeria (NGN) and the United States (USD)**. Recipients can receive USDC in a Stellar, Base or Solana wallet today. Local cash-out (mobile money and bank transfer) is coming next.
+**Works in any country.** The money is paid out as USDC, so anyone with a Stellar, Base or Solana wallet can claim it, wherever they live. Senders write the cheque in Ghanaian cedis (GHS), Nigerian naira (NGN) or US dollars (USD) today. Local cash-out (mobile money and bank transfer) is coming soon, starting with Ghana, Nigeria and the United States.
 
-> **Status: early build.** Money moves in USDC on test networks. Local cash-out is being connected and is not live yet. Regulatory approval for holding and paying out customer funds is still open, so settle it before any real money moves.
+> **Status: early build.** Money moves in USDC on test networks. Wallet payouts work from anywhere; local cash-out is being connected and is not live yet. Regulatory approval for holding and paying out customer funds is still open, so settle it before any real money moves.
 
 ## How it works
 

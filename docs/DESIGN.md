@@ -149,7 +149,7 @@ Drawn at a fixed 720px design width and scaled to fit its container (`ScaleToFit
 A dark hero with the headline and its pink "money" marker, then the cheque with a chat bubble showing the link being shared. Then, in order:
 1. The chat apps it works with.
 2. How it works: four cards, each with a small product mock.
-3. Countries: a ticker and one card per live corridor.
+3. Anywhere: a ticker of countries ("and everywhere else"), a lime card for USDC wallet payouts that work in every country, and a card for local cash-out marked "Coming soon".
 4. Why cheques: mixed-size tiles.
 5. Safe by design: a cheque lifecycle card.
 6. Your cheque, your rules: an interactive expiry picker.
