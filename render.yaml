@@ -90,6 +90,12 @@ services:
         sync: false
       - key: SETTLEMENT_ACCOUNT_SECRET
         sync: false
+      # Platform fee: 1.3% (130 bps) of face, paid by the sender's wallet to the treasury account.
+      - key: FEE_BPS
+        value: "130"
+      # Stellar G... address (with a USDC trustline) that receives the fee. Blank = no fee is charged.
+      - key: FEE_TREASURY_ADDRESS
+        sync: false
       - key: FEE_SOURCE_PUBLIC
         sync: false
       - key: FEE_SOURCE_SECRET

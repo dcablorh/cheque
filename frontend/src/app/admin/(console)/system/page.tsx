@@ -1,4 +1,5 @@
 import { CheckCircle2, XCircle } from 'lucide-react';
+import { requireAdmin } from '@/lib/admin/guard';
 import { loadAdminData } from '@/lib/admin/chain';
 import { adminConfig, explorer } from '@/lib/admin/config';
 import { AutoRefresh } from '@/components/admin/AutoRefresh';
@@ -8,6 +9,7 @@ import { formatUsdc } from '@/components/admin/format';
 export const dynamic = 'force-dynamic';
 
 export default async function SystemPage() {
+  await requireAdmin('view_system');
   const data = await loadAdminData();
   const cfg = adminConfig();
   const ex = explorer(data.network);
@@ -59,7 +61,7 @@ export default async function SystemPage() {
                 <dt className="text-ink-mute">Token</dt>
                 <dd className="break-all font-mono text-[12px]">{c.token}</dd>
                 <dt className="text-ink-mute">Platform fee</dt>
-                <dd>None in the contract: create escrows the full amount and redeem / cancel / refund pay it all out.</dd>
+                <dd>None in the contract: create escrows the face amount and redeem / cancel / refund pay it all out. The platform fee is a separate USDC payment from the sender to the treasury account, made just before the deposit.</dd>
               </dl>
             )}
           </Card>

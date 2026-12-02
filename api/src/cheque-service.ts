@@ -13,6 +13,8 @@ import {
   validateFaceAmount,
   validatePayoutDestination,
   CORRIDORS,
+  computeFeeMinor,
+  computeFeeStroops,
   type FiatCurrency,
   type DestinationChain,
   quantizeStroopsToSixDecimals,
@@ -436,6 +438,25 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
   const { app, pool, env, authService } = deps;
   const enabledCorridors = parseEnabledCorridors(env.ENABLED_CORRIDORS);
   const fx = deps.fxRateService ?? new FxRateService(env);
+  // A fee is only charged when there is somewhere to send it.
+  const effectiveFeeBps = env.FEE_TREASURY_ADDRESS ? env.FEE_BPS : 0;
+  const usdcAsset = { code: env.USDC_ASSET_CODE, issuer: env.USDC_ISSUER_ADDRESS };
+
+  /** Fee bookkeeping for a wallet cheque: what is owed, and whether it has been paid. */
+  const loadFee = async (chequeId: string) => {
+    const r = await pool.query(
+      `SELECT fee_usdc_stroops::text AS "stroops", fee_treasury AS "treasury", fee_tx_hash AS "txHash"
+         FROM cheques WHERE id = $1`,
+      [chequeId]
+    );
+    const row = r.rows[0] as { stroops: string | null; treasury: string | null; txHash: string | null } | undefined;
+    return {
+      owed: !!row?.stroops && !!row.treasury,
+      paid: !!row?.txHash,
+      stroops: row?.stroops ? BigInt(row.stroops) : 0n,
+      treasury: row?.treasury ?? '',
+    };
+  };
 
   const requireSender = (request: FastifyRequest, reply: FastifyReply): string | null => {
     const header = request.headers.authorization;
@@ -489,7 +510,9 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       chainEnabled: deps.chainEnabled,
       walletFunding: deps.chainEnabled && !!deps.chainClient,
       cctpEnabled: !!deps.cctpAdapter && !!deps.settlementPublicKey,
-      feeBps: env.FEE_BPS,
+      // Effective rate: 0 when no treasury is configured, because then no fee is actually collected.
+      feeBps: effectiveFeeBps,
+      feeCollected: effectiveFeeBps > 0,
       usdc: { code: env.USDC_ASSET_CODE, issuer: env.USDC_ISSUER_ADDRESS },
       horizonUrl: env.STELLAR_HORIZON_URL,
       networkPassphrase: env.STELLAR_NETWORK_PASSPHRASE,
@@ -530,9 +553,12 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     if (amountError) return reply.badRequest(amountError);
 
     const face = decimalToMinor(amount);
-    const fee = Math.floor((face * env.FEE_BPS) / 10_000);
     const { rate } = await fx.getQuote(currency);
     const stroops = quantizeStroopsToSixDecimals(convertFiatMinorToStroops(face, rate));
+    // The fee is real only when the sender's wallet can pay it to the treasury; otherwise it is 0.
+    const chargeFee = effectiveFeeBps > 0 && !!input.funderAddress;
+    const fee = chargeFee ? computeFeeMinor(face, effectiveFeeBps) : 0;
+    const feeStroops = chargeFee ? computeFeeStroops(stroops, effectiveFeeBps) : null;
     if (stroops < MIN_STROOPS) {
       const minFace = convertStroopsToFiatMinor(MIN_STROOPS, rate, 'ROUND_UP');
       return reply.badRequest(`Minimum ${currency} cheque amount is ${minorToDecimalString(minFace)}`);
@@ -547,8 +573,8 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     await withTransaction(async (client) => {
       await client.query(
         `INSERT INTO cheques (id, public_code, claim_token_hash, sender_id, payee_name, payee_contact_type, payee_contact, face_amount_minor, fee_minor, note, state, expires_at, usdc_amount_stroops, fx_rate,
-            corridor, currency, signature, funder_address)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'PENDING_FUNDING',$11,$12,$13,$14,$15,$16,$17)`,
+            corridor, currency, signature, funder_address, fee_usdc_stroops, fee_treasury)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'PENDING_FUNDING',$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
         [
           chequeId,
           publicCode,
@@ -567,6 +593,8 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
           currency,
           input.signature ?? null,
           input.funderAddress ?? null,
+          feeStroops ? feeStroops.toString() : null,
+          feeStroops ? env.FEE_TREASURY_ADDRESS : null,
         ]
       );
       await client.query(
@@ -616,6 +644,7 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       ...amountView(face, currency),
       feeMinor: fee,
       totalMinor: face + fee,
+      feeUsdcStroops: feeStroops ? feeStroops.toString() : null,
       expiresAt,
       // Shown once: only the hash is stored.
       claimToken: rawToken,
@@ -773,15 +802,35 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     const userId = requireSender(request, reply);
     if (!userId) return;
     if (!deps.chainClient) return reply.serviceUnavailable('Chain settlement is not configured.');
-    const op = request.body?.op as keyof typeof walletTxOp;
-    if (!(op in walletTxOp)) return reply.badRequest('op must be "create" or "cancel".');
+    const op = request.body?.op as keyof typeof walletTxOp | 'fee';
+    if (op !== 'fee' && !(op in walletTxOp)) return reply.badRequest('op must be "fee", "create" or "cancel".');
     const c = await loadById(pool, request.params.id);
     if (!c || c.senderId !== userId) return reply.notFound('Cheque not found');
     if (!c.funderAddress) return reply.conflict('This cheque is not funded from a wallet.');
-    const need: ChequeState = op === 'create' ? 'PENDING_FUNDING' : 'ACTIVE';
+    const need: ChequeState = op === 'cancel' ? 'ACTIVE' : 'PENDING_FUNDING';
     if (c.state !== need) return reply.conflict(`Cheque is ${c.state}; expected ${need}.`);
     try {
       const idHex = deriveChequeIdHex(c.id);
+      if (op === 'fee') {
+        const fee = await loadFee(c.id);
+        // Nothing to sign when no fee applies or it is already paid; the client goes straight to the deposit.
+        if (!fee.owed || fee.paid) return { feeRequired: false };
+        return {
+          feeRequired: true,
+          feeUsdcStroops: fee.stroops.toString(),
+          ...(await deps.chainClient.prepareFeePayment({
+            funderPublicKey: c.funderAddress,
+            treasury: fee.treasury,
+            usdc: usdcAsset,
+            amountStroops: fee.stroops,
+            chequeIdHex: idHex,
+          })),
+        };
+      }
+      if (op === 'create') {
+        const fee = await loadFee(c.id);
+        if (fee.owed && !fee.paid) return reply.conflict('Pay the platform fee first, then deposit.');
+      }
       return op === 'create'
         ? await deps.chainClient.prepareCreateCheque({
             funderPublicKey: c.funderAddress,
@@ -802,16 +851,48 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       const userId = requireSender(request, reply);
       if (!userId) return;
       if (!deps.chainClient) return reply.serviceUnavailable('Chain settlement is not configured.');
-      const op = request.body?.op as keyof typeof walletTxOp;
+      const op = request.body?.op as keyof typeof walletTxOp | 'fee';
       const signedXdr = request.body?.signedXdr;
-      if (!(op in walletTxOp) || typeof signedXdr !== 'string') return reply.badRequest('op and signedXdr are required.');
+      if ((op !== 'fee' && !(op in walletTxOp)) || typeof signedXdr !== 'string') return reply.badRequest('op and signedXdr are required.');
       const c = await loadById(pool, request.params.id);
       if (!c || c.senderId !== userId) return reply.notFound('Cheque not found');
       if (!c.funderAddress) return reply.conflict('This cheque is not funded from a wallet.');
-      const need: ChequeState = op === 'create' ? 'PENDING_FUNDING' : 'ACTIVE';
+      const need: ChequeState = op === 'cancel' ? 'ACTIVE' : 'PENDING_FUNDING';
       if (c.state !== need) return reply.conflict(`Cheque is ${c.state}; expected ${need}.`);
 
       const idHex = deriveChequeIdHex(c.id);
+
+      if (op === 'fee') {
+        const fee = await loadFee(c.id);
+        if (!fee.owed) return reply.conflict('No platform fee applies to this cheque.');
+        if (fee.paid) return reply.conflict('The platform fee for this cheque is already paid.');
+        let paid: { txHash: string; ledger: number };
+        try {
+          paid = await deps.chainClient.submitSignedFeePayment(signedXdr, {
+            source: c.funderAddress,
+            treasury: fee.treasury,
+            usdc: usdcAsset,
+            amountStroops: fee.stroops,
+            chequeIdHex: idHex,
+          });
+        } catch (e) {
+          return reply.badGateway((e as Error).message);
+        }
+        await pool
+          .query(
+            `INSERT INTO chain_txs (cheque_id, operation, tx_hash, signed_xdr, status, ledger)
+             VALUES ($1, 'fee', $2, $3, 'CONFIRMED', $4) ON CONFLICT DO NOTHING`,
+            [c.id, paid.txHash, signedXdr, paid.ledger]
+          )
+          .catch((e) => logger.warn(`[wallet] chain_txs insert (fee): ${e.message}`));
+        await pool.query(`UPDATE cheques SET fee_tx_hash = $2, fee_paid_at = NOW() WHERE id = $1 AND fee_tx_hash IS NULL`, [c.id, paid.txHash]);
+        return { state: 'PENDING_FUNDING', feePaid: true, txHash: paid.txHash };
+      }
+      if (op === 'create') {
+        const fee = await loadFee(c.id);
+        if (fee.owed && !fee.paid) return reply.conflict('Pay the platform fee first, then deposit.');
+      }
+
       let txHash: string;
       let ledger: number;
       try {

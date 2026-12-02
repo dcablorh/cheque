@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ArrowLeftRight, Wallet } from 'lucide-react';
-import { fmtMoney, fromUsdc, sanitizeAmount, toUsdc, type AppConfig, type CorridorConfig } from '@/lib/api';
+import { feePercent, fmtMoney, fromUsdc, sanitizeAmount, toUsdc, type AppConfig, type CorridorConfig } from '@/lib/api';
 import { fetchUsdcBalance, useWallet, type UsdcBalance } from '@/lib/wallet';
 import { WalletButton } from '@/components/WalletButton';
 
@@ -27,9 +27,13 @@ export function DepositCard(props: {
   const [usdcText, setUsdcText] = useState('');
 
   const cur = corridor.currency;
-  const total = amount + fee;
-  const usdcNeeded = toUsdc(total, corridor.perUsdc);
   const usdcFace = toUsdc(amount, corridor.perUsdc);
+  // Unrounded, so the balance check matches what the API will actually ask the wallet to pay.
+  const rate = Number(corridor.perUsdc);
+  const exactFace = rate > 0 ? amount / rate : 0;
+  const exactFee = (exactFace * config.feeBps) / 10_000;
+  const usdcFee = Math.round(exactFee * 100) / 100;
+  const usdcNeeded = Math.round((exactFace + exactFee) * 100) / 100;
   const needsWallet = !!config.walletFunding;
 
   // Keep the USDC box in step with the local amount unless the user is typing in it.
@@ -52,7 +56,7 @@ export function DepositCard(props: {
     };
   }, [address, config.horizonUrl, config.usdc]);
 
-  const funded = !!balance && balance.usdc !== null && balance.usdc >= usdcNeeded;
+  const funded = !!balance && balance.usdc !== null && balance.usdc >= exactFace + exactFee;
   useEffect(() => {
     onReady(!needsWallet || (!!address && funded));
   }, [needsWallet, address, funded, onReady]);
@@ -92,9 +96,20 @@ export function DepositCard(props: {
       <div className="flex items-center justify-between text-sm">
         <span className="text-ink-soft">
           You deposit <span className="font-semibold text-ink">{usdcNeeded.toFixed(2)} USDC</span>
-          <span className="text-ink-mute"> (incl. {config.feeBps / 100}% fee)</span>
+          {config.feeBps > 0 && (
+            <span className="text-ink-mute">
+              {' '}
+              (incl. {feePercent(config.feeBps)}% fee{fee > 0 ? `: ${fmtMoney(fee, cur)} · ${usdcFee.toFixed(2)} USDC` : ''})
+            </span>
+          )}
         </span>
       </div>
+      {config.feeBps > 0 && needsWallet && (
+        <p className="text-xs text-ink-mute">
+          Your wallet will ask you to approve two payments: the {feePercent(config.feeBps)}% fee, then the deposit that goes into escrow.
+          The fee is not refunded if the cheque expires or is cancelled; the deposit is.
+        </p>
+      )}
 
       {needsWallet && (
         <div className="space-y-2 border-t border-green-900/15 pt-3">

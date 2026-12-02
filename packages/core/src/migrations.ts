@@ -283,7 +283,51 @@ ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cctp_max_fee_minor BIGINT;
 ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cctp_burn_tx VARCHAR(128);
 ALTER TABLE payouts ADD COLUMN IF NOT EXISTS iris_message JSONB;
 ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cctp_forward_tx VARCHAR(128);
+
+-- Admin dashboard accounts (multi-admin) and their audit trail
+CREATE TABLE IF NOT EXISTS admin_users (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  identifier VARCHAR(254) NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  role VARCHAR(16) NOT NULL CHECK (role IN ('super_admin', 'admin', 'viewer')),
+  password_hash TEXT,
+  must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
+  disabled BOOLEAN NOT NULL DEFAULT FALSE,
+  session_epoch INT NOT NULL DEFAULT 0,
+  invite_token_hash VARCHAR(64),
+  invite_expires_at TIMESTAMPTZ,
+  invite_sent_at TIMESTAMPTZ,
+  failed_attempts INT NOT NULL DEFAULT 0,
+  locked_until TIMESTAMPTZ,
+  last_login_at TIMESTAMPTZ,
+  created_by VARCHAR(254),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS invite_sent_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_users_identifier ON admin_users (LOWER(identifier));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_users_invite ON admin_users (invite_token_hash) WHERE invite_token_hash IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS admin_audit_log (
+  id BIGSERIAL PRIMARY KEY,
+  actor_id UUID,
+  actor_label VARCHAR(254) NOT NULL,
+  action VARCHAR(48) NOT NULL,
+  target_id UUID,
+  target_label VARCHAR(254),
+  detail JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_log (created_at DESC);
+
+-- Platform fee collected from the sender's wallet (a separate USDC payment to the treasury account,
+-- made before the escrow deposit). NULL fee_usdc_stroops = no fee is charged on this cheque.
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_usdc_stroops BIGINT CHECK (fee_usdc_stroops IS NULL OR fee_usdc_stroops > 0);
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_treasury VARCHAR(56);
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_tx_hash VARCHAR(64);
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_paid_at TIMESTAMPTZ;
 `;
+
 
 const MIGRATION_LOCK_TIMEOUT = '3s';
 const MIGRATION_LOCK_RETRIES = 12;

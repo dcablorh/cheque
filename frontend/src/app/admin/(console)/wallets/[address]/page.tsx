@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { StrKey } from '@stellar/stellar-sdk';
+import { requireAdmin } from '@/lib/admin/guard';
+import { can } from '@/lib/admin/roles';
 import { accountBalances, loadAdminData } from '@/lib/admin/chain';
 import { backendWallet } from '@/lib/admin/backend';
 import { explorer } from '@/lib/admin/config';
@@ -15,7 +17,13 @@ export const dynamic = 'force-dynamic';
 export default async function WalletPage({ params }: { params: { address: string } }) {
   const address = decodeURIComponent(params.address);
   if (!StrKey.isValidEd25519PublicKey(address) && !StrKey.isValidContract(address)) notFound();
-  const [data, balances, db] = await Promise.all([loadAdminData(), accountBalances(address), backendWallet(address)]);
+  const me = await requireAdmin();
+  const seeRecords = can(me.role, 'view_wallet_records');
+  const [data, balances, db] = await Promise.all([
+    loadAdminData(),
+    accountBalances(address),
+    seeRecords ? backendWallet(address) : Promise.resolve({ ok: false as const, reason: 'App records (sender emails) are hidden from viewers.' }),
+  ]);
   const ex = explorer(data.network);
   const w = data.wallets.find((x) => x.address === address);
   const events = data.events.filter((e) => e.funder === address || e.to === address || e.initiator === address || e.refundTo === address);

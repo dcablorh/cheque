@@ -11,6 +11,8 @@ export type Backend<T> = { ok: true; data: T } | { ok: false; reason: string };
 export interface BackendOverview {
   generatedAt: string;
   feeBps: number;
+  feeTreasury?: string | null;
+  feeUsdc?: { paidStroops: string; paidCheques: number; owedStroops: string; legacyUncollectedMinor: string; legacyUncollectedCheques: number };
   states: { state: string; count: number; stroops: string }[];
   feesBooked: { currency: string; minor: string; cheques: number }[];
   payouts: { chain: string; status: string; count: number; fee_micro: string; net_micro: string }[];

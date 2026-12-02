@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { AlertTriangle, Database } from 'lucide-react';
 import { loadAdminData } from '@/lib/admin/chain';
 import { backendOverview } from '@/lib/admin/backend';
+import { loadTreasury } from '@/lib/admin/treasury';
 import { explorer } from '@/lib/admin/config';
 import { AutoRefresh } from '@/components/admin/AutoRefresh';
 import { UsageChart } from '@/components/admin/UsageChart';
@@ -15,6 +16,7 @@ const RANGES = { '7d': 7, '30d': 30, all: 0 } as const;
 
 export default async function AdminOverview({ searchParams }: { searchParams: { range?: string } }) {
   const [data, backend] = await Promise.all([loadAdminData(), backendOverview()]);
+  const treasury = await loadTreasury(process.env.FEE_TREASURY_ADDRESS || (backend.ok ? backend.data.feeTreasury : null));
   const t = data.totals;
   const ex = explorer(data.network);
   const range = (searchParams.range && searchParams.range in RANGES ? searchParams.range : '30d') as keyof typeof RANGES;
@@ -57,17 +59,58 @@ export default async function AdminOverview({ searchParams }: { searchParams: { 
         />
         <Kpi label="Wallets" value={num(t.uniqueWallets)} hint={`${t.uniqueSenders} senders · ${t.uniqueRecipients} recipients`} />
         <Kpi
-          label="Fees collected on-chain"
-          value={formatUsdc(t.onChainFeesCollected)}
+          label="Fees collected (treasury)"
+          value={treasury && !treasury.error ? formatUsdc(treasury.total, 4) : '—'}
           unit="USDC"
-          hint="Contract pays out the full escrowed amount"
+          hint={
+            !treasury
+              ? 'Set FEE_TREASURY_ADDRESS to collect and track the platform fee'
+              : treasury.error
+                ? treasury.error
+                : `${treasury.inflows.length} ${treasury.inflows.length === 1 ? 'payment' : 'payments'} received · ${formatUsdc(treasury.last7d, 4)} in the last 7 days · balance ${formatUsdc(treasury.balance, 4)}`
+          }
         />
         <Kpi
-          label="Platform fee booked (DB)"
+          label="Fee paid per cheque (DB)"
           value={backend.ok ? backend.data.feesBooked.map((f) => `${minor(f.minor)} ${f.currency}`).join(' · ') || '0.00' : '—'}
-          hint={backend.ok ? `${backend.data.feeBps / 100}% of face, recorded in the ledger only` : 'Needs ADMIN_API_URL + token'}
+          hint={
+            backend.ok
+              ? `${backend.data.feeBps / 100}% of face, only cheques whose fee payment is confirmed on-chain${
+                  backend.data.feeUsdc && backend.data.feeUsdc.legacyUncollectedCheques > 0
+                    ? ` · ${backend.data.feeUsdc.legacyUncollectedCheques} older cheques showed a fee that was never collected`
+                    : ''
+                }`
+              : 'Needs ADMIN_API_URL + token'
+          }
         />
       </div>
+
+      {treasury && !treasury.error && (
+        <Card
+          className="mt-5"
+          title="Platform fee treasury"
+          action={<ExtLink href={ex.account(treasury.address)}>{shortAddr(treasury.address)}</ExtLink>}
+        >
+          <p className="mb-3 text-sm text-ink-soft">
+            USDC received by the fee treasury: each payment is one sender paying the platform fee for one cheque (the memo is the cheque id hash).
+            {treasury.truncated ? ' Showing the most recent payments.' : ''}
+          </p>
+          {treasury.inflows.length ? (
+            <Table head={['When', 'From', 'Fee (USDC)', 'Transaction']}>
+              {treasury.inflows.slice(0, 8).map((i) => (
+                <tr key={i.txHash}>
+                  <Td>{ago(i.at)}</Td>
+                  <Td><WalletLink address={i.from} labels={data.labels} /></Td>
+                  <Td className="font-bold tabular-nums">{formatUsdc(i.amount, 4)}</Td>
+                  <Td><ExtLink href={ex.tx(i.txHash)}>{i.txHash.slice(0, 10)}…</ExtLink></Td>
+                </tr>
+              ))}
+            </Table>
+          ) : (
+            <Empty>No fee payments received yet.</Empty>
+          )}
+        </Card>
+      )}
 
       <div className="mt-5 grid gap-5 xl:grid-cols-[1.6fr_1fr]">
         <Card

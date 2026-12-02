@@ -73,7 +73,15 @@ export const EnvSchema = z.object({
   FX_CACHE_TTL_SECONDS: z.coerce.number().int().min(30).max(86400).default(300),
   // Comma-separated corridor codes that accept new cheques (GH, NG, US).
   ENABLED_CORRIDORS: z.string().default('GH,NG,US'),
-  FEE_BPS: z.coerce.number().int().min(0).max(1000).default(100),
+  // Platform fee in basis points of the cheque face value (130 = 1.3%). Collected from the sender's
+  // wallet at cheque creation and paid to FEE_TREASURY_ADDRESS; the escrow itself holds face only.
+  FEE_BPS: z.coerce.number().int().min(0).max(1000).default(130),
+  // Stellar account that receives the platform fee (needs a USDC trustline). Unset = no fee is charged.
+  FEE_TREASURY_ADDRESS: z
+    .string()
+    .regex(/^G[A-Z2-7]{55}$/, 'FEE_TREASURY_ADDRESS must be a Stellar G... address')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
   // Bearer token for the read-only /api/admin/* endpoints the admin dashboard calls server-to-server.
   // Unset = admin endpoints answer 503. Use a long random value (>= 32 chars).
   ADMIN_API_TOKEN: z.string().min(32).optional(),

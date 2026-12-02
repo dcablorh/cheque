@@ -298,3 +298,29 @@ export function microUsdcToString(micro: bigint | number): string {
   const frac = (big % USDC_MICRO_FACTOR).toString().padStart(6, '0');
   return `${whole}.${frac}`;
 }
+
+/** 100% in basis points. */
+export const BPS_DENOMINATOR = 10_000;
+
+/**
+ * Platform fee in integer minor units: `face * bps / 10_000`, rounded half up (never a float).
+ * 130 bps: 100.00 -> 1.30, 1.50 -> 0.02 (1.95 minor units rounds to 2).
+ */
+export function computeFeeMinor(faceMinor: number, feeBps: number): number {
+  assertIntegerNonNegative(faceMinor, 'faceMinor');
+  assertIntegerNonNegative(feeBps, 'feeBps');
+  return Number(roundDivision(BigInt(faceMinor) * BigInt(feeBps), BigInt(BPS_DENOMINATOR), 'ROUND_HALF_UP'));
+}
+
+/**
+ * The same fee in USDC stroops, measured on the cheque's USDC amount and rounded half up to 6
+ * decimals (the precision the app moves USDC in). Never zero when a fee is configured.
+ */
+export function computeFeeStroops(faceStroops: Stroops | bigint | number, feeBps: number): bigint {
+  const face = typeof faceStroops === 'bigint' ? faceStroops : BigInt(faceStroops);
+  assertIntegerNonNegative(face, 'faceStroops');
+  assertIntegerNonNegative(feeBps, 'feeBps');
+  if (feeBps === 0) return 0n;
+  const micro = roundDivision(face * BigInt(feeBps), BigInt(BPS_DENOMINATOR) * STROOPS_PER_MICRO, 'ROUND_HALF_UP');
+  return (micro > 0n ? micro : 1n) * STROOPS_PER_MICRO;
+}
