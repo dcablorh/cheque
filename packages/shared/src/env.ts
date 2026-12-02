@@ -74,6 +74,9 @@ export const EnvSchema = z.object({
   // Comma-separated corridor codes that accept new cheques (GH, NG, US).
   ENABLED_CORRIDORS: z.string().default('GH,NG,US'),
   FEE_BPS: z.coerce.number().int().min(0).max(1000).default(100),
+  // Bearer token for the read-only /api/admin/* endpoints the admin dashboard calls server-to-server.
+  // Unset = admin endpoints answer 503. Use a long random value (>= 32 chars).
+  ADMIN_API_TOKEN: z.string().min(32).optional(),
 
   // Transactional email (sender login, payee OTP + cheque notifications)
   EMAIL_API_KEY: z.string().optional(),

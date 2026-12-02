@@ -1,0 +1,36 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Activity, ArrowLeftRight, FileText, LayoutDashboard, Wallet } from 'lucide-react';
+
+const ITEMS = [
+  { href: '/admin', label: 'Overview', icon: LayoutDashboard },
+  { href: '/admin/cheques', label: 'Cheques', icon: FileText },
+  { href: '/admin/transactions', label: 'Transactions', icon: ArrowLeftRight },
+  { href: '/admin/wallets', label: 'Wallets', icon: Wallet },
+  { href: '/admin/system', label: 'System', icon: Activity },
+];
+
+export function AdminNav() {
+  const path = usePathname();
+  return (
+    <nav className="flex gap-1 overflow-x-auto lg:flex-col">
+      {ITEMS.map(({ href, label, icon: Icon }) => {
+        const active = href === '/admin' ? path === '/admin' : path.startsWith(href);
+        return (
+          <Link
+            key={href}
+            href={href}
+            className={`inline-flex h-11 shrink-0 items-center gap-3 rounded-full px-4 text-[15px] font-bold transition lg:rounded-md ${
+              active ? 'bg-lime-500 text-green-900' : 'text-cream-100/80 hover:bg-cream-100/10 hover:text-cream-100'
+            }`}
+          >
+            <Icon className="h-[18px] w-[18px]" aria-hidden />
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
