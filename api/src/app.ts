@@ -21,6 +21,7 @@ import { buildChainHandlerFromEnv } from './chain-runtime.js';
 import { createChainAppliedHook, registerChequeRoutes, startSweeper, sweepExpiredCheques } from './cheque-service.js';
 import { buildCctpAdapterFromEnv, buildCctpHandlerFromEnv } from './cctp-runtime.js';
 import { RateLimiter } from './rate-limit.js';
+import { registerAdminRoutes } from './admin-routes.js';
 
 export async function buildApp() {
   const env = loadEnv();
@@ -280,6 +281,7 @@ ${params.text}
     settlementPublicKey: env.SETTLEMENT_ACCOUNT_PUBLIC,
     cctpAdapter,
   });
+  registerAdminRoutes({ app: apiApp, pool, token: env.ADMIN_API_TOKEN, feeBps: env.FEE_BPS });
   }, { prefix: '/api' });
 
   return {
