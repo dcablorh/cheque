@@ -13,6 +13,8 @@ const BPS_DENOMINATOR: i128 = 10_000;
 const MAX_FEE_BPS: u32 = 1_000;
 /// The fee is rounded to 6 decimals (10 stroops), the precision the app moves USDC in.
 const FEE_UNIT: i128 = 10;
+/// Most winners one giveaway can have.
+const MAX_SLOTS: u32 = 10_000;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -38,6 +40,8 @@ pub enum Error {
     InvalidConfig = 18,
     InvalidFee = 19,
     InvalidRecipient = 20,
+    GiveawayFull = 21,
+    AlreadyClaimed = 22,
 }
 
 #[contracttype]
@@ -92,6 +96,20 @@ pub struct FeeConfig {
     pub max_fee: i128,
 }
 
+/// One pot paid out in equal shares to up to `slots` different claimants.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Giveaway {
+    pub funder: Address,
+    pub refund_to: Address,
+    pub share: i128,
+    pub slots: u32,
+    pub claimed: u32,
+    pub expires_at: u64,
+    /// Set once the unclaimed remainder has been returned.
+    pub closed: bool,
+}
+
 #[contracttype]
 pub enum DataKey {
     Admin,
@@ -105,6 +123,9 @@ pub enum DataKey {
     // soroban-sdk 22 testutils (no infallible ScVal conversion for user structs).
     Lock(BytesN<32>),
     Fee,
+    Giveaway(BytesN<32>),
+    /// Present once a claimant (an opaque hash chosen by the authority) has taken a share.
+    GiveawayClaim(BytesN<32>, BytesN<32>),
 }
 
 /// Rejects configs that would brick the contract or make limits meaningless.
@@ -142,6 +163,53 @@ fn fee_for(amount: i128, fee: &FeeConfig) -> i128 {
     } else {
         raw
     }
+}
+
+fn load_giveaway(env: &Env, id: &BytesN<32>) -> Result<Giveaway, Error> {
+    env.storage()
+        .persistent()
+        .get(&DataKey::Giveaway(id.clone()))
+        .ok_or(Error::ChequeNotFound)
+}
+
+fn save_giveaway(env: &Env, id: &BytesN<32>, giveaway: &Giveaway) {
+    let key = DataKey::Giveaway(id.clone());
+    env.storage().persistent().set(&key, giveaway);
+    env.storage()
+        .persistent()
+        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND_TO);
+    env.storage()
+        .instance()
+        .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+}
+
+fn token_client(env: &Env) -> Result<token::Client<'_>, Error> {
+    let token_addr: Address = env
+        .storage()
+        .instance()
+        .get(&DataKey::Token)
+        .ok_or(Error::NotInitialized)?;
+    Ok(token::Client::new(env, &token_addr))
+}
+
+/// Marks the giveaway closed and returns what nobody claimed to `refund_to`.
+fn close_giveaway(env: &Env, id: BytesN<32>, mut giveaway: Giveaway) -> Result<(), Error> {
+    let remainder = giveaway.share * (giveaway.slots - giveaway.claimed) as i128;
+    // Checks-Effects-Interactions
+    giveaway.closed = true;
+    save_giveaway(env, &id, &giveaway);
+    if remainder > 0 {
+        token_client(env)?.transfer(
+            &env.current_contract_address(),
+            &giveaway.refund_to,
+            &remainder,
+        );
+    }
+    env.events().publish(
+        (symbol_short!("gv_close"), id),
+        (giveaway.refund_to, remainder),
+    );
+    Ok(())
 }
 
 #[contract]
@@ -615,6 +683,159 @@ impl ChequeContract {
         );
 
         Ok(())
+    }
+
+    // Giveaways: one pot, many claimants.
+
+    /// Escrows `share * slots` and sends the platform fee on that total to the treasury, all under
+    /// the funder's one signature.
+    pub fn create_giveaway(
+        env: Env,
+        funder: Address,
+        giveaway_id: BytesN<32>,
+        refund_to: Address,
+        share: i128,
+        slots: u32,
+        expires_at: u64,
+    ) -> Result<(), Error> {
+        let config = Self::config(env.clone())?;
+        if config.paused {
+            return Err(Error::ContractPaused);
+        }
+        funder.require_auth();
+
+        // Shares stay under the delay threshold, so a giveaway can never skip the guardian's
+        // veto window that large single payouts go through.
+        if share < config.min_amount || share >= config.delay_threshold {
+            return Err(Error::AmountOutOfBounds);
+        }
+        if slots == 0 || slots > MAX_SLOTS {
+            return Err(Error::AmountOutOfBounds);
+        }
+        let total = share
+            .checked_mul(slots as i128)
+            .ok_or(Error::AmountOutOfBounds)?;
+        if total > config.max_amount {
+            return Err(Error::AmountOutOfBounds);
+        }
+        let now = env.ledger().timestamp();
+        if expires_at <= now || expires_at > now + MAX_EXPIRY_SECS {
+            return Err(Error::InvalidExpiry);
+        }
+        if env
+            .storage()
+            .persistent()
+            .has(&DataKey::Giveaway(giveaway_id.clone()))
+        {
+            return Err(Error::ChequeAlreadyExists);
+        }
+
+        let fee_config = Self::fee(env.clone())?;
+        let fee = fee_for(total, &fee_config);
+        let token = token_client(&env)?;
+        token.transfer(&funder, &env.current_contract_address(), &total);
+        if fee > 0 {
+            token.transfer(&funder, &fee_config.treasury, &fee);
+        }
+
+        save_giveaway(
+            &env,
+            &giveaway_id,
+            &Giveaway {
+                funder: funder.clone(),
+                refund_to: refund_to.clone(),
+                share,
+                slots,
+                claimed: 0,
+                expires_at,
+                closed: false,
+            },
+        );
+        env.events().publish(
+            (symbol_short!("gv_new"), giveaway_id),
+            (funder, refund_to, share, slots, expires_at, fee),
+        );
+        Ok(())
+    }
+
+    /// Pays one share to `to`. Only the claim authority may call it, after it has verified the
+    /// person; `claimant` identifies that person so they cannot be paid twice.
+    pub fn claim_share(
+        env: Env,
+        giveaway_id: BytesN<32>,
+        claimant: BytesN<32>,
+        to: Address,
+    ) -> Result<(), Error> {
+        let config = Self::config(env.clone())?;
+        if config.paused {
+            return Err(Error::ContractPaused);
+        }
+        Self::authority(env.clone())?.require_auth();
+
+        let mut giveaway = load_giveaway(&env, &giveaway_id)?;
+        if giveaway.closed {
+            return Err(Error::InvalidState);
+        }
+        if env.ledger().timestamp() >= giveaway.expires_at {
+            return Err(Error::ChequeExpired);
+        }
+        let claim_key = DataKey::GiveawayClaim(giveaway_id.clone(), claimant);
+        if env.storage().persistent().has(&claim_key) {
+            return Err(Error::AlreadyClaimed);
+        }
+        if giveaway.claimed >= giveaway.slots {
+            return Err(Error::GiveawayFull);
+        }
+        if to == env.current_contract_address() {
+            return Err(Error::InvalidRecipient);
+        }
+
+        // Checks-Effects-Interactions
+        giveaway.claimed += 1;
+        env.storage().persistent().set(&claim_key, &true);
+        env.storage()
+            .persistent()
+            .extend_ttl(&claim_key, TTL_THRESHOLD, TTL_EXTEND_TO);
+        save_giveaway(&env, &giveaway_id, &giveaway);
+        token_client(&env)?.transfer(&env.current_contract_address(), &to, &giveaway.share);
+
+        env.events().publish(
+            (symbol_short!("gv_claim"), giveaway_id),
+            (to, giveaway.share),
+        );
+        Ok(())
+    }
+
+    /// The funder ends the giveaway early and gets the unclaimed remainder back (not the fee).
+    pub fn cancel_giveaway(env: Env, giveaway_id: BytesN<32>) -> Result<(), Error> {
+        let giveaway = load_giveaway(&env, &giveaway_id)?;
+        giveaway.funder.require_auth();
+        if giveaway.closed {
+            return Err(Error::InvalidState);
+        }
+        close_giveaway(&env, giveaway_id, giveaway)
+    }
+
+    /// After expiry anyone may send the unclaimed remainder back to `refund_to`.
+    pub fn refund_giveaway(env: Env, giveaway_id: BytesN<32>) -> Result<(), Error> {
+        let giveaway = load_giveaway(&env, &giveaway_id)?;
+        if env.ledger().timestamp() < giveaway.expires_at {
+            return Err(Error::ChequeNotExpired);
+        }
+        if giveaway.closed {
+            return Err(Error::InvalidState);
+        }
+        close_giveaway(&env, giveaway_id, giveaway)
+    }
+
+    pub fn get_giveaway(env: Env, giveaway_id: BytesN<32>) -> Result<Giveaway, Error> {
+        load_giveaway(&env, &giveaway_id)
+    }
+
+    pub fn has_claimed(env: Env, giveaway_id: BytesN<32>, claimant: BytesN<32>) -> bool {
+        env.storage()
+            .persistent()
+            .has(&DataKey::GiveawayClaim(giveaway_id, claimant))
     }
 
     // Admin functions

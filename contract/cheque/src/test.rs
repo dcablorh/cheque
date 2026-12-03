@@ -654,3 +654,129 @@ fn test_lock_must_outlast_delay_and_not_target_contract() {
     );
     client.lock(&id, &recipient, &1800);
 }
+
+fn id(env: &Env, n: u8) -> BytesN<32> {
+    BytesN::from_array(env, &[n; 32])
+}
+
+#[test]
+fn test_giveaway_pays_equal_shares_once_per_claimant() {
+    let (env, _, _, _, _, token_client, token_admin_client, contract_id, client) = setup_test();
+    let treasury = with_fee(&env, &client);
+    let funder = Address::generate(&env);
+    // 3 winners x 10 USDC, plus 1.3% of 30 USDC.
+    let (share, total, fee) = (100_000_000i128, 300_000_000i128, 3_900_000i128);
+    token_admin_client.mint(&funder, &(total + fee));
+    let g = id(&env, 60);
+    let expires_at = env.ledger().timestamp() + 86400;
+    client.create_giveaway(&funder, &g, &funder, &share, &3, &expires_at);
+    assert_eq!(token_client.balance(&contract_id), total);
+    assert_eq!(token_client.balance(&treasury), fee);
+    assert_eq!(token_client.balance(&funder), 0);
+
+    let a = Address::generate(&env);
+    let b = Address::generate(&env);
+    let c = Address::generate(&env);
+    client.claim_share(&g, &id(&env, 1), &a);
+    assert_eq!(token_client.balance(&a), share);
+    assert!(client.has_claimed(&g, &id(&env, 1)));
+    // The same person again, even to another wallet.
+    assert_eq!(
+        client.try_claim_share(&g, &id(&env, 1), &b),
+        Err(Ok(Error::AlreadyClaimed))
+    );
+    client.claim_share(&g, &id(&env, 2), &b);
+    client.claim_share(&g, &id(&env, 3), &c);
+    assert_eq!(
+        client.try_claim_share(&g, &id(&env, 4), &c),
+        Err(Ok(Error::GiveawayFull))
+    );
+    assert_eq!(token_client.balance(&contract_id), 0);
+    assert_eq!(client.get_giveaway(&g).claimed, 3);
+}
+
+#[test]
+fn test_giveaway_returns_only_the_unclaimed_remainder() {
+    let (env, _, _, _, _, token_client, token_admin_client, contract_id, client) = setup_test();
+    let treasury = with_fee(&env, &client);
+    let funder = Address::generate(&env);
+    let share = 100_000_000i128;
+    token_admin_client.mint(&funder, &1_000_000_000);
+    let expires_at = env.ledger().timestamp() + 86400;
+
+    // Funder cancels after one claim.
+    let g = id(&env, 61);
+    client.create_giveaway(&funder, &g, &funder, &share, &4, &expires_at);
+    client.claim_share(&g, &id(&env, 1), &Address::generate(&env));
+    let before = token_client.balance(&funder);
+    client.cancel_giveaway(&g);
+    assert_eq!(token_client.balance(&funder) - before, share * 3);
+    assert_eq!(token_client.balance(&treasury), 5_200_000); // fee is kept
+    assert_eq!(token_client.balance(&contract_id), 0);
+    assert_eq!(client.try_cancel_giveaway(&g), Err(Ok(Error::InvalidState)));
+    assert_eq!(
+        client.try_claim_share(&g, &id(&env, 2), &funder),
+        Err(Ok(Error::InvalidState))
+    );
+
+    // Anyone can refund after expiry, not before; nobody can claim then.
+    let h = id(&env, 62);
+    client.create_giveaway(&funder, &h, &funder, &share, &2, &expires_at);
+    assert_eq!(
+        client.try_refund_giveaway(&h),
+        Err(Ok(Error::ChequeNotExpired))
+    );
+    env.ledger().set_timestamp(expires_at);
+    assert_eq!(
+        client.try_claim_share(&h, &id(&env, 1), &funder),
+        Err(Ok(Error::ChequeExpired))
+    );
+    let before = token_client.balance(&funder);
+    client.refund_giveaway(&h);
+    assert_eq!(token_client.balance(&funder) - before, share * 2);
+    assert_eq!(client.try_refund_giveaway(&h), Err(Ok(Error::InvalidState)));
+}
+
+#[test]
+fn test_giveaway_limits_and_pause() {
+    let (env, _, _, _, _, _, token_admin_client, contract_id, client) = setup_test();
+    let funder = Address::generate(&env);
+    token_admin_client.mint(&funder, &100_000_000_000);
+    let expires_at = env.ledger().timestamp() + 86400;
+    let g = id(&env, 63);
+    let try_create = |share: i128, slots: u32| {
+        client.try_create_giveaway(&funder, &g, &funder, &share, &slots, &expires_at)
+    };
+    // Below the minimum, at the delay threshold, no slots, too many slots, total over the maximum.
+    assert_eq!(try_create(1, 2), Err(Ok(Error::AmountOutOfBounds)));
+    assert_eq!(
+        try_create(500_000_000, 2),
+        Err(Ok(Error::AmountOutOfBounds))
+    );
+    assert_eq!(try_create(10_000_000, 0), Err(Ok(Error::AmountOutOfBounds)));
+    assert_eq!(
+        try_create(10_000_000, 10_001),
+        Err(Ok(Error::AmountOutOfBounds))
+    );
+    assert_eq!(
+        try_create(400_000_000, 26),
+        Err(Ok(Error::AmountOutOfBounds))
+    );
+
+    client.create_giveaway(&funder, &g, &funder, &10_000_000, &2, &expires_at);
+    assert_eq!(
+        try_create(10_000_000, 2),
+        Err(Ok(Error::ChequeAlreadyExists))
+    );
+    assert_eq!(
+        client.try_claim_share(&g, &id(&env, 1), &contract_id),
+        Err(Ok(Error::InvalidRecipient))
+    );
+    client.pause();
+    assert_eq!(
+        client.try_claim_share(&g, &id(&env, 1), &funder),
+        Err(Ok(Error::ContractPaused))
+    );
+    // Money can always leave back to the funder.
+    client.cancel_giveaway(&g);
+}
