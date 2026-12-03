@@ -139,6 +139,30 @@ Postgres + Redis via `docker-compose up -d` or `scripts/setup-db.sh`. See `docs/
 
 ---
 
+## Staging
+
+`render.staging.yaml` deploys the `staging` branch to its own service, database and Key Value store:
+Render dashboard -> New -> Blueprint -> this repo, blueprint path `render.staging.yaml`.
+
+It already holds the staging contract (`CBEAK77FJCAXXJ27DLN6R7ZATFJ3UXK6KBHQYAHGMGFEXNY5FG7PSQ25`) and
+fee treasury (`GA3ZASJIA2NBFOYIRGONMVR2FIBOWPXKA7OJRQERC5GYEI4GMM7ZCEAO`). Paste the secrets Render
+asks for from your `.env.local`: the claim authority, funding and settlement keys, `ADMIN_API_TOKEN`,
+`EMAIL_API_KEY`, and `NEXT_PUBLIC_APP_URL` (the staging web address).
+
+Web (Vercel preview of `staging`): set `NEXT_PUBLIC_API_URL` and `ADMIN_API_URL` to the staging API
+(`https://<service>.onrender.com/api`), the same `ADMIN_API_TOKEN`, `CHEQUE_CONTRACT_ID` as above and
+the admin sign-in variables from [ADMIN.md](ADMIN.md).
+
+**Check rate limiting once it is up.** Call the API with your admin token and compare `seenAs` with
+your own public IP address:
+
+```
+curl -H "Authorization: Bearer <ADMIN_API_TOKEN>" https://<service>.onrender.com/api/admin/client-ip
+```
+
+If `seenAs` is a different address that appears later in `forwardedFor`, raise `TRUSTED_PROXY_HOPS`
+until it is yours. Too low lumps visitors together; too high lets a caller fake their address.
+
 ## 4. Post-deploy checklist
 
 - [ ] `GET /api/health` returns `ok` / `database: connected`

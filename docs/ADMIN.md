@@ -122,7 +122,8 @@ total is split evenly (rounded down to 6 decimals). No recipient details are ent
 - Needs on the API: `EMAIL_API_KEY` (claims are refused in production without it),
   `CLAIM_AUTHORITY_SECRET`, Redis for the payout queue, and for Base / Solana
   `SETTLEMENT_ACCOUNT_PUBLIC` and `SETTLEMENT_ACCOUNT_SECRET`.
-- A cross-chain send that fails after the share has left escrow is not retried automatically (that could
-  pay twice). The admin page flags it for a manual check.
+- Cross-chain sends retry on their own. Each transfer's ID is saved before it is sent, and a retry
+  checks it first, so nothing is sent twice. If a payout still stops, the admin page shows **Try again**.
+  Only if the chain no longer has the history to answer does it need a manual look.
 - Live testnet check: `pnpm tsx scripts/e2e-giveaway-testnet.ts`. Upgrade a deployed testnet contract
   with `pnpm build:contract && pnpm tsx scripts/upgrade-contract.ts`.
