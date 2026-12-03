@@ -73,7 +73,23 @@ export const EnvSchema = z.object({
   FX_CACHE_TTL_SECONDS: z.coerce.number().int().min(30).max(86400).default(300),
   // Comma-separated corridor codes that accept new cheques (GH, NG, US).
   ENABLED_CORRIDORS: z.string().default('GH,NG,US'),
-  FEE_BPS: z.coerce.number().int().min(0).max(1000).default(100),
+  // How many proxies in front of the API append to X-Forwarded-For (0 = none). Used by rate limits.
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
+  // Platform fee in basis points of the cheque face value (130 = 1.3%). Collected from the sender's
+  // wallet at cheque creation and paid to FEE_TREASURY_ADDRESS; the escrow itself holds face only.
+  FEE_BPS: z.coerce.number().int().min(0).max(1000).default(130),
+  // Most one cheque can be charged, in USDC (0 = no cap). Like FEE_BPS and the treasury, this is
+  // written into the contract at deploy time; the API reads the live values from the contract.
+  FEE_MAX_USDC: z.coerce.number().min(0).default(50),
+  // Stellar account that receives the platform fee (needs a USDC trustline). Unset = no fee is charged.
+  FEE_TREASURY_ADDRESS: z
+    .string()
+    .regex(/^G[A-Z2-7]{55}$/, 'FEE_TREASURY_ADDRESS must be a Stellar G... address')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
+  // Bearer token for the read-only /api/admin/* endpoints the admin dashboard calls server-to-server.
+  // Unset = admin endpoints answer 503. Use a long random value (>= 32 chars).
+  ADMIN_API_TOKEN: z.string().min(32).optional(),
 
   // Transactional email (sender login, payee OTP + cheque notifications)
   EMAIL_API_KEY: z.string().optional(),
@@ -117,7 +133,6 @@ export function loadEnv(options: { requireSecrets?: boolean } = {}): Env {
     const missing: string[] = [];
     if (!env.CLAIM_AUTHORITY_SECRET) missing.push('CLAIM_AUTHORITY_SECRET');
     if (!env.SETTLEMENT_ACCOUNT_SECRET) missing.push('SETTLEMENT_ACCOUNT_SECRET');
-    if (!env.FEE_SOURCE_SECRET) missing.push('FEE_SOURCE_SECRET');
     if (!env.EMAIL_API_KEY) missing.push('EMAIL_API_KEY');
 
     // Reject default/weak JWT and OTP secrets in production or when secrets are required.

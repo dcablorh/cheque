@@ -134,7 +134,10 @@ export interface AppConfig {
   usdc?: { code: string; issuer: string };
   horizonUrl?: string;
   networkPassphrase?: string;
+  /** Platform fee in basis points of the face value (130 = 1.3%); 0 when no fee is collected. */
   feeBps: number;
+  /** Most one cheque is charged, in USDC; 0 or absent means no cap. */
+  feeMaxUsdc?: number;
   corridors: CorridorConfig[];
 }
 
@@ -191,6 +194,23 @@ export const STATE_LABEL: Record<string, { label: string; tone: 'green' | 'amber
 export function toUsdc(local: number, perUsdc: string | number): number {
   const r = Number(perUsdc);
   return r > 0 ? Math.round((local / r) * 100) / 100 : 0;
+}
+
+/**
+ * Platform fee for a face amount, in major units, using the same integer half-up rounding as the
+ * API (130 bps: 100.00 -> 1.30, 1.50 -> 0.02), so what is shown is what is charged.
+ */
+export function platformFee(face: number, feeBps: number, maxFee: number = 0): number {
+  if (!(face > 0) || !(feeBps > 0)) return 0;
+  const faceMinor = Math.round(face * 100);
+  const fee = Math.floor((faceMinor * feeBps * 2 + 10_000) / 20_000) / 100;
+  // `maxFee` is the cap in the same currency as `face`.
+  return maxFee > 0 ? Math.min(fee, Math.ceil(maxFee * 100) / 100) : fee;
+}
+
+/** "1.3" for 130 bps; never hardcode the rate in copy. */
+export function feePercent(feeBps: number): string {
+  return String(Number((feeBps / 100).toFixed(2)));
 }
 
 /** USDC -> local currency at the platform rate. */

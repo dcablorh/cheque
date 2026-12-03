@@ -154,7 +154,7 @@ function detailTable(rows: { label: string; value: string; mono?: boolean }[]): 
 
 export function otpEmail(params: {
   code: string;
-  purpose: 'sign in to sencheq' | 'claim your cheque';
+  purpose: 'sign in to sencheq' | 'claim your cheque' | 'claim your giveaway';
   minutes?: number;
 }): EmailContent {
   const { code, purpose, minutes = 5 } = params;
@@ -300,6 +300,68 @@ export function chequeRefundedEmail(params: { code: string; payeeName: string; a
   return {
     subject: `Cheque ${code} expired and refunded`,
     text: `Your cheque ${code} for ${amount} to ${payeeName} expired unclaimed and has been refunded to the funding wallet.`,
+    html,
+  };
+}
+
+
+/* ------------------------------------------------------------ admin dashboard accounts */
+
+const ROLE_LABEL: Record<string, string> = { super_admin: 'super admin', admin: 'admin', viewer: 'viewer' };
+
+/** Sent when a super admin adds someone to the admin dashboard. `url` is a one-time link. */
+export function adminInviteEmail(params: {
+  name: string;
+  role: string;
+  invitedBy: string;
+  url: string;
+  hours: number;
+}): EmailContent {
+  const { name, role, invitedBy, url, hours } = params;
+  const roleLabel = ROLE_LABEL[role] ?? role;
+  const html = wrap({
+    preheader: `${invitedBy} added you to the sencheq admin dashboard. The link works once and expires in ${hours} hours.`,
+    heading: 'You are in.',
+    art: 'state-lock-pin',
+    body: `
+      ${para(`Hi <strong>${esc(name.split(' ')[0] || name)}</strong>, <strong>${esc(invitedBy)}</strong> added you to the sencheq admin dashboard as ${/^[aeiou]/i.test(roleLabel) ? 'an' : 'a'} <strong>${esc(roleLabel)}</strong>.`)}
+      ${para(`Choose a password to finish. You will land straight in the dashboard.`)}
+    `,
+    cta: {
+      label: 'Set my password',
+      url,
+      note: `This link works <strong>once</strong> and expires in ${hours} hours. If the button does not work, paste this into your browser:<br><span style="font-family:${MONO};word-break:break-all;">${esc(url)}</span>`,
+    },
+    footerNote: 'Did not expect this? Ignore this email. No account is active until the link is used.',
+  });
+  return {
+    subject: 'You have been added to the sencheq admin dashboard',
+    text: `Hi ${name}, ${invitedBy} added you to the sencheq admin dashboard as ${roleLabel}.\n\nSet your password (one-time link, expires in ${hours} hours):\n${url}\n\nDid not expect this? Ignore this email.`,
+    html,
+  };
+}
+
+/** Sent for "forgot password" on the admin dashboard. */
+export function adminPasswordResetEmail(params: { name: string; url: string; minutes: number }): EmailContent {
+  const { name, url, minutes } = params;
+  const html = wrap({
+    preheader: `Reset your sencheq admin password. The link works once and expires in ${minutes} minutes.`,
+    heading: 'Reset your password.',
+    art: 'state-verify-email',
+    body: `
+      ${para(`Hi <strong>${esc(name.split(' ')[0] || name)}</strong>, we got a request to reset your sencheq admin password.`)}
+      ${para(`Use the button below to choose a new one. Your current password keeps working until you do.`)}
+    `,
+    cta: {
+      label: 'Choose a new password',
+      url,
+      note: `This link works <strong>once</strong> and expires in ${minutes} minutes. If the button does not work, paste this into your browser:<br><span style="font-family:${MONO};word-break:break-all;">${esc(url)}</span>`,
+    },
+    footerNote: 'Did not ask for this? Ignore this email. Your password has not changed.',
+  });
+  return {
+    subject: 'Reset your sencheq admin password',
+    text: `Hi ${name}, use this one-time link to choose a new sencheq admin password (expires in ${minutes} minutes):\n${url}\n\nDid not ask for this? Ignore this email.`,
     html,
   };
 }

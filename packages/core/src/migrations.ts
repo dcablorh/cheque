@@ -283,7 +283,106 @@ ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cctp_max_fee_minor BIGINT;
 ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cctp_burn_tx VARCHAR(128);
 ALTER TABLE payouts ADD COLUMN IF NOT EXISTS iris_message JSONB;
 ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cctp_forward_tx VARCHAR(128);
+
+-- Admin dashboard accounts (multi-admin) and their audit trail
+CREATE TABLE IF NOT EXISTS admin_users (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  identifier VARCHAR(254) NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  role VARCHAR(16) NOT NULL CHECK (role IN ('super_admin', 'admin', 'viewer')),
+  password_hash TEXT,
+  must_change_password BOOLEAN NOT NULL DEFAULT FALSE,
+  disabled BOOLEAN NOT NULL DEFAULT FALSE,
+  session_epoch INT NOT NULL DEFAULT 0,
+  invite_token_hash VARCHAR(64),
+  invite_expires_at TIMESTAMPTZ,
+  invite_sent_at TIMESTAMPTZ,
+  failed_attempts INT NOT NULL DEFAULT 0,
+  locked_until TIMESTAMPTZ,
+  last_login_at TIMESTAMPTZ,
+  created_by VARCHAR(254),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS invite_sent_at TIMESTAMPTZ;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_users_identifier ON admin_users (LOWER(identifier));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_admin_users_invite ON admin_users (invite_token_hash) WHERE invite_token_hash IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS admin_audit_log (
+  id BIGSERIAL PRIMARY KEY,
+  actor_id UUID,
+  actor_label VARCHAR(254) NOT NULL,
+  action VARCHAR(48) NOT NULL,
+  target_id UUID,
+  target_label VARCHAR(254),
+  detail JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_log (created_at DESC);
+
+-- Platform fee collected from the sender's wallet (paid to the treasury account by the contract, in
+-- the same transaction as the escrow deposit). NULL fee_usdc_stroops = no fee is charged on this cheque.
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_usdc_stroops BIGINT CHECK (fee_usdc_stroops IS NULL OR fee_usdc_stroops > 0);
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_treasury VARCHAR(56);
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_tx_hash VARCHAR(64);
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_paid_at TIMESTAMPTZ;
+
+-- Giveaways: one pot funded by an admin's wallet, claimed in equal shares through a public link.
+CREATE TABLE IF NOT EXISTS giveaways (
+  id UUID PRIMARY KEY,
+  slug VARCHAR(32) NOT NULL UNIQUE,
+  message VARCHAR(280),
+  share_stroops BIGINT NOT NULL CHECK (share_stroops > 0),
+  slots INT NOT NULL CHECK (slots > 0),
+  fee_stroops BIGINT NOT NULL DEFAULT 0,
+  fee_treasury VARCHAR(56),
+  funder_address VARCHAR(56) NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  state VARCHAR(20) NOT NULL DEFAULT 'PENDING_FUNDING' CHECK (state IN ('PENDING_FUNDING', 'ACTIVE', 'CLOSED')),
+  create_tx_hash VARCHAR(64),
+  close_tx_hash VARCHAR(64),
+  created_by VARCHAR(254) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS giveaway_claims (
+  id UUID PRIMARY KEY,
+  giveaway_id UUID NOT NULL REFERENCES giveaways(id) ON DELETE CASCADE,
+  email_hash VARCHAR(64) NOT NULL,
+  device_hash VARCHAR(64) NOT NULL,
+  chain VARCHAR(16) NOT NULL CHECK (chain IN ('stellar', 'base', 'solana')),
+  address VARCHAR(255) NOT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'BURNING', 'FORWARDING', 'PAID', 'FAILED')),
+  stellar_tx VARCHAR(128),
+  burn_tx VARCHAR(128),
+  forward_tx VARCHAR(128),
+  cctp_fee_micro BIGINT,
+  last_error TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+-- One claim per verified email, per phone and per payout wallet. A failed claim frees its place.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_giveaway_claim_email ON giveaway_claims (giveaway_id, email_hash) WHERE status <> 'FAILED';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_giveaway_claim_device ON giveaway_claims (giveaway_id, device_hash) WHERE status <> 'FAILED';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_giveaway_claim_wallet ON giveaway_claims (giveaway_id, address) WHERE status <> 'FAILED';
+
+CREATE TABLE IF NOT EXISTS giveaway_sessions (
+  token_hash VARCHAR(64) PRIMARY KEY,
+  giveaway_id UUID NOT NULL REFERENCES giveaways(id) ON DELETE CASCADE,
+  email_hash VARCHAR(64) NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+-- A cross-chain burn's hash is saved before it is sent, so a retry can check it instead of burning twice.
+ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cctp_pending_tx VARCHAR(64);
+ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cctp_pending_expires BIGINT;
+ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cctp_pending_at BIGINT;
+ALTER TABLE giveaway_claims ADD COLUMN IF NOT EXISTS pending_tx VARCHAR(64);
+ALTER TABLE giveaway_claims ADD COLUMN IF NOT EXISTS pending_expires BIGINT;
+ALTER TABLE giveaway_claims ADD COLUMN IF NOT EXISTS pending_at BIGINT;
 `;
+
 
 const MIGRATION_LOCK_TIMEOUT = '3s';
 const MIGRATION_LOCK_RETRIES = 12;

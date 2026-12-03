@@ -27,9 +27,15 @@ export function DepositCard(props: {
   const [usdcText, setUsdcText] = useState('');
 
   const cur = corridor.currency;
-  const total = amount + fee;
-  const usdcNeeded = toUsdc(total, corridor.perUsdc);
   const usdcFace = toUsdc(amount, corridor.perUsdc);
+  // Unrounded, so the balance check matches what the API will actually ask the wallet to pay.
+  const rate = Number(corridor.perUsdc);
+  const exactFace = rate > 0 ? amount / rate : 0;
+  const feeCap = config.feeMaxUsdc ?? 0;
+  const rawFee = (exactFace * config.feeBps) / 10_000;
+  const exactFee = feeCap > 0 ? Math.min(rawFee, feeCap) : rawFee;
+  const usdcFee = Math.round(exactFee * 100) / 100;
+  const usdcNeeded = Math.round((exactFace + exactFee) * 100) / 100;
   const needsWallet = !!config.walletFunding;
 
   // Keep the USDC box in step with the local amount unless the user is typing in it.
@@ -52,7 +58,7 @@ export function DepositCard(props: {
     };
   }, [address, config.horizonUrl, config.usdc]);
 
-  const funded = !!balance && balance.usdc !== null && balance.usdc >= usdcNeeded;
+  const funded = !!balance && balance.usdc !== null && balance.usdc >= exactFace + exactFee;
   useEffect(() => {
     onReady(!needsWallet || (!!address && funded));
   }, [needsWallet, address, funded, onReady]);
@@ -92,9 +98,15 @@ export function DepositCard(props: {
       <div className="flex items-center justify-between text-sm">
         <span className="text-ink-soft">
           You deposit <span className="font-semibold text-ink">{usdcNeeded.toFixed(2)} USDC</span>
-          <span className="text-ink-mute"> (incl. {config.feeBps / 100}% fee)</span>
+          {fee > 0 && (
+            <span className="text-ink-mute">
+              {' '}
+              (incl. fee: {fmtMoney(fee, cur)} · {usdcFee.toFixed(2)} USDC)
+            </span>
+          )}
         </span>
       </div>
+      {fee > 0 && needsWallet && <p className="text-xs text-ink-mute">The fee is not refunded if the cheque expires or is cancelled.</p>}
 
       {needsWallet && (
         <div className="space-y-2 border-t border-green-900/15 pt-3">

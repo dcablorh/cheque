@@ -1,0 +1,112 @@
+# Render Blueprint for the STAGING backend, deployed from the `staging` branch. Separate service,
+# database and Key Value store, so nothing here can touch production.
+#   Dashboard -> New -> Blueprint -> this repo -> Blueprint path: render.staging.yaml, branch: staging
+# Render allows one free Postgres per workspace: if production already uses it, pick a paid plan
+# (or another database) for cheque-db-staging.
+
+services:
+  - type: web
+    name: cheque-api-staging
+    branch: staging
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @cheque/api... build
+    startCommand: node api/dist/server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+
+      # --- Datastores (wired automatically by the blueprint) ---
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cheque-db-staging
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: cheque-redis-staging
+          property: connectionString
+
+      # Proxies in front of the service; confirm with GET /api/admin/client-ip after the first deploy.
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"
+
+      # --- App secrets (auto-generated once, stable across redeploys) ---
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OTP_SALT
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      # At least 32 characters; the same value goes in the Vercel frontend. Used by the admin dashboard.
+      - key: ADMIN_API_TOKEN
+        sync: false
+
+      # --- Email (Brevo): sign-in codes, claim codes and admin invites ---
+      - key: EMAIL_API_KEY
+        sync: false
+      # Must be a sender verified in your Brevo account.
+      - key: EMAIL_FROM
+        sync: false
+      - key: EMAIL_FROM_NAME
+        value: Sencheq
+
+      # --- The staging web address, e.g. https://sencheq-git-staging.vercel.app (used for CORS and links).
+      # Required: the API will not start with this blank. ---
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+
+      # --- Stellar testnet constants ---
+      - key: STELLAR_NETWORK
+        value: TESTNET
+      - key: STELLAR_NETWORK_PASSPHRASE
+        value: Test SDF Network ; September 2015
+      - key: STELLAR_HORIZON_URL
+        value: https://horizon-testnet.stellar.org
+      - key: STELLAR_SOROBAN_RPC_URL
+        value: https://soroban-testnet.stellar.org
+      - key: USDC_ASSET_CODE
+        value: USDC
+      - key: USDC_ISSUER_ADDRESS
+        value: GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5
+      - key: USDC_SAC_CONTRACT_ID
+        value: CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA
+      - key: CHEQUE_CONTRACT_ID
+        value: CBEAK77FJCAXXJ27DLN6R7ZATFJ3UXK6KBHQYAHGMGFEXNY5FG7PSQ25
+
+      # --- Stellar testnet keys (paste from .env.local). The admin and guardian keys stay off this server. ---
+      - key: CLAIM_AUTHORITY_SECRET
+        sync: false
+      - key: FUNDING_ACCOUNT_SECRET
+        sync: false
+      - key: SETTLEMENT_ACCOUNT_PUBLIC
+        sync: false
+      - key: SETTLEMENT_ACCOUNT_SECRET
+        sync: false
+      # The contract charges the fee (1.3%, at most 50 USDC). These two only label the admin dashboard.
+      - key: FEE_BPS
+        value: "130"
+      - key: FEE_TREASURY_ADDRESS
+        value: GA3ZASJIA2NBFOYIRGONMVR2FIBOWPXKA7OJRQERC5GYEI4GMM7ZCEAO
+
+  # Redis-compatible Key Value (Valkey 8) — a SERVICE, not a database.
+  # Internal-only (ipAllowList: []): reachable from cheque-api over Render's
+  # private network; REDIS_URL is wired via fromService above.
+  - type: keyvalue
+    name: cheque-redis-staging
+    plan: free
+    region: oregon
+    ipAllowList: []
+    maxmemoryPolicy: noeviction # required by BullMQ — never evict queue jobs
+
+databases:
+  - name: cheque-db-staging
+    databaseName: cheque_db
+    user: cheque_user
+    plan: free
+    region: oregon

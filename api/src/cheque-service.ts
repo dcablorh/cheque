@@ -13,6 +13,8 @@ import {
   validateFaceAmount,
   validatePayoutDestination,
   CORRIDORS,
+  computeFeeMinor,
+  computeFeeStroops,
   type FiatCurrency,
   type DestinationChain,
   quantizeStroopsToSixDecimals,
@@ -49,7 +51,13 @@ import type { ChainOperationPayload } from './chain-handler.js';
 const DELAY_THRESHOLD_STROOPS = 500_000_000n;
 const DELAY_SECS = 900;
 const MIN_STROOPS = 1_000n; // contract min_amount floor: 0.0001 USDC (per-currency fiat minimums are enforced above this)
+/** How long a claim lock stays redeemable. */
 const LOCK_SECS = 600;
+/** A large cheque's lock must also outlast the on-chain delay, or it could never be redeemed. */
+export function lockSecsFor(stroops: bigint): number {
+  return stroops >= DELAY_THRESHOLD_STROOPS ? DELAY_SECS + LOCK_SECS : LOCK_SECS;
+}
+const FEE_CACHE_MS = 60_000;
 
 const CHEQUE_COLS = `
   c.id,
@@ -102,7 +110,7 @@ export interface ChequeServiceDeps {
 }
 
 /** h*****@gmail.com: enough for the recipient to recognise their inbox, not enough to leak it. */
-function maskEmail(email: string): string {
+export function maskEmail(email: string): string {
   const [user, domain] = email.split('@');
   if (!domain) return 'your email';
   // show the first four letters so people recognise their own inbox: dcab••••@gmail.com
@@ -418,7 +426,7 @@ export function startSweeper(pool: Pool, intervalMs = 30_000): () => void {
   return () => clearInterval(timer);
 }
 
-async function hasUsdcTrustline(env: Env, address: string): Promise<boolean | 'unknown'> {
+export async function hasUsdcTrustline(env: Env, address: string): Promise<boolean | 'unknown'> {
   try {
     const res = await fetch(`${env.STELLAR_HORIZON_URL}/accounts/${address}`);
     if (res.status === 404) return false;
@@ -436,6 +444,25 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
   const { app, pool, env, authService } = deps;
   const enabledCorridors = parseEnabledCorridors(env.ENABLED_CORRIDORS);
   const fx = deps.fxRateService ?? new FxRateService(env);
+  // The contract charges the fee, so its settings are the only truth for what a sender will pay.
+  let feeCache: { at: number; value: { treasury: string; bps: number; maxFee: bigint } } | null = null;
+  const currentFee = async () => {
+    if (!deps.chainClient) return { treasury: '', bps: 0, maxFee: 0n };
+    if (!feeCache || Date.now() - feeCache.at > FEE_CACHE_MS) {
+      feeCache = { at: Date.now(), value: await deps.chainClient.getFee() };
+    }
+    return feeCache.value;
+  };
+
+  /** What this wallet cheque was quoted when it was created. */
+  const loadFee = async (chequeId: string) => {
+    const r = await pool.query(
+      `SELECT fee_usdc_stroops::text AS "stroops", fee_treasury AS "treasury" FROM cheques WHERE id = $1`,
+      [chequeId]
+    );
+    const row = r.rows[0] as { stroops: string | null; treasury: string | null } | undefined;
+    return { stroops: row?.stroops ? BigInt(row.stroops) : 0n, treasury: row?.treasury ?? '' };
+  };
 
   const requireSender = (request: FastifyRequest, reply: FastifyReply): string | null => {
     const header = request.headers.authorization;
@@ -484,12 +511,20 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       })
     );
     const ghsQuote = await fx.getQuote('GHS');
+    // Creating a cheque fails while the fee cannot be read, so showing 0 here never undercharges.
+    const fee = await currentFee().catch((e) => {
+      logger.warn(`[config] could not read the on-chain fee: ${(e as Error).message}`);
+      return { treasury: '', bps: 0, maxFee: 0n };
+    });
     return {
       network: env.STELLAR_NETWORK,
       chainEnabled: deps.chainEnabled,
       walletFunding: deps.chainEnabled && !!deps.chainClient,
       cctpEnabled: !!deps.cctpAdapter && !!deps.settlementPublicKey,
-      feeBps: env.FEE_BPS,
+      feeBps: fee.bps,
+      feeCollected: fee.bps > 0,
+      /** Most one cheque is charged, in USDC; 0 means no cap. */
+      feeMaxUsdc: Number(fee.maxFee) / 1e7,
       usdc: { code: env.USDC_ASSET_CODE, issuer: env.USDC_ISSUER_ADDRESS },
       horizonUrl: env.STELLAR_HORIZON_URL,
       networkPassphrase: env.STELLAR_NETWORK_PASSPHRASE,
@@ -530,9 +565,23 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     if (amountError) return reply.badRequest(amountError);
 
     const face = decimalToMinor(amount);
-    const fee = Math.floor((face * env.FEE_BPS) / 10_000);
     const { rate } = await fx.getQuote(currency);
     const stroops = quantizeStroopsToSixDecimals(convertFiatMinorToStroops(face, rate));
+    let onChainFee: { treasury: string; bps: number; maxFee: bigint };
+    try {
+      onChainFee = await currentFee();
+    } catch {
+      return reply.serviceUnavailable('Could not read the platform fee from the contract; try again shortly.');
+    }
+    // The sender pays a fee only when their own wallet funds the cheque.
+    const chargeFee = onChainFee.bps > 0 && !!input.funderAddress;
+    const feeStroops = chargeFee ? computeFeeStroops(stroops, onChainFee.bps, onChainFee.maxFee) : null;
+    const capped = feeStroops !== null && onChainFee.maxFee > 0n && feeStroops === onChainFee.maxFee;
+    const fee = !chargeFee
+      ? 0
+      : capped
+        ? Number(convertStroopsToFiatMinor(onChainFee.maxFee, rate, 'ROUND_UP'))
+        : computeFeeMinor(face, onChainFee.bps);
     if (stroops < MIN_STROOPS) {
       const minFace = convertStroopsToFiatMinor(MIN_STROOPS, rate, 'ROUND_UP');
       return reply.badRequest(`Minimum ${currency} cheque amount is ${minorToDecimalString(minFace)}`);
@@ -547,8 +596,8 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     await withTransaction(async (client) => {
       await client.query(
         `INSERT INTO cheques (id, public_code, claim_token_hash, sender_id, payee_name, payee_contact_type, payee_contact, face_amount_minor, fee_minor, note, state, expires_at, usdc_amount_stroops, fx_rate,
-            corridor, currency, signature, funder_address)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'PENDING_FUNDING',$11,$12,$13,$14,$15,$16,$17)`,
+            corridor, currency, signature, funder_address, fee_usdc_stroops, fee_treasury)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'PENDING_FUNDING',$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
         [
           chequeId,
           publicCode,
@@ -567,6 +616,8 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
           currency,
           input.signature ?? null,
           input.funderAddress ?? null,
+          feeStroops ? feeStroops.toString() : null,
+          feeStroops ? onChainFee.treasury : null,
         ]
       );
       await client.query(
@@ -616,6 +667,7 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       ...amountView(face, currency),
       feeMinor: fee,
       totalMinor: face + fee,
+      feeUsdcStroops: feeStroops ? feeStroops.toString() : null,
       expiresAt,
       // Shown once: only the hash is stored.
       claimToken: rawToken,
@@ -778,10 +830,19 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     const c = await loadById(pool, request.params.id);
     if (!c || c.senderId !== userId) return reply.notFound('Cheque not found');
     if (!c.funderAddress) return reply.conflict('This cheque is not funded from a wallet.');
-    const need: ChequeState = op === 'create' ? 'PENDING_FUNDING' : 'ACTIVE';
+    const need: ChequeState = op === 'cancel' ? 'ACTIVE' : 'PENDING_FUNDING';
     if (c.state !== need) return reply.conflict(`Cheque is ${c.state}; expected ${need}.`);
     try {
       const idHex = deriveChequeIdHex(c.id);
+      if (op === 'create') {
+        // The wallet is charged whatever the contract says now; refuse if that no longer matches the quote.
+        const quoted = await loadFee(c.id);
+        const live = await currentFee();
+        const due = computeFeeStroops(BigInt(c.usdcAmountStroops ?? 0), live.bps, live.maxFee);
+        if (due !== quoted.stroops || (due > 0n && live.treasury !== quoted.treasury)) {
+          return reply.conflict('The platform fee has changed since this cheque was written. Please write it again.');
+        }
+      }
       return op === 'create'
         ? await deps.chainClient.prepareCreateCheque({
             funderPublicKey: c.funderAddress,
@@ -808,10 +869,11 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       const c = await loadById(pool, request.params.id);
       if (!c || c.senderId !== userId) return reply.notFound('Cheque not found');
       if (!c.funderAddress) return reply.conflict('This cheque is not funded from a wallet.');
-      const need: ChequeState = op === 'create' ? 'PENDING_FUNDING' : 'ACTIVE';
+      const need: ChequeState = op === 'cancel' ? 'ACTIVE' : 'PENDING_FUNDING';
       if (c.state !== need) return reply.conflict(`Cheque is ${c.state}; expected ${need}.`);
 
       const idHex = deriveChequeIdHex(c.id);
+
       let txHash: string;
       let ledger: number;
       try {
@@ -836,6 +898,12 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
         if (onChain.funder !== c.funderAddress || BigInt(onChain.amount) !== BigInt(c.usdcAmountStroops ?? 0)) {
           return reply.conflict('On-chain deposit does not match this cheque.');
         }
+        // The same transaction paid the fee, so its hash is the proof of payment.
+        await pool.query(
+          `UPDATE cheques SET fee_tx_hash = $2, fee_paid_at = NOW()
+            WHERE id = $1 AND fee_usdc_stroops > 0 AND fee_tx_hash IS NULL`,
+          [c.id, txHash]
+        );
         await activateFunded(pool, c, 'wallet:create_cheque');
         return { state: 'ACTIVE', txHash };
       }
@@ -1074,7 +1142,7 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
                 {
                   topic: 'chain:contract:submit',
                   aggregateType: 'cheque',
-                  payload: { operation: 'lock', to: lockTo, lockSecs: LOCK_SECS },
+                  payload: { operation: 'lock', to: lockTo, lockSecs: lockSecsFor(BigInt(cheque.usdcAmountStroops ?? 0)) },
                 },
               ],
             },

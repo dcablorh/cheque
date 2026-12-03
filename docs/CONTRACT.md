@@ -35,6 +35,7 @@ Shared contract configuration and privileged roles:
 *   `Authority`: `Address` — Backend claim authority key (authorizes verified OTP claims).
 *   `Guardian`: `Address` — Multisig security key (can veto delayed high-value payouts).
 *   `Token`: `Address` — Canonical Stellar Asset Contract (SAC) address for USDC.
+*   `Fee`: `{ treasury: Address, bps: u32, max_fee: i128 }` — platform fee paid on top of each cheque (deployed with 130 bps, max 50 USDC = 500,000,000 stroops; `max_fee` 0 = no cap).
 *   `Config`:
     *   `min_amount`: `i128` (default: 0.0001 USDC = 1,000 stroops — sanity floor; per-currency fiat minimums are enforced app-side)
     *   `max_amount`: `i128` (default: 1,000,000 USDC = 10,000,000,000,000 stroops)
@@ -70,7 +71,9 @@ Soroban rejects WASM from `wasm32-unknown-unknown` on modern Rust (reference-typ
 ### Validation rules (hardening)
 - `Config` is validated at `init` and `set_config`: `min_amount > 0`, `max_amount >= min_amount`, `max_lock_secs > 0`, `delay_threshold >= 0`. Otherwise `InvalidConfig` (18).
 - `create_cheque` rejects `amount <= 0` (`AmountOutOfBounds`) and any `expires_at` that is not in the future or is more than 30 days away (`InvalidExpiry`). The 30-day cap stays below the 35-day TTL extension so an active cheque's storage can never archive.
-- Admin actions emit events: `authority`, `guardian`, `config`, `paused`, `unpaused`, `adm_prop`, `adm_acc`.
+- The fee is `amount * bps / 10,000`, rounded half up to 10 stroops and held to `max_fee`. `bps` is limited to 1,000 (10%) and `max_fee` cannot be negative (`InvalidFee`, 19). `create_cheque` transfers the amount to escrow and the fee to the treasury under the funder's one authorization.
+- `delay_secs` must be shorter than `max_lock_secs`, and `lock` rejects a duration that would end before the delay does (`InvalidLockDuration`) or a recipient that is the contract itself (`InvalidRecipient`, 20).
+- Admin actions emit events: `fee`, `authority`, `guardian`, `config`, `paused`, `unpaused`, `adm_prop`, `adm_acc`.
 
 ### Who funds a cheque
 `create_cheque(funder, ...)` pulls USDC from `funder` and requires `funder`'s auth, so any Stellar account can fund. The web app has the sender's connected wallet sign a transaction whose source is that wallet; `refund_to` is the same wallet. Only the funder can `cancel` (also signed by the wallet). `lock` and `redeem` stay with the claim authority.
@@ -101,8 +104,10 @@ Soroban rejects WASM from `wasm32-unknown-unknown` on modern Rust (reference-typ
 
 | Function | Caller Authorization | Valid Initial State | Resulting State | Description |
 |---|---|---|---|---|
-| `init` | `admin.require_auth()` | None (once) | Initialized | Sets roles, token address, and config. |
-| `create_cheque` | `funder.require_auth()` | None | `Active` | Pulls USDC from funder to contract. Emits `created`. |
+| `init` | `admin.require_auth()` | None (once) | Initialized | Sets roles, token address, config and fee. |
+| `set_fee` | `admin.require_auth()` | Any | Unchanged | Changes the fee rate, cap or treasury. Emits `fee`. |
+| `fee` / `quote_fee` | none (views) | Any | Unchanged | Current fee settings / fee for an amount. |
+| `create_cheque` | `funder.require_auth()` | None | `Active` | Pulls the amount into escrow and the fee to the treasury. Emits `created`. |
 | `lock` | `authority.require_auth()` | `Active` | `Locked` | Commits destination `to`. Emits `locked`. |
 | `unlock` | `authority` or `ANYONE` (after lock expiry) | `Locked` | `Active` | Releases destination lock. Emits `unlocked`. |
 | `veto` | `guardian.require_auth()` | `Locked` (pre-delay) | `Active` | Halts payout before execution. Emits `vetoed`. |
@@ -115,9 +120,21 @@ Soroban rejects WASM from `wasm32-unknown-unknown` on modern Rust (reference-typ
 
 ---
 
+### Giveaways
+| Function | Authorization | Description |
+|---|---|---|
+| `create_giveaway(funder, id, refund_to, share, slots, expires_at)` | funder | Escrows `share * slots`, pays the fee on that total. `share` is below the delay threshold, total within `max_amount`. |
+| `claim_share(id, claimant, to)` | claim authority | Pays one share. Each `claimant` (an opaque keyed hash) once; at most `slots`. Errors `GiveawayFull` (21), `AlreadyClaimed` (22). |
+| `cancel_giveaway(id)` | funder | Returns the unclaimed remainder. |
+| `refund_giveaway(id)` | anyone, after expiry | Same. |
+
+Events: `gv_new` `(funder, refund_to, share, slots, expires_at, fee)`, `gv_claim` `(to, share)`, `gv_close` `(refund_to, remainder)`.
+
+---
+
 ## 6. Events Specification
 All events publish indexed topics `(event_name, cheque_id)`:
-1. `(Symbol("created"), cheque_id)`: Data `(funder, refund_to, amount, expires_at)`
+1. `(Symbol("created"), cheque_id)`: Data `(funder, refund_to, amount, expires_at, fee)`
 2. `(Symbol("locked"), cheque_id)`: Data `(to, unlock_after, executable_after)`
 3. `(Symbol("unlocked"), cheque_id)`: Data `()`
 4. `(Symbol("vetoed"), cheque_id)`: Data `()`

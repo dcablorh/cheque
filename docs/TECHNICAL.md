@@ -84,7 +84,7 @@ Every transition goes through `transition.ts`, which checks the table and guards
 - Amounts are stored as exact decimal strings or integer minor units. Floating point is not used for money.
 - Corridor currencies: GHS, NGN and USD, each with 2 minor digits.
 - On-chain USDC uses 7 decimals (1 USDC = 10,000,000 stroops) as `i128` integers.
-- The **face amount** is fixed in the recipient's currency. The sender pays a **fee** on top (`FEE_BPS`, default 100 = 1%).
+- The **face amount** is fixed in the recipient's currency. The sender pays a **fee** on top (`FEE_BPS`, default 130 = 1.3%), at most `FEE_MAX_USDC` (50), paid in USDC to the treasury by the contract inside the same signed transaction as the deposit (see `docs/ADMIN.md`).
 - The **USDC quote** is computed from the FX rate per corridor (`FX_GHS_PER_USDC`, `FX_NGN_PER_USDC`, `FX_USD_PER_USDC`) and locked at funding time.
 - The **ledger** records every movement as balanced double-entry transactions across these accounts: `sender_funds`, `cheque_escrow_onchain`, `payout_pending`, `settled`, `fees`, `fx_buffer`, `refunds_pending`. Each transaction must balance, and the validator rejects any that do not.
 

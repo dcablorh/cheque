@@ -8,6 +8,7 @@ import {
   authed,
   fmtDate,
   fmtMoney,
+  platformFee,
   publicApi,
   sanitizeAmount,
   session,
@@ -77,7 +78,7 @@ const SHARE_LINES = [
     `📮 Something good in the post today, ${p}: a ${a} cheque from ${s}. Tap the link, tell us where to send it, done.`,
 ];
 
-/** prepare -> wallet signs -> submit, for a deposit ('create') or a cancel. */
+/** prepare -> wallet signs -> submit, for a deposit ('create', fee included) or a cancel. */
 async function runWalletTx(
   id: string,
   op: 'create' | 'cancel',
@@ -445,7 +446,8 @@ function NewCheque({
   const country = COUNTRIES[corridor];
   const limits = config.corridors.find((x) => x.code === corridor) ?? config.corridors[0];
   const amt = Number(amount);
-  const fee = useMemo(() => (amt > 0 ? (amt * config.feeBps) / 10000 : 0), [amt, config.feeBps]);
+  const maxFee = (config.feeMaxUsdc ?? 0) * Number(limits?.perUsdc ?? 0);
+  const fee = useMemo(() => platformFee(amt, config.feeBps, maxFee), [amt, config.feeBps, maxFee]);
   const outOfRange = !!limits && amt > 0 && (amt < limits.minAmount || amt > limits.maxAmount);
   const valid = name.trim().length >= 2 && !!limits && amt >= limits.minAmount && amt <= limits.maxAmount && depositOk;
   // Tell the sender what is still missing, instead of leaving a silently disabled button.

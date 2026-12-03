@@ -17,6 +17,10 @@ export enum ContractErrorCode {
   NoPendingAdmin = 16,
   InvalidExpiry = 17,
   InvalidConfig = 18,
+  InvalidFee = 19,
+  InvalidRecipient = 20,
+  GiveawayFull = 21,
+  AlreadyClaimed = 22,
 }
 
 export const CONTRACT_ERROR_MESSAGES: Record<ContractErrorCode, string> = {
@@ -38,6 +42,10 @@ export const CONTRACT_ERROR_MESSAGES: Record<ContractErrorCode, string> = {
   [ContractErrorCode.NoPendingAdmin]: 'No pending admin transfer to accept',
   [ContractErrorCode.InvalidExpiry]: 'Cheque expiry must be in the future and at most 30 days away',
   [ContractErrorCode.InvalidConfig]: 'Contract configuration is invalid',
+  [ContractErrorCode.InvalidFee]: 'Platform fee settings are outside the allowed range',
+  [ContractErrorCode.InvalidRecipient]: 'A claim cannot be locked to the escrow contract itself',
+  [ContractErrorCode.GiveawayFull]: 'Every share of this giveaway has been claimed',
+  [ContractErrorCode.AlreadyClaimed]: 'This person has already claimed from this giveaway',
 };
 
 export class ContractError extends Error {
