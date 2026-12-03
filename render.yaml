@@ -45,9 +45,6 @@ services:
         generateValue: true
       - key: CRON_SECRET
         generateValue: true
-      # Shared with the Vercel frontend (ADMIN_API_TOKEN) for the read-only /api/admin/* endpoints.
-      - key: ADMIN_API_TOKEN
-        sync: false
 
       # --- Email (Resend) — required in production ---
       - key: EMAIL_API_KEY
