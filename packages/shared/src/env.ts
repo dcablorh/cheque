@@ -73,6 +73,8 @@ export const EnvSchema = z.object({
   FX_CACHE_TTL_SECONDS: z.coerce.number().int().min(30).max(86400).default(300),
   // Comma-separated corridor codes that accept new cheques (GH, NG, US).
   ENABLED_CORRIDORS: z.string().default('GH,NG,US'),
+  // How many proxies in front of the API append to X-Forwarded-For (0 = none). Used by rate limits.
+  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
   // Platform fee in basis points of the cheque face value (130 = 1.3%). Collected from the sender's
   // wallet at cheque creation and paid to FEE_TREASURY_ADDRESS; the escrow itself holds face only.
   FEE_BPS: z.coerce.number().int().min(0).max(1000).default(130),

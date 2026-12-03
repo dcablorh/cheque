@@ -21,6 +21,8 @@ import { buildChainHandlerFromEnv } from './chain-runtime.js';
 import { createChainAppliedHook, registerChequeRoutes, startSweeper, sweepExpiredCheques } from './cheque-service.js';
 import { buildCctpAdapterFromEnv, buildCctpHandlerFromEnv } from './cctp-runtime.js';
 import { RateLimiter } from './rate-limit.js';
+import { clientIp } from './client-ip.js';
+import { safeEqual } from './admin-routes.js';
 import { createGiveawayOperationHandler, registerGiveawayRoutes } from './giveaway-service.js';
 import { EnvKeypairSigner } from '@cheque/chain';
 import { registerAdminRoutes } from './admin-routes.js';
@@ -68,8 +70,9 @@ export async function buildApp() {
 
   const rateLimiter = new RateLimiter(env.REDIS_URL);
   app.addHook('preHandler', async (request, reply) => {
-    const ip = request.ip || 'unknown';
-    const path = request.url.split('?')[0];
+    const ip = clientIp(request, env.TRUSTED_PROXY_HOPS);
+    // Routes are served under /api; match on the route itself.
+    const path = request.url.split('?')[0].replace(/^\/api(?=\/)/, '');
     let result: { allowed: boolean; retryAfter: number } | null = null;
     if (path === '/auth/email/otp/request')
       result = await rateLimiter.check(`rl:auth:req:${ip}`, 10, 60);
@@ -230,7 +233,7 @@ ${params.text}
     try {
       const res = await authService.requestEmailLoginOtp({
         email: body.email,
-        ipAddress: request.ip,
+        ipAddress: clientIp(request, env.TRUSTED_PROXY_HOPS),
         deviceFp: request.headers['x-device-fingerprint'] as string | undefined,
       });
       // Send the OTP
@@ -293,6 +296,19 @@ ${params.text}
     chainEnabled: !!chain,
     settlementPublicKey: env.SETTLEMENT_ACCOUNT_PUBLIC,
     cctpAdapter,
+  });
+  // Lets an operator confirm TRUSTED_PROXY_HOPS: `seenAs` must be their own public address.
+  apiApp.get('/admin/client-ip', async (request, reply) => {
+    const header = request.headers.authorization ?? '';
+    if (!env.ADMIN_API_TOKEN || !header.startsWith('Bearer ') || !safeEqual(header.slice(7), env.ADMIN_API_TOKEN)) {
+      return reply.unauthorized('Invalid admin token.');
+    }
+    return {
+      seenAs: clientIp(request, env.TRUSTED_PROXY_HOPS),
+      forwardedFor: request.headers['x-forwarded-for'] ?? null,
+      socket: request.ip,
+      trustedProxyHops: env.TRUSTED_PROXY_HOPS,
+    };
   });
   registerGiveawayRoutes({ app: apiApp, pool, env, chainClient: chain?.client, emailOtpService, emailClient, cctpAdapter });
   registerAdminRoutes({ app: apiApp, pool, token: env.ADMIN_API_TOKEN, feeBps: env.FEE_BPS, feeTreasury: env.FEE_TREASURY_ADDRESS, emailClient, appUrl: env.NEXT_PUBLIC_APP_URL });
