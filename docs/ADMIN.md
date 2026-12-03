@@ -77,8 +77,8 @@ If the provider rejects an email, the Admins page shows the one-time link so you
 | `ADMIN_API_TOKEN` | frontend **and** API (Render) | yes; both must match |
 | `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `NEXT_PUBLIC_APP_URL` | API | for invite and reset emails |
 | `EMAIL_SANDBOX` | API | no (`1` = Brevo sandbox, nothing delivered) |
-| `FEE_BPS` | API | no (default `130` = 1.3%) |
-| `FEE_TREASURY_ADDRESS` | API, and frontend for the dashboard (or read from the API) | yes to collect the fee |
+| `FEE_BPS`, `FEE_MAX_USDC` | contract deploy | no (defaults `130` = 1.3%, `50`) |
+| `FEE_TREASURY_ADDRESS` | contract deploy | yes |
 | `ADMIN_CONTRACT_IDS`, `ADMIN_WALLET_LABELS` | frontend | no |
 | `STELLAR_SOROBAN_RPC_URL`, `STELLAR_HORIZON_URL`, `ADMIN_EVENTS_INDEXER_URL` | frontend | no (testnet defaults; set the index URL to `off` to use RPC only) |
 
@@ -88,27 +88,19 @@ Admins, and invite the team.
 
 ## Platform fee
 
-The escrow contract takes no fee: `create_cheque` escrows exactly the face amount, and `redeem`,
-`cancel` and `refund` pay out that same amount. The platform fee (`FEE_BPS`, default 130 =
-**1.3%** of face) is collected separately, in USDC, from the sender's own wallet:
+The escrow contract charges the fee itself. `create_cheque` moves the cheque amount into escrow and,
+in the same call, **1.3%** on top to the treasury, never more than **50 USDC** (so every cheque from
+about 3,846 USDC up pays exactly 50). The sender signs once; both transfers happen or neither does.
 
-1. The sender creates the cheque. The API records the fee: `fee_minor` in the cheque's currency,
-   rounded half up in integers (100.00 -> 1.30, 1.50 -> 0.02), and `fee_usdc_stroops`, 1.3% of the
-   cheque's USDC amount at 6 decimals.
-2. The wallet signs a USDC `payment` of that fee to `FEE_TREASURY_ADDRESS`, with the cheque id hash
-   as memo. The API only relays it if it is exactly that payment.
-3. Only then does the wallet sign `create_cheque` for the face amount. The cheque turns ACTIVE when
-   the deposit is confirmed on-chain. A retry skips the fee step if the fee is already paid.
-
-Why two signatures: a Soroban transaction may contain only one contract-call operation, so the
-fee payment cannot share a transaction with `create_cheque`. Doing it this way needs no contract
-redeploy.
-
-- The fee is **not refunded** when a cheque is cancelled or expires; the face amount is.
-- With no `FEE_TREASURY_ADDRESS`, no fee is charged and the app shows none.
-- The treasury needs a USDC trustline. Cheques funded by the platform's own wallet (not a sender
-  wallet) are not charged.
-- "Fees collected (treasury)" on the Overview is read from Horizon: every USDC payment into the
-  treasury. "Fee paid per cheque (DB)" counts only cheques whose fee transaction is confirmed.
-  Older cheques showed a fee that was never collected; the overview counts them separately.
+- The rate, cap and treasury live in the contract. They are set at deploy time from `FEE_BPS`,
+  `FEE_MAX_USDC` and `FEE_TREASURY_ADDRESS`, and the admin can change them later with `set_fee`.
+  The API reads them from the contract.
+- The fee is rounded half up to 6 decimals of USDC. The cheque's own currency shows the same 1.3%,
+  or the cap converted at the cheque's rate.
+- The fee is **not refunded** when a cheque is cancelled or expires; the cheque amount is.
+- The treasury needs a USDC trustline. On testnet: `pnpm tsx scripts/setup-fee-treasury.ts`.
+- Cheques the platform funds from its own wallet are charged by the contract too, but no fee is
+  recorded against a sender.
+- "Fees collected (treasury)" on the Overview is read from Horizon: every USDC transfer into the
+  treasury. "Fee paid per cheque (DB)" counts cheques whose create transaction is confirmed.
 - End-to-end check against testnet: `pnpm tsx scripts/e2e-fee-testnet.ts`.

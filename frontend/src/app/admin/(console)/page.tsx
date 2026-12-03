@@ -19,7 +19,7 @@ const RANGES = { '7d': 7, '30d': 30, all: 0 } as const;
 
 export default async function AdminOverview({ searchParams }: { searchParams: { range?: string } }) {
   const [data, backend] = await Promise.all([loadAdminData(), backendOverview()]);
-  const treasury = await loadTreasury(process.env.FEE_TREASURY_ADDRESS || (backend.ok ? backend.data.feeTreasury : null));
+  const treasury = await loadTreasury(data.contracts.find((c) => c.fee)?.fee?.treasury ?? process.env.FEE_TREASURY_ADDRESS ?? (backend.ok ? backend.data.feeTreasury : null));
   const t = data.totals;
   const ex = explorer(data.network);
   const range = (searchParams.range && searchParams.range in RANGES ? searchParams.range : '30d') as keyof typeof RANGES;
@@ -97,7 +97,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: { 
           action={<ExtLink href={ex.account(treasury.address)}>{shortAddr(treasury.address)}</ExtLink>}
         >
           <p className="mb-3 text-sm text-ink-soft">
-            USDC received by the fee treasury: each payment is one sender paying the platform fee for one cheque (the memo is the cheque id hash).
+            USDC received by the fee treasury: each payment is one sender paying the platform fee for one cheque, in the same transaction that created it.
             {treasury.truncated ? ' Showing the most recent payments.' : ''}
           </p>
           {treasury.inflows.length ? (

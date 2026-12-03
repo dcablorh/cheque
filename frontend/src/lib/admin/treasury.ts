@@ -3,8 +3,8 @@ import { adminConfig } from './config';
 
 /**
  * Platform fee treasury, read straight from Horizon: its live USDC balance and every USDC payment
- * it has received. Inflows are real on-chain payments (the sender's wallet pays the fee to the
- * treasury before depositing into escrow), not a database estimate.
+ * it has received. Inflows are real on-chain transfers (the cheque contract sends the fee to the
+ * treasury inside the create transaction), not a database estimate.
  */
 export interface TreasuryInflow {
   txHash: string;
@@ -12,8 +12,6 @@ export interface TreasuryInflow {
   /** Stroops (7 decimals). */
   amount: bigint;
   at: number; // unix seconds
-  /** Hex of the 32-byte hash memo (sha256 of the cheque uuid), when present. */
-  memoHex: string | null;
 }
 
 export interface TreasuryView {
@@ -35,6 +33,21 @@ function toStroops(v: string): bigint {
 
 const PAGES = 5;
 
+interface Movement {
+  to?: string;
+  from?: string;
+  asset_code?: string;
+  asset_issuer?: string;
+  amount?: string;
+}
+
+interface PaymentRecord extends Movement {
+  type: string;
+  transaction_hash: string;
+  created_at: string;
+  asset_balance_changes?: Movement[];
+}
+
 export async function loadTreasury(address: string | null | undefined): Promise<TreasuryView | null> {
   if (!address || !/^G[A-Z2-7]{55}$/.test(address)) return null;
   const cfg = adminConfig();
@@ -49,32 +62,20 @@ export async function loadTreasury(address: string | null | undefined): Promise<
     view.hasTrustline = !!line;
     view.balance = line ? toStroops(line.balance) : 0n;
 
-    let url: string | null = `${cfg.horizonUrl}/accounts/${address}/payments?order=desc&limit=200&join=transactions`;
+    let url: string | null = `${cfg.horizonUrl}/accounts/${address}/payments?order=desc&limit=200`;
     for (let page = 0; url && page < PAGES; page++) {
       const res: Response = await fetch(url, { cache: 'no-store' });
       if (!res.ok) throw new Error(`Horizon payments HTTP ${res.status}`);
-      const json = (await res.json()) as {
-        _embedded: {
-          records: {
-            type: string;
-            to?: string;
-            from?: string;
-            asset_code?: string;
-            asset_issuer?: string;
-            amount?: string;
-            transaction_hash: string;
-            created_at: string;
-            transaction?: { memo_type?: string; memo?: string };
-          }[];
-        };
-        _links: { next?: { href: string } };
-      };
+      const json = (await res.json()) as { _embedded: { records: PaymentRecord[] }; _links: { next?: { href: string } } };
       const recs = json._embedded.records;
       for (const r of recs) {
-        if (r.type !== 'payment' || r.to !== address || r.from === address) continue;
-        if (r.asset_code !== 'USDC' || r.asset_issuer !== cfg.usdcIssuer || !r.amount) continue;
-        const memo = r.transaction?.memo_type === 'hash' && r.transaction.memo ? Buffer.from(r.transaction.memo, 'base64').toString('hex') : null;
-        view.inflows.push({ txHash: r.transaction_hash, from: r.from ?? '', amount: toStroops(r.amount), at: Math.floor(Date.parse(r.created_at) / 1000), memoHex: memo });
+        // A contract's token transfer shows up as the invoke operation's balance changes, not as a payment.
+        const moves = r.type === 'invoke_host_function' ? (r.asset_balance_changes ?? []) : r.type === 'payment' ? [r] : [];
+        for (const m of moves) {
+          if (m.to !== address || m.from === address || !m.amount) continue;
+          if (m.asset_code !== 'USDC' || m.asset_issuer !== cfg.usdcIssuer) continue;
+          view.inflows.push({ txHash: r.transaction_hash, from: m.from ?? '', amount: toStroops(m.amount), at: Math.floor(Date.parse(r.created_at) / 1000) });
+        }
       }
       url = recs.length === 200 ? (json._links.next?.href ?? null) : null;
       if (url && page === PAGES - 1) view.truncated = true;

@@ -27,3 +27,11 @@ describe('sender-facing fee (matches the API: integer, half up, 130 bps)', () =>
     }
   });
 });
+
+describe('platform fee cap in the web app', () => {
+  it('never shows more than the cap, in the cheque currency', () => {
+    expect(platformFee(10_000, 130, 775)).toBe(130);
+    expect(platformFee(100_000, 130, 775)).toBe(775);
+    expect(platformFee(100_000, 130)).toBe(1300);
+  });
+});

@@ -5,7 +5,7 @@ import 'server-only';
  * never sent to the browser (no NEXT_PUBLIC_ prefix). Defaults point at the live testnet deployment
  * recorded in render.yaml / docs/NETWORK.md, so the dashboard works with only ADMIN_PASSWORD set.
  */
-const DEFAULT_CONTRACT = 'CDEVYL76NJ4HCI5JC57W5WIKKZYL6WTQHQXRGNNOIWEF3OENWD7Z5H3O';
+const DEFAULT_CONTRACT = 'CBEAK77FJCAXXJ27DLN6R7ZATFJ3UXK6KBHQYAHGMGFEXNY5FG7PSQ25';
 
 const DEFAULT_LABELS: Record<string, string> = {
   GC7NESFNIKPLWIYW2APKFSEXX54GXTFBNALMJ73LPJZGYKMIIIB3WYST: 'Sencheq settlement (cross-chain)',

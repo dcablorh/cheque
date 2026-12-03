@@ -107,7 +107,7 @@ almost everything, so only the **Required in production** rows must be set by ha
 | `USDC_ASSET_CODE` | `USDC` | Asset code of the cheque currency. |
 | `USDC_ISSUER_ADDRESS` | `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` | Issuer of testnet USDC (Circle's testnet issuer — fixed constant). Mainnet USDC issuer is `GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGXOP4CXNW6SVFUBXL3UAM`. |
 | `USDC_SAC_CONTRACT_ID` | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` | The USDC Stellar Asset Contract on testnet — used for token transfers to/from the escrow. |
-| `CHEQUE_CONTRACT_ID` | `CDEVYL76NJ4HCI5JC57W5WIKKZYL6WTQHQXRGNNOIWEF3OENWD7Z5H3O` | Your deployed cheque escrow contract. Missing or wrong → chain operations disabled. Re-run `pnpm deploy:contract` after contract changes and update here. |
+| `CHEQUE_CONTRACT_ID` | `CBEAK77FJCAXXJ27DLN6R7ZATFJ3UXK6KBHQYAHGMGFEXNY5FG7PSQ25` | Your deployed cheque escrow contract. Missing or wrong → chain operations disabled. Re-run `pnpm deploy:contract` after contract changes and update here. |
 
 ### 3.4 Optional — cross-chain (CCTP) payouts to Solana
 

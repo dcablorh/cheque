@@ -109,6 +109,15 @@ async function main() {
   }
 
   const admin = Keypair.fromSecret(adminSecret);
+  const treasury = process.env.FEE_TREASURY_ADDRESS;
+  if (!treasury) {
+    throw new Error('FEE_TREASURY_ADDRESS is required: the contract pays the platform fee to it (it needs a USDC trustline).');
+  }
+  const fee = {
+    treasury,
+    bps: Number(process.env.FEE_BPS ?? 130),
+    maxFee: BigInt(Math.round(Number(process.env.FEE_MAX_USDC ?? 50) * 1e7)),
+  };
   const authorityPublic = process.env.CLAIM_AUTHORITY_PUBLIC;
   const guardianPublic = process.env.GUARDIAN_PUBLIC;
   if (!authorityPublic || !guardianPublic) {
@@ -169,6 +178,7 @@ async function main() {
     guardian: guardianPublic,
     token: sacId,
     config: DEFAULT_CONFIG,
+    fee,
   });
   console.log(`   Initialised (tx ${init.txHash})`);
 
@@ -177,7 +187,11 @@ async function main() {
   if (onChain.minAmount !== DEFAULT_CONFIG.minAmount || onChain.maxAmount !== DEFAULT_CONFIG.maxAmount) {
     throw new Error(`On-chain config mismatch: ${JSON.stringify(onChain, (_, v) => (typeof v === 'bigint' ? v.toString() : v))}`);
   }
-  console.log('\n5. Verified on-chain config round-trips through the TS client');
+  const liveFee = await client.getFee();
+  if (liveFee.treasury !== fee.treasury || liveFee.bps !== fee.bps || liveFee.maxFee !== fee.maxFee) {
+    throw new Error('On-chain fee does not match what was requested.');
+  }
+  console.log(`\n5. Verified config and fee (${fee.bps} bps, max ${Number(fee.maxFee) / 1e7} USDC) through the TS client`);
 
   for (const file of ['.env.local', '.env']) {
     const p = path.resolve(process.cwd(), file);

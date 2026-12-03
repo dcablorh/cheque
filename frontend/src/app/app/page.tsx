@@ -78,29 +78,21 @@ const SHARE_LINES = [
     `📮 Something good in the post today, ${p}: a ${a} cheque from ${s}. Tap the link, tell us where to send it, done.`,
 ];
 
-/**
- * prepare -> wallet signs -> submit, for a deposit ('create') or a cancel. A deposit first pays the
- * platform fee (its own signature) when one is owed and not yet paid; a retry skips it automatically.
- */
+/** prepare -> wallet signs -> submit, for a deposit ('create', fee included) or a cancel. */
 async function runWalletTx(
   id: string,
   op: 'create' | 'cancel',
   sign: (xdr: string, networkPassphrase: string) => Promise<string>
 ) {
-  const step = async (kind: 'fee' | 'create' | 'cancel') => {
-    const prep = await authed<{ xdr?: string; networkPassphrase?: string; feeRequired?: boolean }>(`/cheques/${id}/tx/prepare`, {
-      method: 'POST',
-      body: JSON.stringify({ op: kind }),
-    });
-    if (kind === 'fee' && !prep.feeRequired) return null;
-    const signedXdr = await sign(prep.xdr!, prep.networkPassphrase!);
-    return authed<{ state: string; txHash: string }>(`/cheques/${id}/tx/submit`, {
-      method: 'POST',
-      body: JSON.stringify({ op: kind, signedXdr }),
-    });
-  };
-  if (op === 'create') await step('fee');
-  return step(op) as Promise<{ state: string; txHash: string }>;
+  const prep = await authed<{ xdr: string; networkPassphrase: string }>(`/cheques/${id}/tx/prepare`, {
+    method: 'POST',
+    body: JSON.stringify({ op }),
+  });
+  const signedXdr = await sign(prep.xdr, prep.networkPassphrase);
+  return authed<{ state: string; txHash: string }>(`/cheques/${id}/tx/submit`, {
+    method: 'POST',
+    body: JSON.stringify({ op, signedXdr }),
+  });
 }
 
 type View = 'list' | 'new' | { shared: string; depositError?: string };
@@ -454,7 +446,8 @@ function NewCheque({
   const country = COUNTRIES[corridor];
   const limits = config.corridors.find((x) => x.code === corridor) ?? config.corridors[0];
   const amt = Number(amount);
-  const fee = useMemo(() => platformFee(amt, config.feeBps), [amt, config.feeBps]);
+  const maxFee = (config.feeMaxUsdc ?? 0) * Number(limits?.perUsdc ?? 0);
+  const fee = useMemo(() => platformFee(amt, config.feeBps, maxFee), [amt, config.feeBps, maxFee]);
   const outOfRange = !!limits && amt > 0 && (amt < limits.minAmount || amt > limits.maxAmount);
   const valid = name.trim().length >= 2 && !!limits && amt >= limits.minAmount && amt <= limits.maxAmount && depositOk;
   // Tell the sender what is still missing, instead of leaving a silently disabled button.

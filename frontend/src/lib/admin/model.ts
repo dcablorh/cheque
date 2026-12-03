@@ -34,6 +34,8 @@ export interface ChainEvent {
   /** Stroops as a decimal string. */
   amount?: string;
   expiresAt?: number;
+  /** Platform fee paid in the create transaction, stroops. */
+  fee?: string;
   unlockAfter?: number;
   executableAfter?: number;
   paused?: boolean;
@@ -102,7 +104,7 @@ export interface Totals {
   uniqueSenders: number;
   uniqueRecipients: number;
   uniqueWallets: number;
-  /** Fee the contract keeps: it always pays out exactly the escrowed amount, so this is derived, not assumed. */
+  /** Platform fees the contract sent to the treasury, from its `created` events. */
   onChainFeesCollected: bigint;
   firstEventAt: number | null;
   lastEventAt: number | null;
@@ -255,15 +257,6 @@ export function buildSnapshot(
   const redeemedList = by('REDEEMED');
   const open = list.filter((c) => c.status === 'ACTIVE' || c.status === 'LOCKED' || c.status === 'EXPIRED');
   const createdVolume = sum(list);
-  // Contract fee = escrowed in - paid out for closed cheques. The contract pays the full amount, so 0
-  // unless the contract ever changes; computing it keeps the number honest instead of hard-coded.
-  const closed = list.filter((c) => c.status === 'REDEEMED' || c.status === 'CANCELLED' || c.status === 'REFUNDED');
-  let paidOut = 0n;
-  for (const c of closed) {
-    const close = c.events.find((e) => e.kind === 'redeemed' || e.kind === 'cancelled' || e.kind === 'refunded');
-    paidOut += close?.amount != null ? BigInt(close.amount) : c.amount;
-  }
-
   const senders = new Set(list.map((c) => c.funder).filter(Boolean));
   const recipients = new Set(redeemedList.map((c) => c.paidTo).filter(Boolean) as string[]);
 
@@ -284,7 +277,7 @@ export function buildSnapshot(
     uniqueSenders: senders.size,
     uniqueRecipients: recipients.size,
     uniqueWallets: new Set([...senders, ...recipients]).size,
-    onChainFeesCollected: sum(closed) - paidOut,
+    onChainFeesCollected: events.reduce((acc, e) => acc + (e.kind === 'created' && e.fee ? BigInt(e.fee) : 0n), 0n),
     firstEventAt: events.length ? events[0].ts : null,
     lastEventAt: events.length ? events[events.length - 1].ts : null,
   };

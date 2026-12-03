@@ -76,6 +76,7 @@ export function decodeContractEvent(params: {
       e.refundTo = asAddress(arr[1]);
       e.amount = arr[2] != null ? String(arr[2]) : undefined;
       e.expiresAt = asNum(arr[3]);
+      e.fee = arr[4] != null ? String(arr[4]) : undefined; // absent on the pre-fee contract
       break;
     case 'locked':
       e.to = asAddress(arr[0]);

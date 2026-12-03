@@ -130,6 +130,8 @@ export interface ContractState {
   authority?: string;
   guardian?: string;
   token?: string;
+  /** Absent on a contract deployed before the fee moved on-chain. */
+  fee?: { treasury: string; bps: number; maxFee: bigint };
   config?: { minAmount: bigint; maxAmount: bigint; maxLockSecs: number; delayThreshold: bigint; delaySecs: number; paused: boolean };
   /** USDC the contract actually holds right now, read from the USDC SAC balance entry. */
   escrowBalance?: bigint;
@@ -177,6 +179,8 @@ async function contractState(cfg: AdminConfig, contract: string): Promise<Contra
       };
     }
     state.escrowBalance = balance != null ? BigInt(balance as bigint) : 0n;
+    const fee = (await view(cfg, server, contract, 'fee').catch(() => undefined)) as Record<string, unknown> | undefined;
+    if (fee) state.fee = { treasury: String(fee.treasury), bps: Number(fee.bps), maxFee: BigInt(fee.max_fee as bigint) };
   } catch (e) {
     state.error = (e as Error).message;
   }

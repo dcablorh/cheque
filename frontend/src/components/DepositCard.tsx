@@ -31,7 +31,9 @@ export function DepositCard(props: {
   // Unrounded, so the balance check matches what the API will actually ask the wallet to pay.
   const rate = Number(corridor.perUsdc);
   const exactFace = rate > 0 ? amount / rate : 0;
-  const exactFee = (exactFace * config.feeBps) / 10_000;
+  const feeCap = config.feeMaxUsdc ?? 0;
+  const rawFee = (exactFace * config.feeBps) / 10_000;
+  const exactFee = feeCap > 0 ? Math.min(rawFee, feeCap) : rawFee;
   const usdcFee = Math.round(exactFee * 100) / 100;
   const usdcNeeded = Math.round((exactFace + exactFee) * 100) / 100;
   const needsWallet = !!config.walletFunding;
@@ -106,8 +108,9 @@ export function DepositCard(props: {
       </div>
       {config.feeBps > 0 && needsWallet && (
         <p className="text-xs text-ink-mute">
-          Your wallet will ask you to approve two payments: the {feePercent(config.feeBps)}% fee, then the deposit that goes into escrow.
-          The fee is not refunded if the cheque expires or is cancelled; the deposit is.
+          You approve once: the cheque amount goes into escrow and the {feePercent(config.feeBps)}% fee
+          {feeCap > 0 ? ` (never more than ${feeCap} USDC)` : ''} goes to sencheq, in the same transaction.
+          The fee is not refunded if the cheque expires or is cancelled; the cheque amount is.
         </p>
       )}
 

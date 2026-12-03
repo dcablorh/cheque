@@ -61,7 +61,16 @@ export default async function SystemPage() {
                 <dt className="text-ink-mute">Token</dt>
                 <dd className="break-all font-mono text-[12px]">{c.token}</dd>
                 <dt className="text-ink-mute">Platform fee</dt>
-                <dd>None in the contract: create escrows the face amount and redeem / cancel / refund pay it all out. The platform fee is a separate USDC payment from the sender to the treasury account, made just before the deposit.</dd>
+                <dd>
+                  {c.fee && c.fee.bps > 0 ? (
+                    <>
+                      {c.fee.bps / 100}% on top of each cheque{c.fee.maxFee > 0n ? `, at most ${formatUsdc(c.fee.maxFee)} USDC` : ''}, paid in the same transaction to
+                      <span className="block break-all font-mono text-[12px]">{c.fee.treasury}</span>
+                    </>
+                  ) : (
+                    'None: this contract escrows the cheque amount only.'
+                  )}
+                </dd>
               </dl>
             )}
           </Card>
