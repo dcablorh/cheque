@@ -320,8 +320,8 @@ CREATE TABLE IF NOT EXISTS admin_audit_log (
 );
 CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_log (created_at DESC);
 
--- Platform fee collected from the sender's wallet (a separate USDC payment to the treasury account,
--- made before the escrow deposit). NULL fee_usdc_stroops = no fee is charged on this cheque.
+-- Platform fee collected from the sender's wallet (paid to the treasury account by the contract, in
+-- the same transaction as the escrow deposit). NULL fee_usdc_stroops = no fee is charged on this cheque.
 ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_usdc_stroops BIGINT CHECK (fee_usdc_stroops IS NULL OR fee_usdc_stroops > 0);
 ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_treasury VARCHAR(56);
 ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_tx_hash VARCHAR(64);

@@ -133,7 +133,6 @@ export function loadEnv(options: { requireSecrets?: boolean } = {}): Env {
     const missing: string[] = [];
     if (!env.CLAIM_AUTHORITY_SECRET) missing.push('CLAIM_AUTHORITY_SECRET');
     if (!env.SETTLEMENT_ACCOUNT_SECRET) missing.push('SETTLEMENT_ACCOUNT_SECRET');
-    if (!env.FEE_SOURCE_SECRET) missing.push('FEE_SOURCE_SECRET');
     if (!env.EMAIL_API_KEY) missing.push('EMAIL_API_KEY');
 
     // Reject default/weak JWT and OTP secrets in production or when secrets are required.

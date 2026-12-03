@@ -86,7 +86,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: { 
           value={backend.ok ? backend.data.feesBooked.map((f) => `${minor(f.minor)} ${f.currency}`).join(' · ') || '0.00' : '—'}
           hint={
             backend.ok
-              ? `${backend.data.feeBps / 100}% of face, only cheques whose fee payment is confirmed on-chain${
+              ? `Only cheques whose fee is confirmed on-chain${
                   backend.data.feeUsdc && backend.data.feeUsdc.legacyUncollectedCheques > 0
                     ? ` · ${backend.data.feeUsdc.legacyUncollectedCheques} older cheques showed a fee that was never collected`
                     : ''
