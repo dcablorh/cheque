@@ -116,7 +116,7 @@ All settings live in `.env`. See `.env.example` for the full list with comments.
 - **Database and cache:** `DATABASE_URL`, `REDIS_URL`
 - **Stellar:** `STELLAR_NETWORK`, Horizon and Soroban RPC URLs, USDC issuer, `CHEQUE_CONTRACT_ID`, and the testnet account keys
 - **Email:** the Brevo API key (`EMAIL_API_KEY`) for sign-in codes, claim verification and cheque notifications. Set `NEXT_PUBLIC_APP_URL` on the API too, so emails can load their images.
-- **Pricing:** `ENABLED_CORRIDORS`, FX settings per corridor, and `FEE_BPS` (100 bps = 1%)
+- **Pricing:** `ENABLED_CORRIDORS`, FX settings per corridor, and `FEE_BPS` (130 bps = 1.3%, default) and `FEE_TREASURY_ADDRESS`
 - **Security:** `JWT_SECRET` and `OTP_SALT`. Change both before any shared deployment.
 - **Site URL (frontend):** `NEXT_PUBLIC_APP_URL`, used for link previews. On Vercel it falls back to the production domain if unset.
 - **Wallets (frontend):** `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`, a free Reown (WalletConnect) Cloud project id from https://cloud.reown.com. Phone browsers have no wallet extensions, so mobile wallet apps (LOBSTR, Freighter, xBull…) can only connect through WalletConnect. Add your site's domain to the project's allowed domains. It is public and inlined at build time, so rebuild after changing it.

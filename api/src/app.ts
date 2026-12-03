@@ -281,7 +281,7 @@ ${params.text}
     settlementPublicKey: env.SETTLEMENT_ACCOUNT_PUBLIC,
     cctpAdapter,
   });
-  registerAdminRoutes({ app: apiApp, pool, token: env.ADMIN_API_TOKEN, feeBps: env.FEE_BPS });
+  registerAdminRoutes({ app: apiApp, pool, token: env.ADMIN_API_TOKEN, feeBps: env.FEE_BPS, feeTreasury: env.FEE_TREASURY_ADDRESS, emailClient, appUrl: env.NEXT_PUBLIC_APP_URL });
   }, { prefix: '/api' });
 
   return {

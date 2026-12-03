@@ -25,6 +25,8 @@ export class EmailClient {
         'api-key': this.apiKey,
         'Content-Type': 'application/json',
         accept: 'application/json',
+        // Brevo sandbox: validates and accepts the request without delivering it (EMAIL_SANDBOX=1).
+        ...(process.env.EMAIL_SANDBOX === '1' ? { 'X-Sib-Sandbox': 'drop' } : {}),
       },
       body: JSON.stringify({
         sender: { email: this.from, name: this.fromName },

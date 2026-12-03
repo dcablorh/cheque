@@ -10,6 +10,8 @@ import {
   Keypair,
   Transaction,
   FeeBumpTransaction,
+  Asset,
+  Memo,
 } from '@stellar/stellar-sdk';
 import { KeySigner } from './signer.js';
 import { ContractError, ContractErrorCode, parseContractError } from './errors.js';
@@ -29,6 +31,13 @@ import {
   decodeOnChainLock,
   encodeOnChainConfig,
 } from './contract-types.js';
+
+/** 7-decimal stroops -> the decimal string Stellar payments use, e.g. 13000000n -> "1.3000000". */
+export function stroopsToAmount(stroops: bigint): string {
+  const whole = stroops / 10_000_000n;
+  const frac = (stroops % 10_000_000n).toString().padStart(7, '0');
+  return `${whole}.${frac}`;
+}
 
 export interface ContractClientConfig {
   rpcUrl: string;
@@ -442,6 +451,63 @@ export class ChequeContractClient {
     }
     const assembled = rpc.assembleTransaction(tx, sim).build();
     return { xdr: assembled.toXDR(), networkPassphrase: this.config.networkPassphrase };
+  }
+
+  /**
+   * Unsigned platform-fee payment: one classic USDC `payment` from the funder to the treasury,
+   * tagged with the cheque id as a hash memo so every fee can be matched to its cheque.
+   * (A Soroban transaction may hold only one host-function operation, so the fee cannot ride in
+   * the same transaction as create_cheque; it is its own signature, requested first.)
+   */
+  async prepareFeePayment(params: {
+    funderPublicKey: string;
+    treasury: string;
+    usdc: { code: string; issuer: string };
+    amountStroops: bigint;
+    chequeIdHex: string;
+  }): Promise<{ xdr: string; networkPassphrase: string }> {
+    const source = await this.rpcServer.getAccount(params.funderPublicKey);
+    const tx = new TransactionBuilder(source, { fee: '10000', networkPassphrase: this.config.networkPassphrase })
+      .addOperation(
+        Operation.payment({
+          destination: params.treasury,
+          asset: new Asset(params.usdc.code, params.usdc.issuer),
+          amount: stroopsToAmount(params.amountStroops),
+        })
+      )
+      .addMemo(Memo.hash(params.chequeIdHex))
+      .setTimeout(300)
+      .build();
+    return { xdr: tx.toXDR(), networkPassphrase: this.config.networkPassphrase };
+  }
+
+  /** Relays a signed fee payment after checking it is exactly the payment we asked for. */
+  async submitSignedFeePayment(
+    signedXdr: string,
+    expect: { source: string; treasury: string; usdc: { code: string; issuer: string }; amountStroops: bigint; chequeIdHex: string }
+  ): Promise<{ txHash: string; ledger: number }> {
+    const tx = TransactionBuilder.fromXDR(signedXdr, this.config.networkPassphrase);
+    if (!('operations' in tx) || (tx as FeeBumpTransaction).innerTransaction) throw new Error('Signed transaction is not the expected fee payment.');
+    const t = tx as Transaction;
+    const op = t.operations[0] as { type: string; source?: string; destination?: string; asset?: Asset; amount?: string };
+    const ok =
+      t.operations.length === 1 &&
+      op.type === 'payment' &&
+      t.source === expect.source &&
+      (!op.source || op.source === expect.source) &&
+      op.destination === expect.treasury &&
+      !!op.asset &&
+      op.asset.getCode() === expect.usdc.code &&
+      op.asset.getIssuer() === expect.usdc.issuer &&
+      op.amount === stroopsToAmount(expect.amountStroops) &&
+      t.memo.type === 'hash' &&
+      Buffer.from(t.memo.value as Buffer).toString('hex') === expect.chequeIdHex.toLowerCase() &&
+      Number(t.fee) <= 1_000_000;
+    if (!ok) throw new Error('Signed transaction is not the expected fee payment.');
+    const send = await this.rpcServer.sendTransaction(t);
+    if (send.status === 'ERROR') throw new Error(`Fee payment rejected: ${send.errorResult?.toXDR('base64')}`);
+    const done = await this.pollTransaction(send.hash);
+    return { txHash: done.txHash, ledger: done.ledger };
   }
 
   /** Submits an already-signed transaction XDR and waits for it to land. */

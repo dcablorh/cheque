@@ -1,14 +1,17 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Lock } from 'lucide-react';
 import { Logo } from '@/components/ui';
-import { adminConfigured } from '@/lib/admin/session';
+import { adminConfigured, backendConfigured } from '@/lib/admin/session';
 
 export const metadata: Metadata = { title: 'Admin sign in | sencheq', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
 const ERRORS: Record<string, string> = {
-  invalid: 'That password is not right.',
+  invalid: 'Those details are not right.',
   locked: 'Too many attempts. Try again in 15 minutes.',
+  'account-locked': 'This account is locked after too many failed attempts. Try again in 15 minutes, or reset your password.',
+  'api-down': 'Could not reach the Sencheq API. Try again in a minute.',
   'not-configured': 'Admin access is not configured on this deployment.',
 };
 
@@ -30,14 +33,18 @@ export default function AdminLogin({ searchParams }: { searchParams: { error?: s
           <p className="mt-2 text-[15px] text-cream-100/70">Live platform activity, wallets and on-chain escrow. Staff only.</p>
           {!configured ? (
             <p role="alert" className="mt-6 rounded-md bg-danger-100 px-4 py-3 text-sm text-[#7A150C]">
-              Set <code className="font-mono">ADMIN_PASSWORD</code> (12+ characters) in the server environment to enable the admin dashboard.
+              Set <code className="font-mono">SUPER_ADMIN_EMAIL</code> and <code className="font-mono">SUPER_ADMIN_PASSWORD</code> (12+ characters), or <code className="font-mono">ADMIN_PASSWORD</code>, in the server environment to enable the admin dashboard.
             </p>
           ) : (
             <form action="/admin/api/login" method="post" className="mt-6 space-y-4">
               <input type="hidden" name="next" value={searchParams.next ?? '/admin'} />
               <label className="block">
-                <span className="label">Admin password</span>
-                <input name="password" type="password" required autoFocus autoComplete="current-password" className="field" aria-invalid={!!error} />
+                <span className="label">Email or username</span>
+                <input name="identifier" type="text" autoFocus autoComplete="username" autoCapitalize="none" spellCheck={false} className="field" placeholder="you@company.com" />
+              </label>
+              <label className="block">
+                <span className="label">Password</span>
+                <input name="password" type="password" required autoComplete="current-password" className="field" aria-invalid={!!error} />
               </label>
               {error && (
                 <p role="alert" className="rounded-md bg-danger-100 px-4 py-3 text-sm text-[#7A150C]">
@@ -45,6 +52,13 @@ export default function AdminLogin({ searchParams }: { searchParams: { error?: s
                 </p>
               )}
               <button className="btn-primary w-full">Sign in</button>
+              {backendConfigured() && (
+                <p className="text-center text-sm">
+                  <Link href="/admin/forgot" className="font-bold text-lime-400 underline-offset-2 hover:underline">
+                    Forgot password?
+                  </Link>
+                </p>
+              )}
             </form>
           )}
         </div>

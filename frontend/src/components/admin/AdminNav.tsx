@@ -2,21 +2,23 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Activity, ArrowLeftRight, FileText, LayoutDashboard, Wallet } from 'lucide-react';
+import { Activity, ArrowLeftRight, FileText, LayoutDashboard, Users, Wallet } from 'lucide-react';
 
 const ITEMS = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard },
   { href: '/admin/cheques', label: 'Cheques', icon: FileText },
   { href: '/admin/transactions', label: 'Transactions', icon: ArrowLeftRight },
   { href: '/admin/wallets', label: 'Wallets', icon: Wallet },
-  { href: '/admin/system', label: 'System', icon: Activity },
-];
+  { href: '/admin/system', label: 'System', icon: Activity, cap: 'system' },
+  { href: '/admin/admins', label: 'Admins', icon: Users, cap: 'admins' },
+] as const;
 
-export function AdminNav() {
+/** `system` and `admins` are shown only to roles that may open them (the pages re-check on the server). */
+export function AdminNav({ showSystem, showAdmins }: { showSystem: boolean; showAdmins: boolean }) {
   const path = usePathname();
   return (
     <nav className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-col">
-      {ITEMS.map(({ href, label, icon: Icon }) => {
+      {ITEMS.filter((i) => !('cap' in i) || (i.cap === 'system' ? showSystem : showAdmins)).map(({ href, label, icon: Icon }) => {
         const active = href === '/admin' ? path === '/admin' : path.startsWith(href);
         return (
           <Link

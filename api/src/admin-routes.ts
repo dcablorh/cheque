@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
+import { registerAdminUserRoutes } from './admin-users.js';
 
 /**
  * Read-only admin endpoints for the Sencheq admin dashboard (frontend /admin).
@@ -17,6 +18,9 @@ export interface AdminRouteDeps {
   pool: Pool;
   token?: string;
   feeBps: number;
+  feeTreasury?: string;
+  emailClient: { sendEmail(p: { to: string; subject: string; text: string; html?: string }): Promise<unknown> };
+  appUrl: string;
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -25,7 +29,7 @@ function safeEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(ha, hb);
 }
 
-export function registerAdminRoutes({ app, pool, token, feeBps }: AdminRouteDeps): void {
+export function registerAdminRoutes({ app, pool, token, feeBps, feeTreasury, emailClient, appUrl }: AdminRouteDeps): void {
   const guard = (request: FastifyRequest, reply: FastifyReply): boolean => {
     if (!token) {
       reply.code(503).send({ statusCode: 503, error: 'Service Unavailable', message: 'ADMIN_API_TOKEN is not configured.' });
@@ -40,18 +44,32 @@ export function registerAdminRoutes({ app, pool, token, feeBps }: AdminRouteDeps
     return true;
   };
 
+  registerAdminUserRoutes({ app, pool, guard, emailClient, appUrl });
+
   app.get('/admin/overview', async (request, reply) => {
     if (!guard(request, reply)) return;
-    const [states, fees, payouts, users, funding, daily, corridors] = await Promise.all([
+    const [states, fees, feeUsdc, payouts, users, funding, daily, corridors] = await Promise.all([
       pool.query(
         `SELECT state, COUNT(*)::int AS count,
                 COALESCE(SUM(usdc_amount_stroops), 0)::text AS stroops
            FROM cheques GROUP BY state ORDER BY state`,
       ),
-      // Platform fee as booked by the ledger at funding time (fiat minor units per currency).
+      // Platform fee actually collected: ledger-booked fees for cheques whose fee payment to the
+      // treasury is confirmed on-chain (fee_tx_hash). Fiat minor units per currency, plus the USDC paid.
       pool.query(
-        `SELECT currency, COALESCE(SUM(credit_minor - debit_minor), 0)::text AS minor, COUNT(DISTINCT cheque_id)::int AS cheques
-           FROM ledger_entries WHERE account = 'fees' GROUP BY currency ORDER BY currency`,
+        `SELECT l.currency, COALESCE(SUM(l.credit_minor - l.debit_minor), 0)::text AS minor,
+                COUNT(DISTINCT l.cheque_id)::int AS cheques
+           FROM ledger_entries l JOIN cheques c ON c.id = l.cheque_id
+          WHERE l.account = 'fees' AND c.fee_tx_hash IS NOT NULL
+          GROUP BY l.currency ORDER BY l.currency`,
+      ),
+      pool.query(
+        `SELECT COALESCE(SUM(fee_usdc_stroops) FILTER (WHERE fee_tx_hash IS NOT NULL), 0)::text AS "paidStroops",
+                COUNT(*) FILTER (WHERE fee_tx_hash IS NOT NULL)::int AS "paidCheques",
+                COALESCE(SUM(fee_usdc_stroops) FILTER (WHERE fee_tx_hash IS NULL AND state = 'PENDING_FUNDING'), 0)::text AS "owedStroops",
+                COALESCE(SUM(fee_minor) FILTER (WHERE fee_usdc_stroops IS NULL AND fee_minor > 0), 0)::text AS "legacyUncollectedMinor",
+                COUNT(*) FILTER (WHERE fee_usdc_stroops IS NULL AND fee_minor > 0)::int AS "legacyUncollectedCheques"
+           FROM cheques`,
       ),
       pool.query(
         `SELECT COALESCE(dest_chain, 'stellar') AS chain, status, COUNT(*)::int AS count,
@@ -86,6 +104,8 @@ export function registerAdminRoutes({ app, pool, token, feeBps }: AdminRouteDeps
     return {
       generatedAt: new Date().toISOString(),
       feeBps,
+      feeTreasury: feeTreasury ?? null,
+      feeUsdc: feeUsdc.rows[0],
       states: states.rows,
       feesBooked: fees.rows,
       payouts: payouts.rows,
