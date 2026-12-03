@@ -316,11 +316,12 @@ export function computeFeeMinor(faceMinor: number, feeBps: number): number {
  * The same fee in USDC stroops, measured on the cheque's USDC amount and rounded half up to 6
  * decimals (the precision the app moves USDC in). Never zero when a fee is configured.
  */
-export function computeFeeStroops(faceStroops: Stroops | bigint | number, feeBps: number): bigint {
+export function computeFeeStroops(faceStroops: Stroops | bigint | number, feeBps: number, maxFeeStroops: bigint = 0n): bigint {
   const face = typeof faceStroops === 'bigint' ? faceStroops : BigInt(faceStroops);
   assertIntegerNonNegative(face, 'faceStroops');
   assertIntegerNonNegative(feeBps, 'feeBps');
   if (feeBps === 0) return 0n;
   const micro = roundDivision(face * BigInt(feeBps), BigInt(BPS_DENOMINATOR) * STROOPS_PER_MICRO, 'ROUND_HALF_UP');
-  return (micro > 0n ? micro : 1n) * STROOPS_PER_MICRO;
+  const fee = (micro > 0n ? micro : 1n) * STROOPS_PER_MICRO;
+  return maxFeeStroops > 0n && fee > maxFeeStroops ? maxFeeStroops : fee;
 }

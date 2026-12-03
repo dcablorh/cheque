@@ -1,4 +1,4 @@
-import { xdr, nativeToScVal } from '@stellar/stellar-sdk';
+import { xdr, nativeToScVal, Address } from '@stellar/stellar-sdk';
 
 export enum OnChainChequeState {
   Active = 1,
@@ -142,4 +142,28 @@ export function encodeOnChainConfig(config: OnChainConfig): xdr.ScVal {
     entry('min_amount', nativeToScVal(config.minAmount, { type: 'i128' })),
     entry('paused', xdr.ScVal.scvBool(config.paused)),
   ]);
+}
+
+/** The contract's `FeeConfig`: what a funder pays the treasury on top of each cheque. */
+export interface OnChainFee {
+  treasury: string;
+  /** Basis points of the cheque amount (130 = 1.3%); 0 means no fee. */
+  bps: number;
+  /** Most one cheque can be charged, in stroops; 0n means no cap. */
+  maxFee: bigint;
+}
+
+export function encodeOnChainFee(fee: OnChainFee): xdr.ScVal {
+  const entry = (key: string, val: xdr.ScVal) =>
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val });
+  return xdr.ScVal.scvMap([
+    entry('bps', nativeToScVal(fee.bps, { type: 'u32' })),
+    entry('max_fee', nativeToScVal(fee.maxFee, { type: 'i128' })),
+    entry('treasury', new Address(fee.treasury).toScVal()),
+  ]);
+}
+
+export function decodeOnChainFee(raw: unknown): OnChainFee {
+  const r = raw as Record<string, unknown>;
+  return { treasury: String(r.treasury), bps: Number(r.bps), maxFee: BigInt(r.max_fee as bigint) };
 }

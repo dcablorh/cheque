@@ -29,3 +29,13 @@ describe('platform fee at 130 bps (1.3%)', () => {
     expect(computeFeeStroops(10_000_000n, 130) % 10n).toBe(0n);
   });
 });
+
+describe('platform fee cap', () => {
+  it('matches the contract: 1.3% up to 50 USDC', () => {
+    const cap = 500_000_000n;
+    expect(computeFeeStroops(38_000_000_000n, 130, cap)).toBe(494_000_000n);
+    expect(computeFeeStroops(40_000_000_000n, 130, cap)).toBe(cap);
+    expect(computeFeeStroops(1_000_000_000_000n, 130, cap)).toBe(cap);
+    expect(computeFeeStroops(40_000_000_000n, 130)).toBe(520_000_000n);
+  });
+});

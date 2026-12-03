@@ -9,29 +9,25 @@ import { registerChequeRoutes } from '../src/cheque-service.js';
 
 /**
  * Platform fee collection through the real cheque routes and database, with a fake chain client:
- * the fee is a separate wallet-signed USDC payment to the treasury, required before the deposit.
+ * the contract takes the fee in the same wallet-signed transaction as the deposit.
  */
 const treasury = Keypair.random().publicKey();
 const funder = Keypair.random().publicKey();
 const userId = crypto.randomUUID();
 const calls: { fn: string; arg: any }[] = [];
 
+const CAP = 500_000_000n; // 50 USDC
 const fakeChain = {
-  prepareFeePayment: async (a: any) => (calls.push({ fn: 'prepareFee', arg: a }), { xdr: 'FEE_XDR', networkPassphrase: 'test' }),
-  submitSignedFeePayment: async (xdr: string, a: any) => {
-    calls.push({ fn: 'submitFee', arg: a });
-    if (xdr !== 'FEE_XDR_SIGNED') throw new Error('Signed transaction is not the expected fee payment.');
-    return { txHash: crypto.randomBytes(32).toString('hex'), ledger: 1 };
-  },
+  getFee: async () => ({ treasury, bps: 130, maxFee: CAP }),
   prepareCreateCheque: async (a: any) => (calls.push({ fn: 'prepareCreate', arg: a }), { xdr: 'CREATE_XDR', networkPassphrase: 'test' }),
   submitSignedTransaction: async () => ({ txHash: crypto.randomBytes(32).toString('hex'), ledger: 2 }),
   getCheque: async (_id: string) => ({ funder, amount: onChainAmount }),
 } as any;
 let onChainAmount = '0';
 
-function build(feeTreasury: string | undefined) {
+function build(chainClient: any) {
   const app = fastify();
-  const env = { ...loadEnv(), FEE_BPS: 130, FEE_TREASURY_ADDRESS: feeTreasury, NEXT_PUBLIC_APP_URL: 'http://localhost:3000' };
+  const env = { ...loadEnv(), NEXT_PUBLIC_APP_URL: 'http://localhost:3000' };
   return app.register(sensible).then(() => {
     registerChequeRoutes({
       app,
@@ -40,7 +36,7 @@ function build(feeTreasury: string | undefined) {
       authService: { verifyAccessToken: () => ({ sub: userId }) } as any,
       chainEnabled: true,
       fundingPublicKey: Keypair.random().publicKey(),
-      chainClient: fakeChain,
+      chainClient,
       fxRateService: { getQuote: async () => ({ rate: '15.5', source: 'test', updatedAt: new Date() }) } as any,
     });
     return app.ready().then(() => app);
@@ -56,8 +52,8 @@ describe('platform fee (130 bps) at cheque creation', () => {
   beforeAll(async () => {
     await runMigrations(getPool());
     await getPool().query(`INSERT INTO users (id, email, name) VALUES ($1, $2, 'Fee Test')`, [userId, `fee-${userId}@example.com`]);
-    app = await build(treasury);
-    noFeeApp = await build(undefined);
+    app = await build(fakeChain);
+    noFeeApp = await build({ ...fakeChain, getFee: async () => ({ treasury, bps: 0, maxFee: 0n }) });
   });
   afterAll(async () => {
     // Test rows are left in the local test database (cheques are append-only by design: events/ledger FKs).
@@ -75,6 +71,7 @@ describe('platform fee (130 bps) at cheque creation', () => {
     const off = (await noFeeApp.inject({ method: 'GET', url: '/config' })).json();
     expect(off.feeBps).toBe(0);
     expect(off.feeCollected).toBe(false);
+    expect(on.feeMaxUsdc).toBe(50);
   });
 
   it('records 1.3% in fiat and USDC; escrow stroops stay face-only', async () => {
@@ -88,53 +85,30 @@ describe('platform fee (130 bps) at cheque creation', () => {
     expect(c.feeUsdcStroops).toBe('838710');
   });
 
-  it('requires the fee payment before the deposit, then activates once both land', async () => {
+  it('takes one signature, and records the fee as paid by that transaction', async () => {
     const c = (await create(app, 100)).json();
     const prepare = (op: string) => app.inject({ method: 'POST', url: `/cheques/${c.id}/tx/prepare`, headers: H, payload: { op } });
-    const submit = (op: string, signedXdr: string) => app.inject({ method: 'POST', url: `/cheques/${c.id}/tx/submit`, headers: H, payload: { op, signedXdr } });
-
-    // Deposit before the fee: refused.
-    expect((await prepare('create')).statusCode).toBe(409);
-    expect((await submit('create', 'x')).statusCode).toBe(409);
-
-    // Fee prepare asks the chain client for exactly the treasury payment.
-    const fee = (await prepare('fee')).json();
-    expect(fee).toMatchObject({ feeRequired: true, feeUsdcStroops: '838710', xdr: 'FEE_XDR' });
-    const sent = calls.filter((x) => x.fn === 'prepareFee').pop()!.arg;
-    expect(sent).toMatchObject({ funderPublicKey: funder, treasury, amountStroops: 838710n });
-
-    // A tampered/foreign transaction is rejected and nothing is recorded as paid.
-    expect((await submit('fee', 'SOMETHING_ELSE')).statusCode).toBe(502);
-    expect((await prepare('create')).statusCode).toBe(409);
-
-    // Fee lands.
-    const paid = (await submit('fee', 'FEE_XDR_SIGNED')).json();
-    expect(paid.feePaid).toBe(true);
-    const row = (await getPool().query(`SELECT fee_tx_hash, fee_paid_at, state FROM cheques WHERE id = $1`, [c.id])).rows[0];
-    expect(row.fee_tx_hash).toBe(paid.txHash);
-    expect(row.fee_paid_at).toBeTruthy();
-    expect(row.state).toBe('PENDING_FUNDING'); // not active until the deposit also lands
-
-    // Fee cannot be paid twice; a retry's fee step is a no-op.
-    expect((await submit('fee', 'FEE_XDR_SIGNED')).statusCode).toBe(409);
-    expect((await prepare('fee')).json()).toEqual({ feeRequired: false });
-
-    // Deposit now goes through and the cheque activates.
-    expect((await prepare('create')).statusCode).toBe(200);
+    expect((await prepare('fee')).statusCode).toBe(400);
+    expect((await prepare('create')).json()).toMatchObject({ xdr: 'CREATE_XDR' });
     onChainAmount = c.usdcAmountStroops;
-    const dep = await submit('create', 'CREATE_SIGNED');
-    expect(dep.json().state).toBe('ACTIVE');
-    // The deposit verification compares against face only, never face + fee.
-    expect(BigInt(c.usdcAmountStroops)).toBeLessThan(BigInt(c.usdcAmountStroops) + BigInt(c.feeUsdcStroops));
+    const dep = (await app.inject({ method: 'POST', url: `/cheques/${c.id}/tx/submit`, headers: H, payload: { op: 'create', signedXdr: 'S' } })).json();
+    expect(dep.state).toBe('ACTIVE');
+    const row = (await getPool().query(`SELECT fee_tx_hash, fee_paid_at FROM cheques WHERE id = $1`, [c.id])).rows[0];
+    expect(row.fee_tx_hash).toBe(dep.txHash);
+    expect(row.fee_paid_at).toBeTruthy();
   });
 
-  it('charges nothing (and shows no fee) when no treasury is configured, or without a wallet', async () => {
+  it('caps the fee at 50 USDC', async () => {
+    const c = (await create(app, 100_000)).json(); // about 6,451 USDC
+    expect(c.feeUsdcStroops).toBe(CAP.toString());
+    expect(c.feeMinor).toBe(77500); // 50 USDC at 15.5
+  });
+
+  it('charges nothing when the contract fee is off, or without a wallet', async () => {
     const c = (await create(noFeeApp, 100)).json();
     expect(c.feeMinor).toBe(0);
     expect(c.feeUsdcStroops).toBeNull();
-    expect((await noFeeApp.inject({ method: 'POST', url: `/cheques/${c.id}/tx/prepare`, headers: H, payload: { op: 'fee' } })).json()).toEqual({ feeRequired: false });
-    const p = (await create(app, 100, false)).json();
-    expect(p.feeMinor).toBe(0);
+    expect((await create(app, 100, false)).json().feeMinor).toBe(0);
   });
 
   it('rounds the minor-unit fee half up at 130 bps', async () => {

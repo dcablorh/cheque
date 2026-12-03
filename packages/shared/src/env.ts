@@ -76,6 +76,9 @@ export const EnvSchema = z.object({
   // Platform fee in basis points of the cheque face value (130 = 1.3%). Collected from the sender's
   // wallet at cheque creation and paid to FEE_TREASURY_ADDRESS; the escrow itself holds face only.
   FEE_BPS: z.coerce.number().int().min(0).max(1000).default(130),
+  // Most one cheque can be charged, in USDC (0 = no cap). Like FEE_BPS and the treasury, this is
+  // written into the contract at deploy time; the API reads the live values from the contract.
+  FEE_MAX_USDC: z.coerce.number().min(0).default(50),
   // Stellar account that receives the platform fee (needs a USDC trustline). Unset = no fee is charged.
   FEE_TREASURY_ADDRESS: z
     .string()

@@ -54,8 +54,8 @@ export function registerAdminRoutes({ app, pool, token, feeBps, feeTreasury, ema
                 COALESCE(SUM(usdc_amount_stroops), 0)::text AS stroops
            FROM cheques GROUP BY state ORDER BY state`,
       ),
-      // Platform fee actually collected: ledger-booked fees for cheques whose fee payment to the
-      // treasury is confirmed on-chain (fee_tx_hash). Fiat minor units per currency, plus the USDC paid.
+      // Platform fee actually collected: ledger-booked fees for cheques whose create transaction (which also
+      // pays the treasury) is confirmed on-chain (fee_tx_hash). Fiat minor units per currency, plus the USDC paid.
       pool.query(
         `SELECT l.currency, COALESCE(SUM(l.credit_minor - l.debit_minor), 0)::text AS minor,
                 COUNT(DISTINCT l.cheque_id)::int AS cheques

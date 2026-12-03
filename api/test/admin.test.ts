@@ -28,6 +28,8 @@ describe('Admin API (/api/admin/*)', () => {
        VALUES ($1,$2,$3,$4,'Ama',10000,100,'SETTLED',NOW() + INTERVAL '1 day','GH','GHS',$5, 64500000)`,
       [chequeId, publicCode, claimTokenHash, userId, wallet],
     );
+    // Only fees whose payment is confirmed on-chain count as booked.
+    await pool.query(`UPDATE cheques SET fee_tx_hash = $2 WHERE id = $1`, [chequeId, crypto.randomBytes(32).toString('hex')]);
     await pool.query(
       `INSERT INTO ledger_entries (tx_id, account, credit_minor, cheque_id, currency, description)
        VALUES ($1, 'fees', 100, $2, 'GHS', 'test fee')`,

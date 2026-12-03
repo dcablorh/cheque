@@ -49,6 +49,9 @@ export const CONTRACT_ERRORS: ContractErrorMap = {
   15: 'InvalidLockDuration',
   16: 'NoPendingAdmin',
   17: 'InvalidExpiry',
+  18: 'InvalidConfig',
+  19: 'InvalidFee',
+  20: 'InvalidRecipient',
 };
 
 export interface ChequeContractOptions {

@@ -51,7 +51,13 @@ import type { ChainOperationPayload } from './chain-handler.js';
 const DELAY_THRESHOLD_STROOPS = 500_000_000n;
 const DELAY_SECS = 900;
 const MIN_STROOPS = 1_000n; // contract min_amount floor: 0.0001 USDC (per-currency fiat minimums are enforced above this)
+/** How long a claim lock stays redeemable. */
 const LOCK_SECS = 600;
+/** A large cheque's lock must also outlast the on-chain delay, or it could never be redeemed. */
+export function lockSecsFor(stroops: bigint): number {
+  return stroops >= DELAY_THRESHOLD_STROOPS ? DELAY_SECS + LOCK_SECS : LOCK_SECS;
+}
+const FEE_CACHE_MS = 60_000;
 
 const CHEQUE_COLS = `
   c.id,
@@ -438,24 +444,24 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
   const { app, pool, env, authService } = deps;
   const enabledCorridors = parseEnabledCorridors(env.ENABLED_CORRIDORS);
   const fx = deps.fxRateService ?? new FxRateService(env);
-  // A fee is only charged when there is somewhere to send it.
-  const effectiveFeeBps = env.FEE_TREASURY_ADDRESS ? env.FEE_BPS : 0;
-  const usdcAsset = { code: env.USDC_ASSET_CODE, issuer: env.USDC_ISSUER_ADDRESS };
+  // The contract charges the fee, so its settings are the only truth for what a sender will pay.
+  let feeCache: { at: number; value: { treasury: string; bps: number; maxFee: bigint } } | null = null;
+  const currentFee = async () => {
+    if (!deps.chainClient) return { treasury: '', bps: 0, maxFee: 0n };
+    if (!feeCache || Date.now() - feeCache.at > FEE_CACHE_MS) {
+      feeCache = { at: Date.now(), value: await deps.chainClient.getFee() };
+    }
+    return feeCache.value;
+  };
 
-  /** Fee bookkeeping for a wallet cheque: what is owed, and whether it has been paid. */
+  /** What this wallet cheque was quoted when it was created. */
   const loadFee = async (chequeId: string) => {
     const r = await pool.query(
-      `SELECT fee_usdc_stroops::text AS "stroops", fee_treasury AS "treasury", fee_tx_hash AS "txHash"
-         FROM cheques WHERE id = $1`,
+      `SELECT fee_usdc_stroops::text AS "stroops", fee_treasury AS "treasury" FROM cheques WHERE id = $1`,
       [chequeId]
     );
-    const row = r.rows[0] as { stroops: string | null; treasury: string | null; txHash: string | null } | undefined;
-    return {
-      owed: !!row?.stroops && !!row.treasury,
-      paid: !!row?.txHash,
-      stroops: row?.stroops ? BigInt(row.stroops) : 0n,
-      treasury: row?.treasury ?? '',
-    };
+    const row = r.rows[0] as { stroops: string | null; treasury: string | null } | undefined;
+    return { stroops: row?.stroops ? BigInt(row.stroops) : 0n, treasury: row?.treasury ?? '' };
   };
 
   const requireSender = (request: FastifyRequest, reply: FastifyReply): string | null => {
@@ -505,14 +511,20 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       })
     );
     const ghsQuote = await fx.getQuote('GHS');
+    // Creating a cheque fails while the fee cannot be read, so showing 0 here never undercharges.
+    const fee = await currentFee().catch((e) => {
+      logger.warn(`[config] could not read the on-chain fee: ${(e as Error).message}`);
+      return { treasury: '', bps: 0, maxFee: 0n };
+    });
     return {
       network: env.STELLAR_NETWORK,
       chainEnabled: deps.chainEnabled,
       walletFunding: deps.chainEnabled && !!deps.chainClient,
       cctpEnabled: !!deps.cctpAdapter && !!deps.settlementPublicKey,
-      // Effective rate: 0 when no treasury is configured, because then no fee is actually collected.
-      feeBps: effectiveFeeBps,
-      feeCollected: effectiveFeeBps > 0,
+      feeBps: fee.bps,
+      feeCollected: fee.bps > 0,
+      /** Most one cheque is charged, in USDC; 0 means no cap. */
+      feeMaxUsdc: Number(fee.maxFee) / 1e7,
       usdc: { code: env.USDC_ASSET_CODE, issuer: env.USDC_ISSUER_ADDRESS },
       horizonUrl: env.STELLAR_HORIZON_URL,
       networkPassphrase: env.STELLAR_NETWORK_PASSPHRASE,
@@ -555,10 +567,21 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     const face = decimalToMinor(amount);
     const { rate } = await fx.getQuote(currency);
     const stroops = quantizeStroopsToSixDecimals(convertFiatMinorToStroops(face, rate));
-    // The fee is real only when the sender's wallet can pay it to the treasury; otherwise it is 0.
-    const chargeFee = effectiveFeeBps > 0 && !!input.funderAddress;
-    const fee = chargeFee ? computeFeeMinor(face, effectiveFeeBps) : 0;
-    const feeStroops = chargeFee ? computeFeeStroops(stroops, effectiveFeeBps) : null;
+    let onChainFee: { treasury: string; bps: number; maxFee: bigint };
+    try {
+      onChainFee = await currentFee();
+    } catch {
+      return reply.serviceUnavailable('Could not read the platform fee from the contract; try again shortly.');
+    }
+    // The sender pays a fee only when their own wallet funds the cheque.
+    const chargeFee = onChainFee.bps > 0 && !!input.funderAddress;
+    const feeStroops = chargeFee ? computeFeeStroops(stroops, onChainFee.bps, onChainFee.maxFee) : null;
+    const capped = feeStroops !== null && onChainFee.maxFee > 0n && feeStroops === onChainFee.maxFee;
+    const fee = !chargeFee
+      ? 0
+      : capped
+        ? Number(convertStroopsToFiatMinor(onChainFee.maxFee, rate, 'ROUND_UP'))
+        : computeFeeMinor(face, onChainFee.bps);
     if (stroops < MIN_STROOPS) {
       const minFace = convertStroopsToFiatMinor(MIN_STROOPS, rate, 'ROUND_UP');
       return reply.badRequest(`Minimum ${currency} cheque amount is ${minorToDecimalString(minFace)}`);
@@ -594,7 +617,7 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
           input.signature ?? null,
           input.funderAddress ?? null,
           feeStroops ? feeStroops.toString() : null,
-          feeStroops ? env.FEE_TREASURY_ADDRESS : null,
+          feeStroops ? onChainFee.treasury : null,
         ]
       );
       await client.query(
@@ -802,8 +825,8 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     const userId = requireSender(request, reply);
     if (!userId) return;
     if (!deps.chainClient) return reply.serviceUnavailable('Chain settlement is not configured.');
-    const op = request.body?.op as keyof typeof walletTxOp | 'fee';
-    if (op !== 'fee' && !(op in walletTxOp)) return reply.badRequest('op must be "fee", "create" or "cancel".');
+    const op = request.body?.op as keyof typeof walletTxOp;
+    if (!(op in walletTxOp)) return reply.badRequest('op must be "create" or "cancel".');
     const c = await loadById(pool, request.params.id);
     if (!c || c.senderId !== userId) return reply.notFound('Cheque not found');
     if (!c.funderAddress) return reply.conflict('This cheque is not funded from a wallet.');
@@ -811,25 +834,14 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     if (c.state !== need) return reply.conflict(`Cheque is ${c.state}; expected ${need}.`);
     try {
       const idHex = deriveChequeIdHex(c.id);
-      if (op === 'fee') {
-        const fee = await loadFee(c.id);
-        // Nothing to sign when no fee applies or it is already paid; the client goes straight to the deposit.
-        if (!fee.owed || fee.paid) return { feeRequired: false };
-        return {
-          feeRequired: true,
-          feeUsdcStroops: fee.stroops.toString(),
-          ...(await deps.chainClient.prepareFeePayment({
-            funderPublicKey: c.funderAddress,
-            treasury: fee.treasury,
-            usdc: usdcAsset,
-            amountStroops: fee.stroops,
-            chequeIdHex: idHex,
-          })),
-        };
-      }
       if (op === 'create') {
-        const fee = await loadFee(c.id);
-        if (fee.owed && !fee.paid) return reply.conflict('Pay the platform fee first, then deposit.');
+        // The wallet is charged whatever the contract says now; refuse if that no longer matches the quote.
+        const quoted = await loadFee(c.id);
+        const live = await currentFee();
+        const due = computeFeeStroops(BigInt(c.usdcAmountStroops ?? 0), live.bps, live.maxFee);
+        if (due !== quoted.stroops || (due > 0n && live.treasury !== quoted.treasury)) {
+          return reply.conflict('The platform fee has changed since this cheque was written. Please write it again.');
+        }
       }
       return op === 'create'
         ? await deps.chainClient.prepareCreateCheque({
@@ -851,9 +863,9 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       const userId = requireSender(request, reply);
       if (!userId) return;
       if (!deps.chainClient) return reply.serviceUnavailable('Chain settlement is not configured.');
-      const op = request.body?.op as keyof typeof walletTxOp | 'fee';
+      const op = request.body?.op as keyof typeof walletTxOp;
       const signedXdr = request.body?.signedXdr;
-      if ((op !== 'fee' && !(op in walletTxOp)) || typeof signedXdr !== 'string') return reply.badRequest('op and signedXdr are required.');
+      if (!(op in walletTxOp) || typeof signedXdr !== 'string') return reply.badRequest('op and signedXdr are required.');
       const c = await loadById(pool, request.params.id);
       if (!c || c.senderId !== userId) return reply.notFound('Cheque not found');
       if (!c.funderAddress) return reply.conflict('This cheque is not funded from a wallet.');
@@ -861,37 +873,6 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       if (c.state !== need) return reply.conflict(`Cheque is ${c.state}; expected ${need}.`);
 
       const idHex = deriveChequeIdHex(c.id);
-
-      if (op === 'fee') {
-        const fee = await loadFee(c.id);
-        if (!fee.owed) return reply.conflict('No platform fee applies to this cheque.');
-        if (fee.paid) return reply.conflict('The platform fee for this cheque is already paid.');
-        let paid: { txHash: string; ledger: number };
-        try {
-          paid = await deps.chainClient.submitSignedFeePayment(signedXdr, {
-            source: c.funderAddress,
-            treasury: fee.treasury,
-            usdc: usdcAsset,
-            amountStroops: fee.stroops,
-            chequeIdHex: idHex,
-          });
-        } catch (e) {
-          return reply.badGateway((e as Error).message);
-        }
-        await pool
-          .query(
-            `INSERT INTO chain_txs (cheque_id, operation, tx_hash, signed_xdr, status, ledger)
-             VALUES ($1, 'fee', $2, $3, 'CONFIRMED', $4) ON CONFLICT DO NOTHING`,
-            [c.id, paid.txHash, signedXdr, paid.ledger]
-          )
-          .catch((e) => logger.warn(`[wallet] chain_txs insert (fee): ${e.message}`));
-        await pool.query(`UPDATE cheques SET fee_tx_hash = $2, fee_paid_at = NOW() WHERE id = $1 AND fee_tx_hash IS NULL`, [c.id, paid.txHash]);
-        return { state: 'PENDING_FUNDING', feePaid: true, txHash: paid.txHash };
-      }
-      if (op === 'create') {
-        const fee = await loadFee(c.id);
-        if (fee.owed && !fee.paid) return reply.conflict('Pay the platform fee first, then deposit.');
-      }
 
       let txHash: string;
       let ledger: number;
@@ -917,6 +898,12 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
         if (onChain.funder !== c.funderAddress || BigInt(onChain.amount) !== BigInt(c.usdcAmountStroops ?? 0)) {
           return reply.conflict('On-chain deposit does not match this cheque.');
         }
+        // The same transaction paid the fee, so its hash is the proof of payment.
+        await pool.query(
+          `UPDATE cheques SET fee_tx_hash = $2, fee_paid_at = NOW()
+            WHERE id = $1 AND fee_usdc_stroops > 0 AND fee_tx_hash IS NULL`,
+          [c.id, txHash]
+        );
         await activateFunded(pool, c, 'wallet:create_cheque');
         return { state: 'ACTIVE', txHash };
       }
@@ -1155,7 +1142,7 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
                 {
                   topic: 'chain:contract:submit',
                   aggregateType: 'cheque',
-                  payload: { operation: 'lock', to: lockTo, lockSecs: LOCK_SECS },
+                  payload: { operation: 'lock', to: lockTo, lockSecs: lockSecsFor(BigInt(cheque.usdcAmountStroops ?? 0)) },
                 },
               ],
             },
