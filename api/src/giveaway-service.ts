@@ -33,6 +33,8 @@ import { logger, type Env } from '@cheque/shared';
 import { hasUsdcTrustline, maskEmail, quoteCrossChainPayout } from './cheque-service.js';
 import { safeEqual } from './admin-routes.js';
 import { RateLimiter } from './rate-limit.js';
+import { clientIp } from './client-ip.js';
+import { burnOnce, BurnUnknownError } from './cctp-burn.js';
 
 /** Shares must stay under the contract's delay threshold (50 USDC). */
 const MAX_SHARE_STROOPS = 500_000_000n;
@@ -92,7 +94,7 @@ const SELECT = `
          g.created_by AS "createdBy", g.created_at AS "createdAt",
          (SELECT COUNT(*)::int FROM giveaway_claims c WHERE c.giveaway_id = g.id AND c.status <> 'FAILED') AS taken,
          (SELECT COUNT(*)::int FROM giveaway_claims c WHERE c.giveaway_id = g.id AND c.status = 'PAID') AS paid,
-         (SELECT COUNT(*)::int FROM giveaway_claims c WHERE c.giveaway_id = g.id AND c.status IN ('BURNING','FORWARDING') AND c.last_error IS NOT NULL) AS attention
+         (SELECT COUNT(*)::int FROM giveaway_claims c WHERE c.giveaway_id = g.id AND c.status IN ('PENDING','BURNING','FORWARDING') AND c.last_error IS NOT NULL) AS attention
     FROM giveaways g`;
 
 export function registerGiveawayRoutes(deps: {
@@ -113,9 +115,7 @@ export function registerGiveawayRoutes(deps: {
   app.addHook('preHandler', async (request, reply) => {
     const path = request.url.split('?')[0];
     if (!/\/giveaway\//.test(path)) return;
-    // The proxy appends the real client address last; earlier entries can be forged by the caller.
-    const forwarded = String(request.headers['x-forwarded-for'] ?? '').split(',').pop()?.trim();
-    const ip = forwarded || request.ip || 'unknown';
+    const ip = clientIp(request, env.TRUSTED_PROXY_HOPS);
     const sends = path.endsWith('/otp/send');
     const result = await limiter.check(`rl:giveaway:${sends ? 'send' : 'any'}:${ip}`, sends ? 20 : 120, 60);
     if (!result.allowed) {
@@ -296,6 +296,28 @@ export function registerGiveawayRoutes(deps: {
     }
     await audit(actor, op === 'create' ? 'giveaway_funded' : 'giveaway_closed', g.id, { txHash });
     return adminView((await load('id', g.id))!);
+  });
+
+  /** Re-queues payouts that stopped with an error. Safe to press twice: nothing is ever paid again. */
+  app.post<{ Params: { id: string } }>('/admin/giveaways/:id/retry', async (request, reply) => {
+    const actor = await admin(request, reply, true);
+    if (!actor) return;
+    const g = await load('id', request.params.id);
+    if (!g) return reply.notFound('Giveaway not found');
+    const stuck = (
+      await pool.query(
+        `SELECT c.id, c.status FROM giveaway_claims c
+          WHERE c.giveaway_id = $1 AND c.status IN ('PENDING', 'BURNING', 'FORWARDING') AND c.last_error IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM outbox o WHERE o.topic = 'chain:giveaway' AND o.aggregate_id = c.giveaway_id::text
+                             AND o.payload->>'claimId' = c.id::text AND o.status IN ('PENDING', 'PROCESSING'))`,
+        [g.id]
+      )
+    ).rows as { id: string; status: string }[];
+    for (const c of stuck) {
+      await enqueue(pool, g.id, c.id, c.status === 'PENDING' ? 'pay' : c.status === 'BURNING' ? 'burn' : 'wait');
+    }
+    await audit(actor, 'giveaway_retried', g.id, { claims: stuck.length });
+    return { retried: stuck.length };
   });
 
   // ---- Public claim link ---------------------------------------------------------------------
@@ -488,12 +510,13 @@ export function createGiveawayOperationHandler(deps: {
     const claim = (
       await pool.query(
         `SELECT c.id, c.giveaway_id AS "giveawayId", c.email_hash AS "claimant", c.chain, c.address, c.status,
-                c.burn_tx AS "burnTx", g.share_stroops::text AS "share"
+                c.burn_tx AS "burnTx", g.share_stroops::text AS "share",
+                c.pending_tx AS "pendingTx", c.pending_expires::float8 AS "pendingExpires", c.pending_at::float8 AS "pendingAt"
            FROM giveaway_claims c JOIN giveaways g ON g.id = c.giveaway_id WHERE c.id = $1`,
         [claimId]
       )
     ).rows[0] as
-      | { id: string; giveawayId: string; claimant: string; chain: DestinationChain; address: string; status: string; burnTx: string | null; share: string }
+      | { id: string; giveawayId: string; claimant: string; chain: DestinationChain; address: string; status: string; burnTx: string | null; share: string; pendingTx: string | null; pendingExpires: number | null; pendingAt: number | null }
       | undefined;
     if (!claim || claim.status === 'PAID' || claim.status === 'FAILED') return;
     const set = (sql: string, params: unknown[] = []) =>
@@ -533,19 +556,37 @@ export function createGiveawayOperationHandler(deps: {
     const destChain = claim.chain as 'base' | 'solana';
 
     if (operation === 'burn') {
-      // Marked BEFORE burning: if the outcome is ever unknown we stop, rather than burn twice.
-      const started = await pool.query(
-        `UPDATE giveaway_claims SET status = 'BURNING', updated_at = NOW() WHERE id = $1 AND status = 'PENDING'`,
-        [claim.id]
-      );
-      if (!started.rowCount) return;
+      if (claim.burnTx) {
+        await enqueue(pool, claim.giveawayId, claim.id, 'wait');
+        return;
+      }
+      await set(`status = 'BURNING'`);
       try {
-        const result = await deps.cctp.burnToDestination({ amountStroops: BigInt(claim.share), chain: destChain, recipientAddress: claim.address });
-        await set(`status = 'FORWARDING', burn_tx = $2, cctp_fee_micro = $3, last_error = NULL`, [result.burnTx, result.quote.forwardFeeMicro.med.toString()]);
+        const result = await burnOnce(
+          deps.cctp,
+          {
+            pending: claim.pendingTx ? { hash: claim.pendingTx, expiresAt: Number(claim.pendingExpires), savedAt: Number(claim.pendingAt) } : null,
+            save: async (next, previous) =>
+              !!(
+                await pool.query(
+                  `UPDATE giveaway_claims SET pending_tx = $2, pending_expires = $3, pending_at = $4, updated_at = NOW()
+                    WHERE id = $1 AND pending_tx IS NOT DISTINCT FROM $5`,
+                  [claim.id, next.hash, next.expiresAt, Math.floor(Date.now() / 1000), previous]
+                )
+              ).rowCount,
+          },
+          { amountStroops: BigInt(claim.share), chain: destChain, recipientAddress: claim.address }
+        );
+        await set(`status = 'FORWARDING', burn_tx = $2, cctp_fee_micro = COALESCE($3, cctp_fee_micro), last_error = NULL`, [
+          result.burnTx,
+          result.quote?.forwardFeeMicro.med.toString() ?? null,
+        ]);
         await enqueue(pool, claim.giveawayId, claim.id, 'wait');
       } catch (err) {
         await set('last_error = $2', [(err as Error).message.slice(0, 500)]);
-        logger.error(`[giveaway] cross-chain burn needs manual review for claim ${claim.id}: ${(err as Error).message}`);
+        // Retrying is safe (burnOnce checks first), except when the chain can no longer answer.
+        if (!(err instanceof BurnUnknownError) && !lastAttempt) throw err;
+        logger.error(`[giveaway] cross-chain burn needs a look for claim ${claim.id}: ${(err as Error).message}`);
       }
       return;
     }

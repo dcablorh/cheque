@@ -28,3 +28,7 @@ export async function prepareGiveawayTx(id: string, op: 'create' | 'cancel') {
 export async function submitGiveawayTx(id: string, op: 'create' | 'cancel', signedXdr: string) {
   return call<Giveaway>(`/admin/giveaways/${encodeURIComponent(id)}/tx/submit`, 'POST', { op, signedXdr });
 }
+
+export async function retryGiveawayPayouts(id: string) {
+  return call<{ retried: number }>(`/admin/giveaways/${encodeURIComponent(id)}/retry`, 'POST', {});
+}

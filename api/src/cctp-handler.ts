@@ -11,6 +11,7 @@ import {
 } from '@cheque/core';
 import type { CctpAdapter } from '@cheque/chain';
 import { logger } from '@cheque/shared';
+import { burnOnce, BurnUnknownError } from './cctp-burn.js';
 
 export interface CctpHandlerDeps {
   pool: Pool;
@@ -30,6 +31,8 @@ async function loadPayout(pool: Pool, chequeId: string) {
     `SELECT p.id, p.status, p.cctp_burn_tx AS "cctpBurnTx", p.cctp_forward_tx AS "cctpForwardTx",
             p.dest_chain AS "destChain", p.fee_quote_minor AS "feeQuoteMinor",
             p.net_amount_minor AS "netAmountMinor", p.attempts,
+            p.cctp_pending_tx AS "pendingTx", p.cctp_pending_expires::float8 AS "pendingExpires",
+            p.cctp_pending_at::float8 AS "pendingAt",
             d.account_ref AS "accountRef", d.chain,
             c.usdc_amount_stroops AS "usdcAmountStroops", c.state
        FROM payouts p
@@ -54,6 +57,9 @@ async function loadPayout(pool: Pool, chequeId: string) {
         chain: DestinationChain;
         usdcAmountStroops: string | null;
         state: string;
+        pendingTx: string | null;
+        pendingExpires: number | null;
+        pendingAt: number | null;
       }
     | undefined;
 }
@@ -93,12 +99,23 @@ export function createCctpOperationHandler(deps: CctpHandlerDeps) {
       if (amountStroops <= 0n) throw new CctpTerminalError('Cheque has no USDC amount to burn');
 
       try {
-        const result = await adapter.burnToDestination({
-          amountStroops,
-          chain,
-          recipientAddress: payout.accountRef,
-        });
-        const feeMicro = result.quote.forwardFeeMicro.med;
+        const result = await burnOnce(
+          adapter,
+          {
+            pending: payout.pendingTx ? { hash: payout.pendingTx, expiresAt: Number(payout.pendingExpires), savedAt: Number(payout.pendingAt) } : null,
+            save: async (next, previous) =>
+              !!(
+                await pool.query(
+                  `UPDATE payouts SET cctp_pending_tx = $2, cctp_pending_expires = $3, cctp_pending_at = $4, updated_at = NOW()
+                    WHERE id = $1 AND cctp_pending_tx IS NOT DISTINCT FROM $5`,
+                  [payout.id, next.hash, next.expiresAt, Math.floor(Date.now() / 1000), previous]
+                )
+              ).rowCount,
+          },
+          { amountStroops, chain, recipientAddress: payout.accountRef }
+        );
+        // An adopted earlier burn has no fresh quote; the fee quoted at redeem time stays on record.
+        const feeMicro = result.quote?.forwardFeeMicro.med ?? BigInt(payout.feeQuoteMinor ?? 0);
         const netMicro = stroopsToMicroUsdc(amountStroops) - feeMicro;
         if (netMicro < MIN_CCTP_NET_MICRO) {
           // Burn already submitted — still record it and wait; the recipient will get whatever minted.
@@ -107,13 +124,13 @@ export function createCctpOperationHandler(deps: CctpHandlerDeps) {
         await pool.query(
           `UPDATE payouts
               SET cctp_burn_tx = $2,
-                  cctp_max_fee_minor = $3,
+                  cctp_max_fee_minor = COALESCE($3, cctp_max_fee_minor),
                   fee_quote_minor = $4,
                   net_amount_minor = $5,
                   status = 'SENT',
                   updated_at = NOW()
             WHERE id = $1`,
-          [payout.id, result.burnTx, (result.quote.maxFeeStroops / 10n).toString(), feeMicro.toString(), (netMicro < 0n ? 0n : netMicro).toString()],
+          [payout.id, result.burnTx, result.quote ? (result.quote.maxFeeStroops / 10n).toString() : null, feeMicro.toString(), (netMicro < 0n ? 0n : netMicro).toString()],
         );
         await enqueueWait(pool, chequeId, result.burnTx);
         logger.info(`[cctp] burned ${amountStroops} stroops on Stellar for ${chequeId}: ${result.burnTx}`);
@@ -123,7 +140,7 @@ export function createCctpOperationHandler(deps: CctpHandlerDeps) {
           `UPDATE payouts SET last_error = $2, attempts = attempts + 1, updated_at = NOW() WHERE id = $1`,
           [payout.id, message],
         );
-        if (err instanceof CctpTerminalError || /below minimum|Invalid/.test(message)) {
+        if (err instanceof CctpTerminalError || err instanceof BurnUnknownError || /below minimum|Invalid/.test(message)) {
           await pool.query(`UPDATE payouts SET status = 'FAILED', updated_at = NOW() WHERE id = $1`, [payout.id]);
           logger.error(`[cctp] terminal burn failure for ${chequeId}: ${message}`);
           return; // do not retry; cheque stays SETTLING for manual recovery

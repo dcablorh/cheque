@@ -239,6 +239,7 @@ export class CctpAdapter {
     mintRecipient: Buffer;
     hook: Buffer;
     maxFeeStroops: bigint;
+    onSigned?: (tx: { hash: string; expiresAt: number }) => Promise<void>;
   }): Promise<string> {
     const signer = this.requireSigner();
     return this.invoke(this.config.tokenMessengerMinter, 'deposit_for_burn_with_hook', [
@@ -251,7 +252,22 @@ export class CctpAdapter {
       nativeToScVal(params.maxFeeStroops, { type: 'i128' }),
       nativeToScVal(2000, { type: 'u32' }),
       nativeToScVal(params.hook, { type: 'bytes' }),
-    ]);
+    ], params.onSigned);
+  }
+
+  /** What became of a burn we signed earlier. `oldestCloseTime` is how far back the node can see. */
+  async burnStatus(hash: string): Promise<{ status: 'SUCCESS' | 'FAILED' | 'NOT_FOUND'; oldestCloseTime: number }> {
+    const res = await this.fetchFn(this.config.rpcUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getTransaction', params: { hash } }),
+    });
+    const body = (await res.json()) as { result?: { status?: string; oldestLedgerCloseTime?: string | number } };
+    const status = body.result?.status;
+    if (status !== 'SUCCESS' && status !== 'FAILED' && status !== 'NOT_FOUND') {
+      throw new Error(`getTransaction gave no status: ${JSON.stringify(body).slice(0, 200)}`);
+    }
+    return { status, oldestCloseTime: Number(body.result!.oldestLedgerCloseTime ?? Number.MAX_SAFE_INTEGER) };
   }
 
   /**
@@ -262,6 +278,8 @@ export class CctpAdapter {
     amountStroops: bigint;
     chain: Exclude<DestinationChain, 'stellar'>;
     recipientAddress: string;
+    /** Called with the burn's hash after signing and BEFORE sending, so it can be saved. */
+    onBurnSigned?: (tx: { hash: string; expiresAt: number }) => Promise<void>;
   }): Promise<{ burnTx: string; quote: CctpFeeQuote; mintRecipient: string; hookKind: 'basic' | 'ata-setup' }> {
     let includeRecipientSetup = false;
     let solanaAta: string | undefined;
@@ -285,6 +303,7 @@ export class CctpAdapter {
       mintRecipient,
       hook,
       maxFeeStroops: quote.maxFeeStroops,
+      onSigned: params.onBurnSigned,
     });
     return {
       burnTx,
@@ -322,7 +341,12 @@ export class CctpAdapter {
     return this.signer;
   }
 
-  private async invoke(contractId: string, method: string, args: xdr.ScVal[]): Promise<string> {
+  private async invoke(
+    contractId: string,
+    method: string,
+    args: xdr.ScVal[],
+    onSigned?: (tx: { hash: string; expiresAt: number }) => Promise<void>,
+  ): Promise<string> {
     const signer = this.requireSigner();
     const account = await this.server.getAccount(signer.publicKey());
     let fee = '100000';
@@ -343,6 +367,7 @@ export class CctpAdapter {
 
     const prepared = await this.server.prepareTransaction(tx);
     prepared.sign(signer);
+    await onSigned?.({ hash: Buffer.from(prepared.hash()).toString('hex'), expiresAt: Number(prepared.timeBounds?.maxTime ?? 0) });
     const sent = await this.server.sendTransaction(prepared);
     if (sent.status === 'ERROR') {
       throw new Error(`CCTP ${method} submit failed: ${JSON.stringify(sent.errorResult ?? sent)}`);

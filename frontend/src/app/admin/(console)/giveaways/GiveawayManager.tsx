@@ -6,7 +6,7 @@ import { Card, Empty } from '@/components/admin/ui';
 import { ErrorNote, Illustration, Spinner, SuccessNote } from '@/components/ui';
 import { fmtTime } from '@/components/admin/format';
 import { shortAddress, useWallet } from '@/lib/wallet';
-import { createGiveaway, listGiveaways, prepareGiveawayTx, submitGiveawayTx } from './actions';
+import { createGiveaway, listGiveaways, prepareGiveawayTx, retryGiveawayPayouts, submitGiveawayTx } from './actions';
 import type { Giveaway, GiveawayList } from './types';
 
 const DURATIONS = [
@@ -196,7 +196,24 @@ export function GiveawayManager({ initial }: { initial: GiveawayList | null }) {
                   <p className="mt-1.5 text-xs text-ink-mute">
                     {g.claimed} of {g.slots} claimed · {g.paid} paid · ends {fmtTime(Math.floor(Date.parse(g.expiresAt) / 1000))} · by {g.createdBy}
                   </p>
-                  {g.attention > 0 && <p className="mt-1 text-xs font-bold text-[#9C1D12]">{g.attention} cross-chain payout(s) need a manual check.</p>}
+                  {g.attention > 0 && (
+                    <p className="mt-1 text-xs font-bold text-[#9C1D12]">
+                      {g.attention} payout(s) hit a problem.{' '}
+                      <button
+                        type="button"
+                        className="underline"
+                        disabled={!!busy}
+                        onClick={() =>
+                          run(`retry-${g.id}`, 'Payouts queued again. Nothing already sent is sent twice.', async () => {
+                            const r = await retryGiveawayPayouts(g.id);
+                            if (!r.ok) throw new Error(r.message);
+                          })
+                        }
+                      >
+                        Try again
+                      </button>
+                    </p>
+                  )}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {g.state === 'ACTIVE' && (
                       <button type="button" className="btn-ghost btn-sm" onClick={() => copy(g.slug)}>

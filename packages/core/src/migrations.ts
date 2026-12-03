@@ -373,6 +373,14 @@ CREATE TABLE IF NOT EXISTS giveaway_sessions (
   email_hash VARCHAR(64) NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL
 );
+
+-- A cross-chain burn's hash is saved before it is sent, so a retry can check it instead of burning twice.
+ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cctp_pending_tx VARCHAR(64);
+ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cctp_pending_expires BIGINT;
+ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cctp_pending_at BIGINT;
+ALTER TABLE giveaway_claims ADD COLUMN IF NOT EXISTS pending_tx VARCHAR(64);
+ALTER TABLE giveaway_claims ADD COLUMN IF NOT EXISTS pending_expires BIGINT;
+ALTER TABLE giveaway_claims ADD COLUMN IF NOT EXISTS pending_at BIGINT;
 `;
 
 

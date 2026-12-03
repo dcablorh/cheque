@@ -181,6 +181,26 @@ describe('giveaways', () => {
     expect(StrKey.isValidEd25519PublicKey(settlement)).toBe(true);
   });
 
+  it('retries a cross-chain send that failed, without paying twice', async () => {
+    const g = await giveaway(2);
+    const res = await claim(g.slug, await verify(g.slug, email()), { chain: 'base', address: '0x00000000000000000000000000000000000beef1' });
+    expect(res.statusCode).toBe(202);
+    const good = cctp.burnToDestination;
+    cctp.burnToDestination = async () => {
+      throw new Error('Circle is unreachable');
+    };
+    await drain(g.id).catch(() => undefined); // pays the share, then the burn throws and would be retried
+    await drain(g.id).catch(() => undefined);
+    cctp.burnToDestination = good;
+    const before = burns;
+    const retried = (await app.inject({ method: 'POST', url: `/admin/giveaways/${g.id}/retry`, headers: adminHeaders })).json();
+    expect(retried).toEqual({ retried: 1 });
+    await drain(g.id);
+    expect(burns).toBe(before + 1);
+    expect((await app.inject({ method: 'GET', url: `/giveaway/${g.slug}/claim/${res.json().claimId}` })).json().status).toBe('PAID');
+    expect((await app.inject({ method: 'POST', url: `/admin/giveaways/${g.id}/retry`, headers: adminHeaders })).json().retried).toBe(0);
+  });
+
   it('stops claims once the admin closes it', async () => {
     const g = await giveaway(4);
     await app.inject({ method: 'POST', url: `/admin/giveaways/${g.id}/tx/prepare`, headers: adminHeaders, payload: { op: 'cancel' } });

@@ -38,6 +38,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   giveaway_created: 'Created a giveaway',
   giveaway_funded: 'Funded a giveaway',
   giveaway_closed: 'Closed a giveaway',
+  giveaway_retried: 'Retried giveaway payouts',
   invite_resent: 'Resent invite',
   forgot_password: 'Requested password reset',
 };
