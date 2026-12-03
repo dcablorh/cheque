@@ -3,8 +3,8 @@ import { loadAdminData } from '@/lib/admin/chain';
 import { explorer } from '@/lib/admin/config';
 import { shortAddr, type ChequeStatus } from '@/lib/admin/model';
 import { AutoRefresh } from '@/components/admin/AutoRefresh';
-import { Card, ChequeStatusPill, Empty, ExtLink, PageHeader, Table, Tabs, Td, WalletLink } from '@/components/admin/ui';
-import { fmtTime, formatUsdc } from '@/components/admin/format';
+import { Card, ChequeStatusPill, Empty, ExtLink, PageHeader, Table, Tabs, Td, WalletLink, When } from '@/components/admin/ui';
+import { formatUsdc } from '@/components/admin/format';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,8 +46,8 @@ export default async function ChequesPage({ searchParams }: { searchParams: { st
                 <Td className="font-bold">{formatUsdc(c.amount)} USDC</Td>
                 <Td><WalletLink address={c.funder} labels={data.labels} /></Td>
                 <Td>{c.paidTo ? <WalletLink address={c.paidTo} labels={data.labels} /> : c.status === 'CANCELLED' || c.status === 'REFUNDED' ? <span className="text-xs text-ink-mute">back to sender</span> : <span className="text-ink-mute">—</span>}</Td>
-                <Td className="text-ink-soft">{fmtTime(c.createdAt)}</Td>
-                <Td className="text-ink-soft">{c.closedAt ? fmtTime(c.closedAt) : fmtTime(c.expiresAt)}</Td>
+                <Td className="text-ink-soft"><When ts={c.createdAt} /></Td>
+                <Td className="text-ink-soft"><When ts={c.closedAt ?? c.expiresAt} /></Td>
                 <Td>
                   <div className="flex flex-col gap-0.5">
                     {c.createTx && <ExtLink href={ex.tx(c.createTx)}>create</ExtLink>}

@@ -8,16 +8,18 @@ import { RefreshCw } from 'lucide-react';
 export function AutoRefresh({ seconds = 30, fetchedAt }: { seconds?: number; fetchedAt: number }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [, tick] = useState(0);
+  // Set after mount only: the age depends on the clock, so server and browser would render different text.
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const id = setInterval(() => start(() => router.refresh()), seconds * 1000);
-    const t = setInterval(() => tick((n) => n + 1), 5000);
+    const t = setInterval(() => setNow(Date.now()), 5000);
     return () => {
       clearInterval(id);
       clearInterval(t);
     };
   }, [router, seconds]);
-  const age = Math.max(0, Math.round((Date.now() - fetchedAt) / 1000));
+  useEffect(() => setNow(Date.now()), [fetchedAt]);
+  const age = now === null ? 0 : Math.max(0, Math.round((now - fetchedAt) / 1000));
   return (
     <button
       type="button"

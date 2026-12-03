@@ -15,7 +15,7 @@ const ITEMS = [
 export function AdminNav() {
   const path = usePathname();
   return (
-    <nav className="flex gap-1 overflow-x-auto lg:flex-col">
+    <nav className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-col">
       {ITEMS.map(({ href, label, icon: Icon }) => {
         const active = href === '/admin' ? path === '/admin' : path.startsWith(href);
         return (

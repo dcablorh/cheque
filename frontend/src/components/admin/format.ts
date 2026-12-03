@@ -44,3 +44,12 @@ export function minor(v: string | number | bigint): string {
 export function micro(v: string | number | bigint): string {
   return (Number(v) / 1e6).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
 }
+
+/** Seconds -> "45s", "12m", "3h 20m", "2d 4h". */
+export function duration(secs: number): string {
+  const s = Math.round(secs);
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.round(s / 60)}m`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+  return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h`;
+}
