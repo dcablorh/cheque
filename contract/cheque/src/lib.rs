@@ -1,7 +1,6 @@
 #![no_std]
 use soroban_sdk::{
-    contract, contracterror, contractimpl, contracttype, symbol_short, token, Address, BytesN,
-    Env,
+    contract, contracterror, contractimpl, contracttype, symbol_short, token, Address, BytesN, Env,
 };
 
 const LEDGERS_PER_DAY: u32 = 17_280; // ~5 seconds per ledger on Stellar
@@ -9,6 +8,11 @@ const TTL_THRESHOLD: u32 = LEDGERS_PER_DAY * 14; // 14 days
 const TTL_EXTEND_TO: u32 = LEDGERS_PER_DAY * 35; // 35 days
 /// Longest cheque life. Kept below TTL_EXTEND_TO so an active cheque's entry can never archive.
 const MAX_EXPIRY_SECS: u64 = 30 * 24 * 60 * 60;
+const BPS_DENOMINATOR: i128 = 10_000;
+/// Hard ceiling on the platform fee (10%), so no admin can ever set a confiscatory rate.
+const MAX_FEE_BPS: u32 = 1_000;
+/// The fee is rounded to 6 decimals (10 stroops), the precision the app moves USDC in.
+const FEE_UNIT: i128 = 10;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -32,6 +36,8 @@ pub enum Error {
     NoPendingAdmin = 16,
     InvalidExpiry = 17,
     InvalidConfig = 18,
+    InvalidFee = 19,
+    InvalidRecipient = 20,
 }
 
 #[contracttype]
@@ -75,6 +81,17 @@ pub struct Config {
     pub paused: bool,
 }
 
+/// Platform fee, paid by the funder to `treasury` on top of the cheque amount.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FeeConfig {
+    pub treasury: Address,
+    /// Basis points of the cheque amount (130 = 1.3%). 0 switches the fee off.
+    pub bps: u32,
+    /// Most the fee can be for one cheque, in token units. 0 means no cap.
+    pub max_fee: i128,
+}
+
 #[contracttype]
 pub enum DataKey {
     Admin,
@@ -87,6 +104,7 @@ pub enum DataKey {
     // Lock lives in its own entry: nesting Option<LockInfo> inside `Cheque` breaks
     // soroban-sdk 22 testutils (no infallible ScVal conversion for user structs).
     Lock(BytesN<32>),
+    Fee,
 }
 
 /// Rejects configs that would brick the contract or make limits meaningless.
@@ -95,10 +113,35 @@ fn validate_config(config: &Config) -> Result<(), Error> {
         || config.max_amount < config.min_amount
         || config.max_lock_secs == 0
         || config.delay_threshold < 0
+        || config.delay_secs >= config.max_lock_secs
     {
         return Err(Error::InvalidConfig);
     }
     Ok(())
+}
+
+fn validate_fee(fee: &FeeConfig) -> Result<(), Error> {
+    if fee.bps > MAX_FEE_BPS || fee.max_fee < 0 {
+        return Err(Error::InvalidFee);
+    }
+    Ok(())
+}
+
+/// `amount * bps / 10_000`, rounded half up to `FEE_UNIT` and held to `max_fee`; never zero while
+/// a fee is switched on.
+fn fee_for(amount: i128, fee: &FeeConfig) -> i128 {
+    let bps = fee.bps;
+    if bps == 0 {
+        return 0;
+    }
+    let divisor = BPS_DENOMINATOR * FEE_UNIT;
+    let units = (amount * bps as i128 + divisor / 2) / divisor;
+    let raw = units.max(1) * FEE_UNIT;
+    if fee.max_fee > 0 {
+        raw.min(fee.max_fee)
+    } else {
+        raw
+    }
 }
 
 #[contract]
@@ -113,12 +156,15 @@ impl ChequeContract {
         guardian: Address,
         token: Address,
         config: Config,
+        fee: FeeConfig,
     ) -> Result<(), Error> {
         if env.storage().instance().has(&DataKey::Admin) {
             return Err(Error::AlreadyInitialized);
         }
         admin.require_auth();
         validate_config(&config)?;
+        validate_fee(&fee)?;
+        env.storage().instance().set(&DataKey::Fee, &fee);
 
         env.storage().instance().set(&DataKey::Admin, &admin);
         env.storage()
@@ -169,7 +215,15 @@ impl ChequeContract {
             return Err(Error::ChequeAlreadyExists);
         }
 
-        // Pull tokens from funder to contract escrow
+        let fee_config: FeeConfig = env
+            .storage()
+            .instance()
+            .get(&DataKey::Fee)
+            .ok_or(Error::NotInitialized)?;
+        let fee = fee_for(amount, &fee_config);
+
+        // Pull tokens from funder to contract escrow, and the fee to the treasury. Both are covered
+        // by the funder's one signature, and either both happen or neither does.
         let token_addr: Address = env
             .storage()
             .instance()
@@ -177,6 +231,9 @@ impl ChequeContract {
             .ok_or(Error::NotInitialized)?;
         let token_client = token::Client::new(&env, &token_addr);
         token_client.transfer(&funder, &env.current_contract_address(), &amount);
+        if fee > 0 {
+            token_client.transfer(&funder, &fee_config.treasury, &fee);
+        }
 
         let cheque = Cheque {
             funder: funder.clone(),
@@ -197,18 +254,13 @@ impl ChequeContract {
         // Indexed event: (event_name, cheque_id)
         env.events().publish(
             (symbol_short!("created"), cheque_id),
-            (funder, refund_to, amount, expires_at),
+            (funder, refund_to, amount, expires_at, fee),
         );
 
         Ok(())
     }
 
-    pub fn lock(
-        env: Env,
-        cheque_id: BytesN<32>,
-        to: Address,
-        lock_secs: u64,
-    ) -> Result<(), Error> {
+    pub fn lock(env: Env, cheque_id: BytesN<32>, to: Address, lock_secs: u64) -> Result<(), Error> {
         let config: Config = env
             .storage()
             .instance()
@@ -246,12 +298,21 @@ impl ChequeContract {
             return Err(Error::ChequeExpired);
         }
 
+        if to == env.current_contract_address() {
+            return Err(Error::InvalidRecipient);
+        }
+
         let unlock_after = now + lock_secs;
         let executable_after = if cheque.amount >= config.delay_threshold {
             now + config.delay_secs
         } else {
             now
         };
+
+        // A lock that ends before the delay does could never be redeemed.
+        if executable_after >= unlock_after {
+            return Err(Error::InvalidLockDuration);
+        }
 
         let lock_info = LockInfo {
             to: to.clone(),
@@ -526,7 +587,9 @@ impl ChequeContract {
 
         // Checks-Effects-Interactions
         cheque.state = ChequeState::Refunded;
-        env.storage().persistent().remove(&DataKey::Lock(cheque_id.clone()));
+        env.storage()
+            .persistent()
+            .remove(&DataKey::Lock(cheque_id.clone()));
         env.storage().persistent().set(&key, &cheque);
         env.storage()
             .persistent()
@@ -569,7 +632,8 @@ impl ChequeContract {
         env.storage()
             .instance()
             .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
-        env.events().publish((symbol_short!("authority"),), new_authority);
+        env.events()
+            .publish((symbol_short!("authority"),), new_authority);
         Ok(())
     }
 
@@ -587,7 +651,8 @@ impl ChequeContract {
         env.storage()
             .instance()
             .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
-        env.events().publish((symbol_short!("guardian"),), new_guardian);
+        env.events()
+            .publish((symbol_short!("guardian"),), new_guardian);
         Ok(())
     }
 
@@ -604,7 +669,29 @@ impl ChequeContract {
         env.storage()
             .instance()
             .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
-        env.events().publish((symbol_short!("config"),), new_config.paused);
+        env.events()
+            .publish((symbol_short!("config"),), new_config.paused);
+        Ok(())
+    }
+
+    /// Admin only: change the fee rate or treasury. Cheques already created are unaffected.
+    pub fn set_fee(env: Env, fee: FeeConfig) -> Result<(), Error> {
+        let admin: Address = env
+            .storage()
+            .instance()
+            .get(&DataKey::Admin)
+            .ok_or(Error::NotInitialized)?;
+        admin.require_auth();
+        validate_fee(&fee)?;
+
+        env.storage().instance().set(&DataKey::Fee, &fee);
+        env.storage()
+            .instance()
+            .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
+        env.events().publish(
+            (symbol_short!("fee"),),
+            (fee.treasury, fee.bps, fee.max_fee),
+        );
         Ok(())
     }
 
@@ -666,7 +753,8 @@ impl ChequeContract {
         env.storage()
             .instance()
             .extend_ttl(TTL_THRESHOLD, TTL_EXTEND_TO);
-        env.events().publish((symbol_short!("adm_prop"),), new_admin);
+        env.events()
+            .publish((symbol_short!("adm_prop"),), new_admin);
         Ok(())
     }
 
@@ -714,6 +802,19 @@ impl ChequeContract {
     /// Current lock for a cheque, if any (only present while state is `Locked`).
     pub fn get_lock(env: Env, cheque_id: BytesN<32>) -> Option<LockInfo> {
         env.storage().persistent().get(&DataKey::Lock(cheque_id))
+    }
+
+    /// Current fee rate and treasury.
+    pub fn fee(env: Env) -> Result<FeeConfig, Error> {
+        env.storage()
+            .instance()
+            .get(&DataKey::Fee)
+            .ok_or(Error::NotInitialized)
+    }
+
+    /// The fee, in token units, a funder would pay on top of `amount`.
+    pub fn quote_fee(env: Env, amount: i128) -> Result<i128, Error> {
+        Ok(fee_for(amount, &Self::fee(env)?))
     }
 
     pub fn config(env: Env) -> Result<Config, Error> {

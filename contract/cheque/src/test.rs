@@ -35,15 +35,28 @@ fn setup_test() -> (
     let client = ChequeContractClient::new(&env, &contract_id);
 
     let config = Config {
-        min_amount: 10_000_000,          // 1 USDC (10^7 stroops)
-        max_amount: 10_000_000_000,      // 1,000 USDC
-        max_lock_secs: 3600,             // 1 hour
-        delay_threshold: 500_000_000,    // 50 USDC
-        delay_secs: 900,                 // 15 mins delay for large cheques
+        min_amount: 10_000_000,       // 1 USDC (10^7 stroops)
+        max_amount: 10_000_000_000,   // 1,000 USDC
+        max_lock_secs: 3600,          // 1 hour
+        delay_threshold: 500_000_000, // 50 USDC
+        delay_secs: 900,              // 15 mins delay for large cheques
         paused: false,
     };
 
-    client.init(&admin, &authority, &guardian, &token_addr, &config);
+    // The existing lifecycle tests run with the fee off; the fee tests switch it on.
+    let fee_off = FeeConfig {
+        treasury: Address::generate(&env),
+        bps: 0,
+        max_fee: 0,
+    };
+    client.init(
+        &admin,
+        &authority,
+        &guardian,
+        &token_addr,
+        &config,
+        &fee_off,
+    );
 
     (
         env,
@@ -284,7 +297,8 @@ fn test_pause_semantics() {
     let funder2 = Address::generate(&env);
     token_admin_client.mint(&funder2, &amount);
     let cheque_id2 = BytesN::from_array(&env, &[9u8; 32]);
-    let create_paused = client.try_create_cheque(&funder2, &cheque_id2, &refund_to, &amount, &expires_at);
+    let create_paused =
+        client.try_create_cheque(&funder2, &cheque_id2, &refund_to, &amount, &expires_at);
     assert_eq!(create_paused, Err(Ok(Error::ContractPaused)));
 
     // But cancel is NEVER blocked by pause!
@@ -305,18 +319,37 @@ fn test_amount_bounds_and_duplicate_ids() {
     let expires_at = env.ledger().timestamp() + 86400;
 
     // Below min amount (min is 10_000_000)
-    let too_small = client.try_create_cheque(&funder, &cheque_id, &refund_to, &5_000_000i128, &expires_at);
+    let too_small =
+        client.try_create_cheque(&funder, &cheque_id, &refund_to, &5_000_000i128, &expires_at);
     assert_eq!(too_small, Err(Ok(Error::AmountOutOfBounds)));
 
     // Above max amount (max is 10_000_000_000)
-    let too_large = client.try_create_cheque(&funder, &cheque_id, &refund_to, &20_000_000_000i128, &expires_at);
+    let too_large = client.try_create_cheque(
+        &funder,
+        &cheque_id,
+        &refund_to,
+        &20_000_000_000i128,
+        &expires_at,
+    );
     assert_eq!(too_large, Err(Ok(Error::AmountOutOfBounds)));
 
     // Valid create
-    client.create_cheque(&funder, &cheque_id, &refund_to, &50_000_000i128, &expires_at);
+    client.create_cheque(
+        &funder,
+        &cheque_id,
+        &refund_to,
+        &50_000_000i128,
+        &expires_at,
+    );
 
     // Duplicate cheque ID rejected
-    let duplicate = client.try_create_cheque(&funder, &cheque_id, &refund_to, &50_000_000i128, &expires_at);
+    let duplicate = client.try_create_cheque(
+        &funder,
+        &cheque_id,
+        &refund_to,
+        &50_000_000i128,
+        &expires_at,
+    );
     assert_eq!(duplicate, Err(Ok(Error::ChequeAlreadyExists)));
 }
 
@@ -355,13 +388,7 @@ fn test_fuzz_state_machine_invariant() {
         BytesN::from_array(&env, &[15u8; 32]),
     ];
 
-    let amounts: [i128; 5] = [
-        20_000_000,
-        30_000_000,
-        40_000_000,
-        25_000_000,
-        35_000_000,
-    ];
+    let amounts: [i128; 5] = [20_000_000, 30_000_000, 40_000_000, 25_000_000, 35_000_000];
 
     let mut expected_escrow = 0i128;
 
@@ -390,7 +417,8 @@ fn test_fuzz_state_machine_invariant() {
     assert_eq!(token_client.balance(&contract_id), expected_escrow);
 
     // Cheque 3: Expire & Refund -> terminal
-    env.ledger().set_timestamp(env.ledger().timestamp() + 10_000);
+    env.ledger()
+        .set_timestamp(env.ledger().timestamp() + 10_000);
     client.refund(&cheque_ids[3]);
     expected_escrow -= amounts[3];
     assert_eq!(token_client.balance(&contract_id), expected_escrow);
@@ -415,17 +443,42 @@ fn test_config_validation() {
     };
     assert_eq!(client.try_set_config(&bad), Err(Ok(Error::InvalidConfig)));
 
-    let inverted = Config { min_amount: 100, max_amount: 10, ..bad.clone() };
-    assert_eq!(client.try_set_config(&inverted), Err(Ok(Error::InvalidConfig)));
+    let inverted = Config {
+        min_amount: 100,
+        max_amount: 10,
+        ..bad.clone()
+    };
+    assert_eq!(
+        client.try_set_config(&inverted),
+        Err(Ok(Error::InvalidConfig))
+    );
 
-    let no_lock = Config { min_amount: 1, max_lock_secs: 0, ..bad.clone() };
-    assert_eq!(client.try_set_config(&no_lock), Err(Ok(Error::InvalidConfig)));
+    let no_lock = Config {
+        min_amount: 1,
+        max_lock_secs: 0,
+        ..bad.clone()
+    };
+    assert_eq!(
+        client.try_set_config(&no_lock),
+        Err(Ok(Error::InvalidConfig))
+    );
 
     // A fresh contract rejects a bad config at init, too.
     let id2 = env.register(ChequeContract, ());
     let c2 = ChequeContractClient::new(&env, &id2);
     assert_eq!(
-        c2.try_init(&admin, &authority, &guardian, &token_addr, &bad),
+        c2.try_init(
+            &admin,
+            &authority,
+            &guardian,
+            &token_addr,
+            &bad,
+            &FeeConfig {
+                treasury: admin.clone(),
+                bps: 130,
+                max_fee: 0
+            },
+        ),
         Err(Ok(Error::InvalidConfig))
     );
 }
@@ -458,7 +511,13 @@ fn test_expiry_is_capped_and_zero_amount_rejected() {
 
     // Exactly the cap is fine.
     let ok = BytesN::from_array(&env, &[33u8; 32]);
-    client.create_cheque(&funder, &ok, &refund_to, &20_000_000, &(now + MAX_EXPIRY_SECS));
+    client.create_cheque(
+        &funder,
+        &ok,
+        &refund_to,
+        &20_000_000,
+        &(now + MAX_EXPIRY_SECS),
+    );
 }
 
 #[test]
@@ -471,7 +530,13 @@ fn test_pause_blocks_redeem_but_not_exit() {
     token_admin_client.mint(&funder, &amount);
 
     let id = BytesN::from_array(&env, &[40u8; 32]);
-    client.create_cheque(&funder, &id, &refund_to, &amount, &(env.ledger().timestamp() + 86400));
+    client.create_cheque(
+        &funder,
+        &id,
+        &refund_to,
+        &amount,
+        &(env.ledger().timestamp() + 86400),
+    );
     client.lock(&id, &recipient, &600);
 
     client.pause();
@@ -480,4 +545,112 @@ fn test_pause_blocks_redeem_but_not_exit() {
     client.unpause();
     client.redeem(&id);
     assert_eq!(token_client.balance(&recipient), amount);
+}
+
+/// The live fee: 1.3%, never more than 50 USDC.
+fn live_fee(treasury: &Address) -> FeeConfig {
+    FeeConfig {
+        treasury: treasury.clone(),
+        bps: 130,
+        max_fee: 500_000_000,
+    }
+}
+
+/// Turns the fee on and returns the treasury that receives it.
+fn with_fee(env: &Env, client: &ChequeContractClient) -> Address {
+    let treasury = Address::generate(env);
+    client.set_fee(&live_fee(&treasury));
+    treasury
+}
+
+#[test]
+fn test_fee_is_paid_on_top_in_the_same_call() {
+    let (env, _, _, _, _, token_client, token_admin_client, contract_id, client) = setup_test();
+    let treasury = with_fee(&env, &client);
+    let funder = Address::generate(&env);
+    let amount = 1_000_000_000i128; // 100 USDC
+    let fee = 13_000_000i128; // 1.30 USDC
+    token_admin_client.mint(&funder, &(amount + fee));
+    assert_eq!(client.quote_fee(&amount), fee);
+
+    let id = BytesN::from_array(&env, &[40u8; 32]);
+    let expires_at = env.ledger().timestamp() + 86400;
+    client.create_cheque(&funder, &id, &funder, &amount, &expires_at);
+
+    assert_eq!(token_client.balance(&treasury), fee);
+    assert_eq!(token_client.balance(&contract_id), amount);
+    assert_eq!(token_client.balance(&funder), 0);
+    assert_eq!(client.get_cheque(&id).amount, amount);
+
+    // Cancelling returns the cheque amount; the treasury keeps the fee.
+    client.cancel(&id);
+    assert_eq!(token_client.balance(&funder), amount);
+    assert_eq!(token_client.balance(&treasury), fee);
+}
+
+#[test]
+fn test_funder_who_cannot_cover_the_fee_creates_nothing() {
+    let (env, _, _, _, _, token_client, token_admin_client, contract_id, client) = setup_test();
+    let treasury = with_fee(&env, &client);
+    let funder = Address::generate(&env);
+    let amount = 1_000_000_000i128;
+    token_admin_client.mint(&funder, &amount); // enough for the cheque, not the fee
+
+    let id = BytesN::from_array(&env, &[41u8; 32]);
+    let expires_at = env.ledger().timestamp() + 86400;
+    assert!(client
+        .try_create_cheque(&funder, &id, &funder, &amount, &expires_at)
+        .is_err());
+    assert_eq!(token_client.balance(&funder), amount);
+    assert_eq!(token_client.balance(&contract_id), 0);
+    assert_eq!(token_client.balance(&treasury), 0);
+    assert!(client.try_get_cheque(&id).is_err());
+}
+
+#[test]
+fn test_fee_rounding_and_limits() {
+    let (env, _, _, _, _, _, _, _, client) = setup_test();
+    let treasury = with_fee(&env, &client);
+    // Same values as the API's computeFeeStroops: half up to 6 decimals, never zero.
+    assert_eq!(client.quote_fee(&64_516_120), 838_710);
+    assert_eq!(client.quote_fee(&10_000_000), 130_000);
+    assert_eq!(client.quote_fee(&10), 10);
+    // 50 USDC cap: reached at about 3,846 USDC, so every cheque of 4,000 and above pays exactly 50.
+    assert_eq!(client.quote_fee(&38_000_000_000), 494_000_000);
+    assert_eq!(client.quote_fee(&40_000_000_000), 500_000_000);
+    assert_eq!(client.quote_fee(&1_000_000_000_000), 500_000_000);
+
+    let mut bad = live_fee(&treasury);
+    bad.bps = 1_001;
+    assert_eq!(client.try_set_fee(&bad), Err(Ok(Error::InvalidFee)));
+    bad.bps = 130;
+    bad.max_fee = -1;
+    assert_eq!(client.try_set_fee(&bad), Err(Ok(Error::InvalidFee)));
+
+    let mut off = live_fee(&treasury);
+    off.bps = 0;
+    client.set_fee(&off);
+    assert_eq!(client.quote_fee(&10_000_000), 0);
+}
+
+#[test]
+fn test_lock_must_outlast_delay_and_not_target_contract() {
+    let (env, _, _, _, _, _, token_admin_client, contract_id, client) = setup_test();
+    let funder = Address::generate(&env);
+    let recipient = Address::generate(&env);
+    let amount = 600_000_000i128; // above the delay threshold
+    token_admin_client.mint(&funder, &amount);
+    let id = BytesN::from_array(&env, &[42u8; 32]);
+    let expires_at = env.ledger().timestamp() + 86400;
+    client.create_cheque(&funder, &id, &funder, &amount, &expires_at);
+
+    assert_eq!(
+        client.try_lock(&id, &recipient, &900),
+        Err(Ok(Error::InvalidLockDuration))
+    );
+    assert_eq!(
+        client.try_lock(&id, &contract_id, &1800),
+        Err(Ok(Error::InvalidRecipient))
+    );
+    client.lock(&id, &recipient, &1800);
 }
