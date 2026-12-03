@@ -4,6 +4,8 @@ import { KeyRound } from 'lucide-react';
 import { Logo } from '@/components/ui';
 import { adminApi } from '@/lib/admin/users-api';
 import { ROLE_LABEL, type AdminRole } from '@/lib/admin/roles';
+import { PasswordInput } from '@/components/PasswordInput';
+import { SubmitButton } from '@/components/SubmitButton';
 
 export const metadata: Metadata = { title: 'Set your admin password | sencheq', robots: { index: false, follow: false }, referrer: 'no-referrer' };
 export const dynamic = 'force-dynamic';
@@ -39,18 +41,18 @@ export default async function InvitePage({ params, searchParams }: { params: { t
                 <input type="hidden" name="token" value={params.token} />
                 <label className="block">
                   <span className="label">New password (12+ characters)</span>
-                  <input name="password" type="password" required minLength={12} autoFocus autoComplete="new-password" className="field" />
+                  <PasswordInput name="password" required minLength={12} autoFocus autoComplete="new-password" className="field" />
                 </label>
                 <label className="block">
                   <span className="label">Confirm password</span>
-                  <input name="confirm" type="password" required minLength={12} autoComplete="new-password" className="field" />
+                  <PasswordInput name="confirm" required minLength={12} autoComplete="new-password" className="field" />
                 </label>
                 {error && (
                   <p role="alert" className="rounded-md bg-danger-100 px-4 py-3 text-sm text-[#7A150C]">
                     {error}
                   </p>
                 )}
-                <button className="btn-primary w-full">Save and open the dashboard</button>
+                <SubmitButton pendingLabel="Saving…">Save and open the dashboard</SubmitButton>
               </form>
             </>
           ) : (

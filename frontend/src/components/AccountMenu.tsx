@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, LogOut } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronDown, LogOut, ShieldCheck } from 'lucide-react';
 
 /** Account pill (avatar + name) that opens a small menu with the email and sign out. Matches the wallet chip. */
-export function AccountMenu({ name, email, onSignOut }: { name?: string | null; email?: string | null; onSignOut: () => void }) {
+export function AccountMenu({ name, email, isAdmin, onSignOut }: { name?: string | null; email?: string | null; isAdmin?: boolean; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const initial = (name ?? email ?? '?').trim().charAt(0).toUpperCase();
@@ -51,6 +52,11 @@ export function AccountMenu({ name, email, onSignOut }: { name?: string | null; 
               <p className="truncate text-xs text-ink-mute">{email}</p>
             </div>
           </div>
+          {isAdmin && (
+            <Link href="/admin" role="menuitem" className="mt-2 flex h-11 w-full items-center gap-3 rounded-md px-3 text-sm font-bold text-green-900 hover:bg-lime-100">
+              <ShieldCheck className="h-4 w-4" aria-hidden /> Admin dashboard
+            </Link>
+          )}
           <button
             type="button"
             role="menuitem"

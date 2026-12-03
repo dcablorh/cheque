@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Check, ChevronRight, Copy, ExternalLink, LogOut, Mail, MessageCircle, Plus, RefreshCw, Send } from 'lucide-react';
+import { Check, ChevronRight, Copy, ExternalLink, LogOut, Mail, MessageCircle, Plus, RefreshCw, Send, ShieldCheck } from 'lucide-react';
 import {
   ApiError,
   authed,
@@ -259,6 +259,13 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
   const [view, setView] = useState<View>('list');
   const [cheques, setCheques] = useState<ChequeSummary[] | null>(null);
   const [config, setConfig] = useState<AppConfig | null>(null);
+  // Only a shortcut: the admin area still asks for the admin password.
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    authed<{ isAdmin?: boolean }>('/me')
+      .then((me) => setIsAdmin(!!me.isAdmin))
+      .catch(() => undefined);
+  }, []);
   const [error, setError] = useState('');
   const s = session.get();
 
@@ -288,7 +295,14 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
         <Link href="/" className="shrink-0" aria-label="sencheq home"><Logo /></Link>
         <div className="flex min-w-0 items-center justify-end gap-2">
           <WalletButton />
-          <AccountMenu name={s?.name} email={s?.email} onSignOut={onSignOut} />
+          {isAdmin && (
+            <Link href="/admin" className="inline-flex h-11 animate-rise items-center gap-2 rounded-full bg-green-900 px-4 text-sm font-bold text-lime-400 transition hover:bg-green-700">
+              <ShieldCheck className="h-4 w-4" aria-hidden />
+              <span className="hidden sm:inline">Admin</span>
+              <span className="sr-only sm:hidden">Admin dashboard</span>
+            </Link>
+          )}
+          <AccountMenu name={s?.name} email={s?.email} isAdmin={isAdmin} onSignOut={onSignOut} />
         </div>
       </header>
 

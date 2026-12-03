@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { MailCheck } from 'lucide-react';
 import { Logo } from '@/components/ui';
+import { SubmitButton } from '@/components/SubmitButton';
 
 export const metadata: Metadata = { title: 'Reset admin password | sencheq', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -31,7 +32,7 @@ export default function ForgotPage({ searchParams }: { searchParams: { sent?: st
                   <span className="label">Admin email</span>
                   <input name="identifier" type="email" required autoFocus autoComplete="email" className="field" />
                 </label>
-                <button className="btn-primary w-full">Email me a link</button>
+                <SubmitButton pendingLabel="Sending…">Email me a link</SubmitButton>
               </form>
             </>
           )}
