@@ -27,16 +27,18 @@ guarded by `CRON_SECRET`.)
    - `cheque-db` — free Postgres (`DATABASE_URL` is wired automatically)
    - `cheque-redis` — free Key Value / Redis, internal-only (`REDIS_URL` wired automatically)
    - `JWT_SECRET`, `OTP_SALT`, `CRON_SECRET` — generated once and kept stable
-4. At sync time Render prompts for every `sync: false` variable — paste:
-   - `EMAIL_API_KEY` (Brevo — required in production)
-   - `NEXT_PUBLIC_APP_URL` — your **Vercel frontend URL** (e.g. `https://cheque.vercel.app`); this drives CORS, claim links in emails and the images inside emails (they load from `NEXT_PUBLIC_APP_URL/brand/email/`)
-   - The Stellar account secrets from `.env.local`: `CONTRACT_ADMIN_SECRET`, `CLAIM_AUTHORITY_PUBLIC`/`SECRET`, `GUARDIAN_SECRET`, `FUNDING_ACCOUNT_SECRET`, `SETTLEMENT_ACCOUNT_PUBLIC`/`SECRET`, `FEE_SOURCE_PUBLIC`/`SECRET`, `CHANNEL_ACCOUNT_SECRETS`
-   - Optionally `FX_GHS_PER_USDC`, `ENABLED_CORRIDORS` (defaults apply otherwise)
+4. At sync time Render prompts for every `sync: false` variable. Fill all of them:
+   - `ADMIN_API_TOKEN` (32+ characters; the same value goes in Vercel)
+   - `EMAIL_API_KEY` (Brevo) and `EMAIL_FROM` (a sender verified in Brevo)
+   - `NEXT_PUBLIC_APP_URL`: your Vercel web address. It drives CORS, links in emails and the images inside them (`/brand/email/`)
+   - From `.env.local`: `CLAIM_AUTHORITY_SECRET`, `FUNDING_ACCOUNT_SECRET`, `SETTLEMENT_ACCOUNT_PUBLIC`, `SETTLEMENT_ACCOUNT_SECRET`
+   - The contract admin and guardian keys are not needed on the server; keep them off it.
 5. Deploy, then verify: open `https://cheque-api-xxxx.onrender.com/api/health` → expect `"status":"ok"` and `"database":"connected"`. Check the logs for `Database migrations verified and up-to-date.` — migrations run automatically on boot.
 
 ### Free-plan caveats
 - Free web services **spin down after ~15 min idle** → first request has a ~30s cold start. Use the **starter** plan for launch.
 - Free Postgres **expires after 30 days** — upgrade before then or the data is gone.
+- Only **one free Postgres and one free Key Value** per account. Delete the old ones first (this erases their data).
 
 ---
 
@@ -146,8 +148,10 @@ Render dashboard -> New -> Blueprint -> this repo, blueprint path `render.stagin
 
 It already holds the staging contract (`CBEAK77FJCAXXJ27DLN6R7ZATFJ3UXK6KBHQYAHGMGFEXNY5FG7PSQ25`) and
 fee treasury (`GA3ZASJIA2NBFOYIRGONMVR2FIBOWPXKA7OJRQERC5GYEI4GMM7ZCEAO`). Paste the secrets Render
-asks for from your `.env.local`: the claim authority, funding and settlement keys, `ADMIN_API_TOKEN`,
-`EMAIL_API_KEY`, and `NEXT_PUBLIC_APP_URL` (the staging web address).
+asks for from your `.env.local`: `CLAIM_AUTHORITY_SECRET`, `FUNDING_ACCOUNT_SECRET`,
+`SETTLEMENT_ACCOUNT_PUBLIC` and `SETTLEMENT_ACCOUNT_SECRET`. Then set `ADMIN_API_TOKEN` (32+ characters),
+`EMAIL_API_KEY`, `EMAIL_FROM` (a sender verified in Brevo) and `NEXT_PUBLIC_APP_URL` (the staging web
+address). The contract admin and guardian keys are not needed on the server.
 
 Web (Vercel preview of `staging`): set `NEXT_PUBLIC_API_URL` and `ADMIN_API_URL` to the staging API
 (`https://<service>.onrender.com/api`), the same `ADMIN_API_TOKEN`, `CHEQUE_CONTRACT_ID` as above and
