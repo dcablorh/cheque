@@ -104,3 +104,25 @@ about 3,846 USDC up pays exactly 50). The sender signs once; both transfers happ
 - "Fees collected (treasury)" on the Overview is read from Horizon: every USDC transfer into the
   treasury. "Fee paid per cheque (DB)" counts cheques whose create transaction is confirmed.
 - End-to-end check against testnet: `pnpm tsx scripts/e2e-fee-testnet.ts`.
+
+## Giveaways
+
+Admins and super admins (not viewers) fund one pot from their own wallet at `/admin/giveaways`:
+the total amount to share, the number of people, how long it stays open and an optional message. The
+total is split evenly (rounded down to 6 decimals). No recipient details are entered. One signature escrows the pot and pays the platform fee on top.
+
+- Share the link (`/g/<code>`). A winner verifies an email code, picks Stellar, Base or Solana and
+  pastes an address.
+- One claim per verified email (`+tag` and Gmail dot variants count as one), per phone and per payout
+  wallet. The phone rule is a device ID in the browser: private browsing or a second browser gets
+  around it.
+- Each share must be at least 0.1 and under 50 USDC; up to 10,000 winners.
+- Closing returns the unclaimed money to the funding wallet; the fee is not returned. Money left in an
+  expired giveaway stays there until the funder closes it (anyone may also call `refund_giveaway`).
+- Needs on the API: `EMAIL_API_KEY` (claims are refused in production without it),
+  `CLAIM_AUTHORITY_SECRET`, Redis for the payout queue, and for Base / Solana
+  `SETTLEMENT_ACCOUNT_PUBLIC` and `SETTLEMENT_ACCOUNT_SECRET`.
+- A cross-chain send that fails after the share has left escrow is not retried automatically (that could
+  pay twice). The admin page flags it for a manual check.
+- Live testnet check: `pnpm tsx scripts/e2e-giveaway-testnet.ts`. Upgrade a deployed testnet contract
+  with `pnpm build:contract && pnpm tsx scripts/upgrade-contract.ts`.

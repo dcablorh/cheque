@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ArrowLeftRight, Wallet } from 'lucide-react';
-import { feePercent, fmtMoney, fromUsdc, sanitizeAmount, toUsdc, type AppConfig, type CorridorConfig } from '@/lib/api';
+import { fmtMoney, fromUsdc, sanitizeAmount, toUsdc, type AppConfig, type CorridorConfig } from '@/lib/api';
 import { fetchUsdcBalance, useWallet, type UsdcBalance } from '@/lib/wallet';
 import { WalletButton } from '@/components/WalletButton';
 
@@ -98,21 +98,15 @@ export function DepositCard(props: {
       <div className="flex items-center justify-between text-sm">
         <span className="text-ink-soft">
           You deposit <span className="font-semibold text-ink">{usdcNeeded.toFixed(2)} USDC</span>
-          {config.feeBps > 0 && (
+          {fee > 0 && (
             <span className="text-ink-mute">
               {' '}
-              (incl. {feePercent(config.feeBps)}% fee{fee > 0 ? `: ${fmtMoney(fee, cur)} · ${usdcFee.toFixed(2)} USDC` : ''})
+              (incl. fee: {fmtMoney(fee, cur)} · {usdcFee.toFixed(2)} USDC)
             </span>
           )}
         </span>
       </div>
-      {config.feeBps > 0 && needsWallet && (
-        <p className="text-xs text-ink-mute">
-          You approve once: the cheque amount goes into escrow and the {feePercent(config.feeBps)}% fee
-          {feeCap > 0 ? ` (never more than ${feeCap} USDC)` : ''} goes to sencheq, in the same transaction.
-          The fee is not refunded if the cheque expires or is cancelled; the cheque amount is.
-        </p>
-      )}
+      {fee > 0 && needsWallet && <p className="text-xs text-ink-mute">The fee is not refunded if the cheque expires or is cancelled.</p>}
 
       {needsWallet && (
         <div className="space-y-2 border-t border-green-900/15 pt-3">

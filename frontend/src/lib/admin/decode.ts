@@ -78,6 +78,18 @@ export function decodeContractEvent(params: {
       e.expiresAt = asNum(arr[3]);
       e.fee = arr[4] != null ? String(arr[4]) : undefined; // absent on the pre-fee contract
       break;
+    case 'gv_new': // (funder, refund_to, share, slots, expires_at, fee): the pot is share x slots
+      e.funder = asAddress(arr[0]);
+      e.refundTo = asAddress(arr[1]);
+      e.amount = arr[2] != null && arr[3] != null ? String(BigInt(arr[2] as bigint) * BigInt(arr[3] as number)) : undefined;
+      e.expiresAt = asNum(arr[4]);
+      e.fee = arr[5] != null ? String(arr[5]) : undefined;
+      break;
+    case 'gv_claim':
+    case 'gv_close':
+      e.to = asAddress(arr[0]);
+      e.amount = arr[1] != null ? String(arr[1]) : undefined;
+      break;
     case 'locked':
       e.to = asAddress(arr[0]);
       e.unlockAfter = asNum(arr[1]);

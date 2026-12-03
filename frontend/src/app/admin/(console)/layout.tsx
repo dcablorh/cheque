@@ -28,7 +28,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </form>
         </div>
         <div className="mt-3 lg:mt-8">
-          <AdminNav showSystem={can(me.role, 'view_system')} showAdmins={can(me.role, 'manage_admins')} />
+          <AdminNav showSystem={can(me.role, 'view_system')} showAdmins={can(me.role, 'manage_admins')} showGiveaways={can(me.role, 'manage_giveaways')} />
         </div>
         <div className="mt-8 hidden space-y-3 text-[13px] text-cream-100/60 lg:block">
           <p className="inline-flex items-center gap-2 rounded-full bg-cream-100/10 px-3 py-1.5 font-bold text-lime-400">

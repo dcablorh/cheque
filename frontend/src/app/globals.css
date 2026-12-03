@@ -343,3 +343,8 @@ body {
   .admin-table td::before { content: attr(data-label); flex-shrink: 0; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .6; }
   .admin-table td > div { min-width: 0; overflow-wrap: anywhere; }
 }
+
+/* motion added for giveaways and admin cards stays off for people who ask for less of it */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop { animation: none; }
+}

@@ -73,3 +73,14 @@ describe('buildSnapshot', () => {
     expect(formatUsdc(99_999_999n)).toBe('10.00');
   });
 });
+
+describe('giveaways in the dashboard', () => {
+  it('counts the money still held for giveaways and their fees', () => {
+    const base = { contract: 'C', ledger: 1, ts: 1_700_000_000 };
+    const ev = (n: number, kind: string, amount: string, fee?: string) => ({ ...base, id: `${n}-0`, toid: String(n), kind, amount, fee, chequeId: 'ab' });
+    const t = buildSnapshot([ev(1, 'gv_new', '300', '4'), ev(2, 'gv_claim', '100'), ev(3, 'gv_new', '50', '1'), ev(4, 'gv_close', '200')]).totals;
+    expect(t.giveawayHeld).toBe(50n);
+    expect(t.onChainFeesCollected).toBe(5n);
+    expect(t.created).toBe(0);
+  });
+});

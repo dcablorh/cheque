@@ -60,7 +60,13 @@ export default async function AdminOverview({ searchParams }: { searchParams: { 
           label="Escrow balance (live)"
           value={escrowKnown ? formatUsdc(escrow) : '—'}
           unit="USDC"
-          hint={escrowKnown ? (escrow === t.outstandingVolume ? 'Matches open cheques ✓' : `Open cheques: ${formatUsdc(t.outstandingVolume)} USDC`) : 'Ledger read failed'}
+          hint={
+            !escrowKnown
+              ? 'Ledger read failed'
+              : escrow === t.outstandingVolume + t.giveawayHeld
+                ? `Matches open cheques${t.giveawayHeld > 0n ? ' and giveaways' : ''} ✓`
+                : `Open cheques: ${formatUsdc(t.outstandingVolume)} USDC · giveaways: ${formatUsdc(t.giveawayHeld)} USDC`
+          }
         />
         <Kpi label="Wallets" value={num(t.uniqueWallets)} hint={`${t.uniqueSenders} senders · ${t.uniqueRecipients} recipients`} />
         <Kpi
@@ -217,7 +223,7 @@ export default async function AdminOverview({ searchParams }: { searchParams: { 
                 <Td><KindPill kind={e.kind} /></Td>
                 <Td className="font-mono text-[13px]">{e.chequeId ? shortAddr(e.chequeId, 6) : '—'}</Td>
                 <Td className="font-bold">{e.amount ? `${formatUsdc(BigInt(e.amount))} USDC` : '—'}</Td>
-                <Td><WalletLink address={e.kind === 'created' ? e.funder : e.to ?? e.initiator} labels={data.labels} /></Td>
+                <Td><WalletLink address={e.kind === 'created' || e.kind === 'gv_new' ? e.funder : e.to ?? e.initiator} labels={data.labels} /></Td>
                 <Td>{e.txHash ? <ExtLink href={ex.tx(e.txHash)}>{shortAddr(e.txHash, 6)}</ExtLink> : <ExtLink href={ex.op(e.toid)}>op {e.toid.slice(-6)}</ExtLink>}</Td>
               </tr>
             ))}

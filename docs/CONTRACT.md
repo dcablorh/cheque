@@ -120,6 +120,18 @@ Soroban rejects WASM from `wasm32-unknown-unknown` on modern Rust (reference-typ
 
 ---
 
+### Giveaways
+| Function | Authorization | Description |
+|---|---|---|
+| `create_giveaway(funder, id, refund_to, share, slots, expires_at)` | funder | Escrows `share * slots`, pays the fee on that total. `share` is below the delay threshold, total within `max_amount`. |
+| `claim_share(id, claimant, to)` | claim authority | Pays one share. Each `claimant` (an opaque keyed hash) once; at most `slots`. Errors `GiveawayFull` (21), `AlreadyClaimed` (22). |
+| `cancel_giveaway(id)` | funder | Returns the unclaimed remainder. |
+| `refund_giveaway(id)` | anyone, after expiry | Same. |
+
+Events: `gv_new` `(funder, refund_to, share, slots, expires_at, fee)`, `gv_claim` `(to, share)`, `gv_close` `(refund_to, remainder)`.
+
+---
+
 ## 6. Events Specification
 All events publish indexed topics `(event_name, cheque_id)`:
 1. `(Symbol("created"), cheque_id)`: Data `(funder, refund_to, amount, expires_at, fee)`

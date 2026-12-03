@@ -17,7 +17,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const rows = kind === 'all' ? data.events : data.events.filter((e) => e.kind === kind);
   const page = Math.max(1, Number(searchParams.page) || 1);
   const slice = rows.slice((page - 1) * PAGE, page * PAGE);
-  const label: Record<string, string> = { created: 'Created', locked: 'Locked', redeemed: 'Claimed', cancelled: 'Cancelled', refunded: 'Refunded', unlocked: 'Unlocked', vetoed: 'Vetoed', config: 'Config' };
+  const label: Record<string, string> = { created: 'Created', locked: 'Locked', redeemed: 'Claimed', cancelled: 'Cancelled', refunded: 'Refunded', unlocked: 'Unlocked', vetoed: 'Vetoed', config: 'Config', gv_new: 'Giveaways', gv_claim: 'Giveaway claims', gv_close: 'Giveaways closed', fee: 'Fee' };
 
   return (
     <div className="mx-auto max-w-[1280px]">
@@ -40,7 +40,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
                 <Td><KindPill kind={e.kind} /></Td>
                 <Td className="font-mono text-[13px]">{e.chequeId ? shortAddr(e.chequeId, 6) : '—'}</Td>
                 <Td className="font-bold">{e.amount ? `${formatUsdc(BigInt(e.amount))} USDC` : '—'}</Td>
-                <Td><WalletLink address={e.kind === 'created' ? e.funder : e.to ?? e.address} labels={data.labels} /></Td>
+                <Td><WalletLink address={e.kind === 'created' || e.kind === 'gv_new' ? e.funder : e.to ?? e.address} labels={data.labels} /></Td>
                 <Td><WalletLink address={e.initiator} labels={data.labels} /></Td>
                 <Td>
                   <span className="block">{e.txHash ? <ExtLink href={ex.tx(e.txHash)}>{shortAddr(e.txHash, 6)}</ExtLink> : <ExtLink href={ex.op(e.toid)}>operation</ExtLink>}</span>

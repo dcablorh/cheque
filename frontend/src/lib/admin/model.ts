@@ -104,7 +104,9 @@ export interface Totals {
   uniqueSenders: number;
   uniqueRecipients: number;
   uniqueWallets: number;
-  /** Platform fees the contract sent to the treasury, from its `created` events. */
+  /** USDC the contract still holds for giveaways: pots funded, less shares paid and remainders returned. */
+  giveawayHeld: bigint;
+  /** Platform fees the contract sent to the treasury, from its `created` and `gv_new` events. */
   onChainFeesCollected: bigint;
   firstEventAt: number | null;
   lastEventAt: number | null;
@@ -277,7 +279,11 @@ export function buildSnapshot(
     uniqueSenders: senders.size,
     uniqueRecipients: recipients.size,
     uniqueWallets: new Set([...senders, ...recipients]).size,
-    onChainFeesCollected: events.reduce((acc, e) => acc + (e.kind === 'created' && e.fee ? BigInt(e.fee) : 0n), 0n),
+    giveawayHeld: events.reduce((acc, e) => {
+      const v = e.amount ? BigInt(e.amount) : 0n;
+      return e.kind === 'gv_new' ? acc + v : e.kind === 'gv_claim' || e.kind === 'gv_close' ? acc - v : acc;
+    }, 0n),
+    onChainFeesCollected: events.reduce((acc, e) => acc + (e.fee ? BigInt(e.fee) : 0n), 0n),
     firstEventAt: events.length ? events[0].ts : null,
     lastEventAt: events.length ? events[events.length - 1].ts : null,
   };

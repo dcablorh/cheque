@@ -9,11 +9,11 @@ export const ROLE_HELP: Record<AdminRole, string> = {
   viewer: 'Read-only: overview, cheques, transactions and wallets',
 };
 
-export type Capability = 'manage_admins' | 'view_system' | 'view_wallet_records' | 'view_dashboard';
+export type Capability = 'manage_giveaways' | 'manage_admins' | 'view_system' | 'view_wallet_records' | 'view_dashboard';
 
 const CAPS: Record<AdminRole, Capability[]> = {
-  super_admin: ['manage_admins', 'view_system', 'view_wallet_records', 'view_dashboard'],
-  admin: ['view_system', 'view_wallet_records', 'view_dashboard'],
+  super_admin: ['manage_giveaways', 'manage_admins', 'view_system', 'view_wallet_records', 'view_dashboard'],
+  admin: ['manage_giveaways', 'view_system', 'view_wallet_records', 'view_dashboard'],
   viewer: ['view_dashboard'],
 };
 
@@ -35,6 +35,9 @@ export const AUDIT_LABEL: Record<string, string> = {
   password_reset: 'Reset password',
   password_changed: 'Changed own password',
   invite_accepted: 'Accepted invite',
+  giveaway_created: 'Created a giveaway',
+  giveaway_funded: 'Funded a giveaway',
+  giveaway_closed: 'Closed a giveaway',
   invite_resent: 'Resent invite',
   forgot_password: 'Requested password reset',
 };
