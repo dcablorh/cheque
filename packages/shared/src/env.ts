@@ -90,6 +90,8 @@ export const EnvSchema = z.object({
   // Bearer token for the read-only /api/admin/* endpoints the admin dashboard calls server-to-server.
   // Unset = admin endpoints answer 503. Use a long random value (>= 32 chars).
   ADMIN_API_TOKEN: z.string().min(32).optional(),
+  // The owner's email (also set on the web app), so the app can show them the Admin shortcut.
+  SUPER_ADMIN_EMAIL: z.string().optional(),
 
   // Transactional email (sender login, payee OTP + cheque notifications)
   EMAIL_API_KEY: z.string().optional(),

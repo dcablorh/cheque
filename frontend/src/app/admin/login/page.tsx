@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { Lock } from 'lucide-react';
 import { Logo } from '@/components/ui';
 import { adminConfigured, backendConfigured } from '@/lib/admin/session';
+import { PasswordInput } from '@/components/PasswordInput';
+import { SubmitButton } from '@/components/SubmitButton';
 
 export const metadata: Metadata = { title: 'Admin sign in | sencheq', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -44,14 +46,14 @@ export default function AdminLogin({ searchParams }: { searchParams: { error?: s
               </label>
               <label className="block">
                 <span className="label">Password</span>
-                <input name="password" type="password" required autoComplete="current-password" className="field" aria-invalid={!!error} />
+                <PasswordInput name="password" required autoComplete="current-password" className="field" aria-invalid={!!error} />
               </label>
               {error && (
                 <p role="alert" className="rounded-md bg-danger-100 px-4 py-3 text-sm text-[#7A150C]">
                   {error}
                 </p>
               )}
-              <button className="btn-primary w-full">Sign in</button>
+              <SubmitButton pendingLabel="Checking…">Sign in</SubmitButton>
               {backendConfigured() && (
                 <p className="text-center text-sm">
                   <Link href="/admin/forgot" className="font-bold text-lime-400 underline-offset-2 hover:underline">

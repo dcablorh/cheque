@@ -52,6 +52,9 @@ services:
       # At least 32 characters; the same value goes in the Vercel frontend. Used by the admin dashboard.
       - key: ADMIN_API_TOKEN
         sync: false
+      # Same owner email as on Vercel; only used to show that person the Admin button in the app.
+      - key: SUPER_ADMIN_EMAIL
+        sync: false
 
       # --- Email (Brevo): sign-in codes, claim codes and admin invites ---
       - key: EMAIL_API_KEY

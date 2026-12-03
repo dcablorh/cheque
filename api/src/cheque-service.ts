@@ -484,7 +484,15 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     const userId = requireSender(request, reply);
     if (!userId) return;
     const res = await pool.query(`SELECT id, email, name FROM users WHERE id = $1`, [userId]);
-    return res.rows[0] ?? reply.notFound('User not found');
+    const me = res.rows[0] as { id: string; email: string | null; name: string | null } | undefined;
+    if (!me) return reply.notFound('User not found');
+    // Lets the app show an Admin shortcut. It grants nothing: /admin has its own sign-in.
+    const email = me.email?.toLowerCase() ?? '';
+    const isAdmin =
+      !!email &&
+      (email === env.SUPER_ADMIN_EMAIL?.trim().toLowerCase() ||
+        !!(await pool.query(`SELECT 1 FROM admin_users WHERE LOWER(identifier) = $1 AND disabled = FALSE`, [email])).rowCount);
+    return { ...me, isAdmin };
   });
 
   app.get('/config', async () => {

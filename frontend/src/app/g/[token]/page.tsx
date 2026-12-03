@@ -2,8 +2,8 @@
 
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { ClipboardPaste, Gift } from 'lucide-react';
-import { ApiError, explorerTxUrl, isDestinationAddress, publicApi, type DestinationChain } from '@/lib/api';
+import { Check, ClipboardPaste, Gift } from 'lucide-react';
+import { ApiError, detectDestinationChain, explorerTxUrl, isDestinationAddress, publicApi, type DestinationChain } from '@/lib/api';
 import { Burst, ErrorNote, FailureNote, Illustration, Logo, NetworkIcon, PageLoader, ProcessingRail, SendingAnim, SentNotice, Shape, Spinner, SuccessCheck } from '@/components/ui';
 import { OtpInput } from '@/components/Extras';
 
@@ -65,8 +65,10 @@ export default function GiveawayClaimPage() {
   const [otp, setOtp] = useState('');
   const [sentTo, setSentTo] = useState('');
   const [session, setSession] = useState('');
-  const [chain, setChain] = useState<DestinationChain>('stellar');
   const [address, setAddress] = useState('');
+  // The address itself says which network it is on; nobody has to pick.
+  const detected = detectDestinationChain(address);
+  const chain: DestinationChain = detected ?? 'stellar';
   const [quote, setQuote] = useState<Quote | null>(null);
   const [claimId, setClaimId] = useState('');
   const [claim, setClaim] = useState<ClaimState | null>(null);
@@ -145,7 +147,8 @@ export default function GiveawayClaimPage() {
     });
 
   const failed = claim?.status === 'FAILED';
-  const valid = isDestinationAddress(chain, address);
+  const offered = !!detected && !!view?.chains.includes(detected);
+  const valid = offered && isDestinationAddress(chain, address);
   const tx = claim?.forwardTx ?? claim?.stellarTx;
 
   const claimed = view ? view.slots - view.remaining : 0;
@@ -253,33 +256,44 @@ export default function GiveawayClaimPage() {
                 </>
               ) : (
                 <form onSubmit={(e) => (e.preventDefault(), submit())} className="space-y-4">
-                  <fieldset>
-                    <legend className="label">Where should it go?</legend>
-                    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${view.chains.length}, minmax(0, 1fr))` }}>
-                      {view.chains.map((c) => (
-                        <button
+                  <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${view.chains.length}, minmax(0, 1fr))` }} aria-hidden>
+                    {view.chains.map((c) => {
+                      const on = detected === c;
+                      return (
+                        <div
                           key={c}
-                          type="button"
-                          aria-pressed={chain === c}
-                          onClick={() => (setChain(c), setAddress(''))}
-                          className={`flex h-20 flex-col items-center justify-center gap-1.5 rounded-md border-[1.5px] text-sm font-bold transition duration-200 ease-brand active:scale-95 ${
-                            chain === c ? 'border-green-900 bg-lime-100 text-green-900' : 'border-green-900/15 bg-white text-green-900 hover:-translate-y-0.5 hover:border-green-900/40'
+                          className={`relative flex h-20 flex-col items-center justify-center gap-1.5 rounded-md border-[1.5px] text-sm font-bold transition duration-200 ease-brand ${
+                            on ? 'scale-[1.03] border-lime-500 bg-lime-100' : detected ? 'border-green-900/10 opacity-45' : 'border-green-900/15 bg-white'
                           }`}
                         >
                           <NetworkIcon id={c} className="h-7 w-7" />
                           {NAMES[c].name}
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
+                          {on && (
+                            <span className="absolute -right-1.5 -top-1.5 grid h-6 w-6 animate-pop place-items-center rounded-full bg-lime-500 text-green-900">
+                              <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                   <label className="block">
-                    <span className="label">{NAMES[chain].name} wallet address</span>
-                    <input className="field font-mono !text-sm" value={address} onChange={(e) => setAddress(e.target.value)} placeholder={NAMES[chain].placeholder} aria-invalid={!!address && !valid} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+                    <span className="label">Where should it go?</span>
+                    <input className="field font-mono !text-sm" value={address} onChange={(e) => setAddress(e.target.value.trim())} placeholder="Paste your wallet address" aria-invalid={!!address && !valid} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
                   </label>
+                  <p role="status" className={`-mt-2 text-sm ${address && !valid ? 'font-bold text-[#9C1D12]' : 'text-ink-soft'}`}>
+                    {!address
+                      ? `${view.chains.map((c) => NAMES[c].name).join(', ')}: we recognise the network from the address.`
+                      : !detected
+                        ? 'That does not look like a wallet address.'
+                        : !offered
+                          ? `${NAMES[detected].name} is not available for this giveaway. Use a Stellar address.`
+                          : `${NAMES[detected].name} wallet recognised.`}
+                  </p>
                   <button type="button" onClick={paste} className="-mt-2 inline-flex items-center gap-1.5 text-sm font-bold text-brand-700 hover:underline">
                     <ClipboardPaste className="h-4 w-4" aria-hidden /> Paste address
                   </button>
-                  {chain === 'stellar' ? (
+                  {!offered ? null : chain === 'stellar' ? (
                     <p className="text-xs text-ink-mute">The wallet needs a USDC trustline.</p>
                   ) : (
                     quote && (

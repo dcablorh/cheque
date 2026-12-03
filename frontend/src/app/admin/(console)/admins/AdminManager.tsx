@@ -7,6 +7,7 @@ import { manageAdmins, type ManageState } from './actions';
 import { ROLE_HELP, ROLE_LABEL, type AdminRole } from '@/lib/admin/roles';
 import { AUDIT_LABEL } from '@/lib/admin/roles';
 import type { AdminRecord, AuditEvent } from '@/lib/admin/users-api';
+import { PasswordInput } from '@/components/PasswordInput';
 
 const ROLES: AdminRole[] = ['super_admin', 'admin', 'viewer'];
 
@@ -138,7 +139,7 @@ export function AdminManager({
               <label className="inline-flex items-center gap-2 font-bold"><input type="radio" checked={mode === 'invite'} onChange={() => setMode('invite')} /> Email invite link</label>
               <label className="inline-flex items-center gap-2 font-bold"><input type="radio" checked={mode === 'password'} onChange={() => setMode('password')} /> Temporary password</label>
               {mode === 'password' && (
-                <input name="password" minLength={12} placeholder="Leave blank to generate one" autoComplete="off" className="field !h-10 max-w-[280px] text-sm" value={fields.password} onChange={(e) => setFields({ ...fields, password: e.target.value })} />
+                <PasswordInput name="password" minLength={12} placeholder="Leave blank to generate one" autoComplete="off" className="field !h-10 text-sm" wrapperClassName="w-full max-w-[280px]" value={fields.password} onChange={(e) => setFields({ ...fields, password: e.target.value })} />
               )}
             </div>
             <p className="mt-2 text-xs text-ink-mute">{ROLES.map((r) => `${ROLE_LABEL[r]}: ${ROLE_HELP[r]}`).join('  ·  ')}</p>
