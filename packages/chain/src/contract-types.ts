@@ -167,3 +167,28 @@ export function decodeOnChainFee(raw: unknown): OnChainFee {
   const r = raw as Record<string, unknown>;
   return { treasury: String(r.treasury), bps: Number(r.bps), maxFee: BigInt(r.max_fee as bigint) };
 }
+
+export interface OnChainGiveaway {
+  funder: string;
+  refundTo: string;
+  /** Each winner's amount, stroops. */
+  share: bigint;
+  slots: number;
+  claimed: number;
+  expiresAt: number;
+  /** True once the unclaimed remainder has been returned. */
+  closed: boolean;
+}
+
+export function decodeOnChainGiveaway(raw: unknown): OnChainGiveaway {
+  const r = raw as Record<string, unknown>;
+  return {
+    funder: String(r.funder),
+    refundTo: String(r.refund_to),
+    share: BigInt(r.share as bigint),
+    slots: Number(r.slots),
+    claimed: Number(r.claimed),
+    expiresAt: Number(r.expires_at),
+    closed: Boolean(r.closed),
+  };
+}

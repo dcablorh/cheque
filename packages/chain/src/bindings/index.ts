@@ -52,6 +52,8 @@ export const CONTRACT_ERRORS: ContractErrorMap = {
   18: 'InvalidConfig',
   19: 'InvalidFee',
   20: 'InvalidRecipient',
+  21: 'GiveawayFull',
+  22: 'AlreadyClaimed',
 };
 
 export interface ChequeContractOptions {

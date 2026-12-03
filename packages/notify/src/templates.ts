@@ -154,7 +154,7 @@ function detailTable(rows: { label: string; value: string; mono?: boolean }[]): 
 
 export function otpEmail(params: {
   code: string;
-  purpose: 'sign in to sencheq' | 'claim your cheque';
+  purpose: 'sign in to sencheq' | 'claim your cheque' | 'claim your giveaway';
   minutes?: number;
 }): EmailContent {
   const { code, purpose, minutes = 5 } = params;

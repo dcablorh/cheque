@@ -326,6 +326,53 @@ ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_usdc_stroops BIGINT CHECK (fee_
 ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_treasury VARCHAR(56);
 ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_tx_hash VARCHAR(64);
 ALTER TABLE cheques ADD COLUMN IF NOT EXISTS fee_paid_at TIMESTAMPTZ;
+
+-- Giveaways: one pot funded by an admin's wallet, claimed in equal shares through a public link.
+CREATE TABLE IF NOT EXISTS giveaways (
+  id UUID PRIMARY KEY,
+  slug VARCHAR(32) NOT NULL UNIQUE,
+  message VARCHAR(280),
+  share_stroops BIGINT NOT NULL CHECK (share_stroops > 0),
+  slots INT NOT NULL CHECK (slots > 0),
+  fee_stroops BIGINT NOT NULL DEFAULT 0,
+  fee_treasury VARCHAR(56),
+  funder_address VARCHAR(56) NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  state VARCHAR(20) NOT NULL DEFAULT 'PENDING_FUNDING' CHECK (state IN ('PENDING_FUNDING', 'ACTIVE', 'CLOSED')),
+  create_tx_hash VARCHAR(64),
+  close_tx_hash VARCHAR(64),
+  created_by VARCHAR(254) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS giveaway_claims (
+  id UUID PRIMARY KEY,
+  giveaway_id UUID NOT NULL REFERENCES giveaways(id) ON DELETE CASCADE,
+  email_hash VARCHAR(64) NOT NULL,
+  device_hash VARCHAR(64) NOT NULL,
+  chain VARCHAR(16) NOT NULL CHECK (chain IN ('stellar', 'base', 'solana')),
+  address VARCHAR(255) NOT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'BURNING', 'FORWARDING', 'PAID', 'FAILED')),
+  stellar_tx VARCHAR(128),
+  burn_tx VARCHAR(128),
+  forward_tx VARCHAR(128),
+  cctp_fee_micro BIGINT,
+  last_error TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+-- One claim per verified email, per phone and per payout wallet. A failed claim frees its place.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_giveaway_claim_email ON giveaway_claims (giveaway_id, email_hash) WHERE status <> 'FAILED';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_giveaway_claim_device ON giveaway_claims (giveaway_id, device_hash) WHERE status <> 'FAILED';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_giveaway_claim_wallet ON giveaway_claims (giveaway_id, address) WHERE status <> 'FAILED';
+
+CREATE TABLE IF NOT EXISTS giveaway_sessions (
+  token_hash VARCHAR(64) PRIMARY KEY,
+  giveaway_id UUID NOT NULL REFERENCES giveaways(id) ON DELETE CASCADE,
+  email_hash VARCHAR(64) NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL
+);
 `;
 
 

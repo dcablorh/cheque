@@ -20,6 +20,8 @@ import {
   OnChainFee,
   encodeOnChainFee,
   decodeOnChainFee,
+  OnChainGiveaway,
+  decodeOnChainGiveaway,
   OnChainLockInfo,
 } from './contract-types.js';
 import { ChannelPool } from './channel-pool.js';
@@ -445,6 +447,64 @@ export class ChequeContractClient {
   /** Unsigned cancel for the funder's wallet to sign (only the funder may cancel). */
   async prepareCancel(funderPublicKey: string, chequeIdHex: string) {
     return this.prepareUnsigned(funderPublicKey, 'cancel', [xdr.ScVal.scvBytes(chequeIdHexToBytes(chequeIdHex))]);
+  }
+
+  // --- Giveaways: one pot, many claimants ---
+
+  /** Unsigned create_giveaway for the funder's wallet: pot to escrow and fee to treasury in one go. */
+  async prepareCreateGiveaway(p: { funderPublicKey: string; giveawayIdHex: string; shareStroops: bigint; slots: number; expiresAt: number }) {
+    return this.prepareUnsigned(p.funderPublicKey, 'create_giveaway', [
+      new Address(p.funderPublicKey).toScVal(),
+      xdr.ScVal.scvBytes(chequeIdHexToBytes(p.giveawayIdHex)),
+      new Address(p.funderPublicKey).toScVal(),
+      nativeToScVal(p.shareStroops, { type: 'i128' }),
+      nativeToScVal(p.slots, { type: 'u32' }),
+      nativeToScVal(p.expiresAt, { type: 'u64' }),
+    ]);
+  }
+
+  async prepareCancelGiveaway(funderPublicKey: string, giveawayIdHex: string) {
+    return this.prepareUnsigned(funderPublicKey, 'cancel_giveaway', [xdr.ScVal.scvBytes(chequeIdHexToBytes(giveawayIdHex))]);
+  }
+
+  /** Pays one share (claim authority only). `claimantHex` is a 32-byte keyed hash of the person. */
+  async claimShare(authoritySigner: KeySigner, p: { giveawayIdHex: string; claimantHex: string; to: string }) {
+    return this.invokeContract({
+      functionName: 'claim_share',
+      args: [
+        xdr.ScVal.scvBytes(chequeIdHexToBytes(p.giveawayIdHex)),
+        xdr.ScVal.scvBytes(chequeIdHexToBytes(p.claimantHex)),
+        new Address(p.to).toScVal(),
+      ],
+      signer: authoritySigner,
+    });
+  }
+
+  private async view(functionName: string, args: xdr.ScVal[]): Promise<unknown> {
+    const tx = new TransactionBuilder(new Account(Keypair.random().publicKey(), '0'), {
+      fee: '100',
+      networkPassphrase: this.config.networkPassphrase,
+    })
+      .addOperation(Operation.invokeContractFunction({ contract: this.config.contractId, function: functionName, args }))
+      .setTimeout(30)
+      .build();
+    const sim = await this.rpcServer.simulateTransaction(tx);
+    if (rpc.Api.isSimulationError(sim)) throw parseContractError(new Error(sim.error));
+    if (!sim.result?.retval) throw new Error(`${functionName} returned nothing`);
+    return scValToNative(sim.result.retval);
+  }
+
+  async getGiveaway(giveawayIdHex: string): Promise<OnChainGiveaway> {
+    return decodeOnChainGiveaway(await this.view('get_giveaway', [xdr.ScVal.scvBytes(chequeIdHexToBytes(giveawayIdHex))]));
+  }
+
+  async hasClaimed(giveawayIdHex: string, claimantHex: string): Promise<boolean> {
+    return Boolean(
+      await this.view('has_claimed', [
+        xdr.ScVal.scvBytes(chequeIdHexToBytes(giveawayIdHex)),
+        xdr.ScVal.scvBytes(chequeIdHexToBytes(claimantHex)),
+      ])
+    );
   }
 
   private async prepareUnsigned(
