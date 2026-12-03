@@ -110,7 +110,7 @@ export interface ChequeServiceDeps {
 }
 
 /** h*****@gmail.com: enough for the recipient to recognise their inbox, not enough to leak it. */
-function maskEmail(email: string): string {
+export function maskEmail(email: string): string {
   const [user, domain] = email.split('@');
   if (!domain) return 'your email';
   // show the first four letters so people recognise their own inbox: dcab••••@gmail.com
@@ -426,7 +426,7 @@ export function startSweeper(pool: Pool, intervalMs = 30_000): () => void {
   return () => clearInterval(timer);
 }
 
-async function hasUsdcTrustline(env: Env, address: string): Promise<boolean | 'unknown'> {
+export async function hasUsdcTrustline(env: Env, address: string): Promise<boolean | 'unknown'> {
   try {
     const res = await fetch(`${env.STELLAR_HORIZON_URL}/accounts/${address}`);
     if (res.status === 404) return false;

@@ -21,6 +21,8 @@ import { buildChainHandlerFromEnv } from './chain-runtime.js';
 import { createChainAppliedHook, registerChequeRoutes, startSweeper, sweepExpiredCheques } from './cheque-service.js';
 import { buildCctpAdapterFromEnv, buildCctpHandlerFromEnv } from './cctp-runtime.js';
 import { RateLimiter } from './rate-limit.js';
+import { createGiveawayOperationHandler, registerGiveawayRoutes } from './giveaway-service.js';
+import { EnvKeypairSigner } from '@cheque/chain';
 import { registerAdminRoutes } from './admin-routes.js';
 
 export async function buildApp() {
@@ -150,7 +152,18 @@ ${params.text}
   // Initialize and start BullMQ outbox worker
   const chain = await buildChainHandlerFromEnv(env, pool, createChainAppliedHook(pool, env.STELLAR_NETWORK));
   const cctpAdapter = buildCctpAdapterFromEnv(env);
+  const onGiveawayOperation =
+    chain && env.CLAIM_AUTHORITY_SECRET
+      ? createGiveawayOperationHandler({
+          pool,
+          chain: chain.client,
+          authority: new EnvKeypairSigner(env.CLAIM_AUTHORITY_SECRET),
+          settlementPublicKey: env.SETTLEMENT_ACCOUNT_PUBLIC,
+          cctp: cctpAdapter,
+        })
+      : undefined;
   const outboxWorker = createOutboxWorker({
+    onGiveawayOperation,
     // Without Redis the processor polls the outbox table directly (used on Vercel).
     redisUrl: backgroundWorkersEnabled ? env.REDIS_URL : undefined,
     onChainOperation: chain?.handler,
@@ -281,6 +294,7 @@ ${params.text}
     settlementPublicKey: env.SETTLEMENT_ACCOUNT_PUBLIC,
     cctpAdapter,
   });
+  registerGiveawayRoutes({ app: apiApp, pool, env, chainClient: chain?.client, emailOtpService, emailClient, cctpAdapter });
   registerAdminRoutes({ app: apiApp, pool, token: env.ADMIN_API_TOKEN, feeBps: env.FEE_BPS, feeTreasury: env.FEE_TREASURY_ADDRESS, emailClient, appUrl: env.NEXT_PUBLIC_APP_URL });
   }, { prefix: '/api' });
 

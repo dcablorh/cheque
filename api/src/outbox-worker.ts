@@ -10,6 +10,8 @@ export interface OutboxWorkerDependencies {
   redisUrl?: string;
   onChainOperation?: (item: OutboxItem) => Promise<void>;
   onCctpOperation?: (item: OutboxItem) => Promise<void>;
+  /** Pays giveaway claims (topic `chain:giveaway`). */
+  onGiveawayOperation?: (item: OutboxItem) => Promise<void>;
   emailClient?: EmailClient;
 }
 
@@ -177,6 +179,13 @@ export function createOutboxWorker(deps: OutboxWorkerDependencies = {}): OutboxP
     }
     logger.info(`[Outbox] Executing CCTP operation for aggregate ${item.aggregateId}`);
     await deps.onCctpOperation(item);
+  });
+
+  processor.registerHandler('chain:giveaway', async (item: OutboxItem) => {
+    if (!deps.onGiveawayOperation) {
+      throw new Error(`No giveaway handler configured for ${item.aggregateId}`);
+    }
+    await deps.onGiveawayOperation(item);
   });
 
   processor.registerHandler('email:cheque:alert', createChequeAlertHandler(deps.emailClient));
