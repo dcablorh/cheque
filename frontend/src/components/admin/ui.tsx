@@ -1,7 +1,9 @@
+import { Children, cloneElement, isValidElement } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import type { ChequeStatus } from '@/lib/admin/model';
 import { shortAddr } from '@/lib/admin/model';
+import { fmtTime } from './format';
 
 export function PageHeader({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
   return (
@@ -20,10 +22,13 @@ export function Kpi({
   value,
   unit,
   hint,
+  rows,
   tone = 'light',
 }: {
   label: string;
-  value: React.ReactNode;
+  value?: React.ReactNode;
+  /** Several related counts, one labelled line each, in place of a single value. */
+  rows?: [string, React.ReactNode][];
   unit?: string;
   hint?: React.ReactNode;
   tone?: 'light' | 'dark' | 'lime';
@@ -35,12 +40,23 @@ export function Kpi({
         ? 'bg-lime-500 text-green-900 border-transparent'
         : 'bg-white text-green-900 border-green-900/10';
   return (
-    <div className={`rounded-lg border p-5 ${cls}`}>
+    <div className={`min-w-0 rounded-lg border p-4 sm:p-5 ${cls}`}>
       <p className={`text-[12px] font-bold uppercase tracking-[.12em] ${tone === 'dark' ? 'text-cream-100/60' : 'text-ink-mute'}`}>{label}</p>
-      <p className="mt-2 flex items-baseline gap-1.5">
-        <span className="wide text-[30px] leading-none">{value}</span>
-        {unit && <span className={`text-sm font-bold ${tone === 'dark' ? 'text-lime-400' : 'text-ink-soft'}`}>{unit}</span>}
-      </p>
+      {rows ? (
+        <dl className="mt-2 space-y-1">
+          {rows.map(([name, count]) => (
+            <div key={name} className="flex items-baseline justify-between gap-3">
+              <dt className="text-sm font-bold text-ink-soft">{name}</dt>
+              <dd className="wide text-lg leading-tight">{count}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5">
+          <span className="wide text-[26px] leading-none sm:text-[30px]">{value}</span>
+          {unit && <span className={`text-sm font-bold ${tone === 'dark' ? 'text-lime-400' : 'text-ink-soft'}`}>{unit}</span>}
+        </p>
+      )}
       {hint && <p className={`mt-2 text-[13px] ${tone === 'dark' ? 'text-cream-100/70' : 'text-ink-mute'}`}>{hint}</p>}
     </div>
   );
@@ -118,27 +134,48 @@ export function Empty({ children }: { children: React.ReactNode }) {
   return <p className="rounded-md bg-cream-100 px-4 py-6 text-center text-sm text-ink-mute">{children}</p>;
 }
 
-export function Table({ head, children }: { head: React.ReactNode[]; children: React.ReactNode }) {
+/** Rows stack into labelled lines when the card is too narrow for columns (see .admin-table in globals.css). */
+export function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
+  const rows = Children.map(children, (row) => {
+    if (!isValidElement<{ children?: React.ReactNode }>(row)) return row;
+    const cells = Children.map(row.props.children, (cell, i) => (isValidElement<{ label?: string }>(cell) ? cloneElement(cell, { label: head[i] }) : cell));
+    return cloneElement(row, undefined, cells);
+  });
   return (
-    <div className="-mx-5 overflow-x-auto sm:-mx-6">
-      <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+    <div className="admin-table-wrap -mx-5 overflow-x-auto sm:-mx-6">
+      <table className="admin-table w-full border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-green-900/10 text-[11px] font-bold uppercase tracking-[.1em] text-ink-mute">
-            {head.map((h, i) => (
-              <th key={i} className="whitespace-nowrap px-5 py-2.5 first:pl-5 sm:px-6">
+            {head.map((h) => (
+              <th key={h} className="whitespace-nowrap px-2.5 py-2.5 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6">
                 {h}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-green-900/5">{children}</tbody>
+        <tbody className="divide-y divide-green-900/5">{rows}</tbody>
       </table>
     </div>
   );
 }
 
-export function Td({ children, className = '' }: { children?: React.ReactNode; className?: string }) {
-  return <td className={`whitespace-nowrap px-5 py-3 align-middle sm:px-6 ${className}`}>{children}</td>;
+export function Td({ children, className = '', label }: { children?: React.ReactNode; className?: string; label?: string }) {
+  return (
+    <td data-label={label} className={`whitespace-nowrap px-2.5 py-3 align-middle first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6 ${className}`}>
+      <div>{children}</div>
+    </td>
+  );
+}
+
+/** Date over time, so date columns stay narrow and line up. */
+export function When({ ts }: { ts: number | null | undefined }) {
+  const [date, time] = fmtTime(ts).split(', ');
+  return (
+    <span className="inline-block leading-tight">
+      <span className="block">{date}</span>
+      {time && <span className="block text-xs text-ink-mute">{time}</span>}
+    </span>
+  );
 }
 
 export function Tabs({ items, active }: { items: { href: string; label: string; key: string; count?: number }[]; active: string }) {

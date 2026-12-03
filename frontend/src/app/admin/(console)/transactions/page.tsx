@@ -3,8 +3,8 @@ import { loadAdminData } from '@/lib/admin/chain';
 import { explorer } from '@/lib/admin/config';
 import { shortAddr } from '@/lib/admin/model';
 import { AutoRefresh } from '@/components/admin/AutoRefresh';
-import { Card, Empty, ExtLink, KindPill, PageHeader, Table, Tabs, Td, WalletLink } from '@/components/admin/ui';
-import { fmtTime, formatUsdc } from '@/components/admin/format';
+import { Card, Empty, ExtLink, KindPill, PageHeader, Table, Tabs, Td, WalletLink, When } from '@/components/admin/ui';
+import { formatUsdc } from '@/components/admin/format';
 
 export const dynamic = 'force-dynamic';
 const PAGE = 50;
@@ -33,17 +33,19 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       />
       <Card>
         {slice.length ? (
-          <Table head={['Time (GMT)', 'Event', 'Cheque', 'Amount', 'From / to', 'Signed by', 'Ledger', 'Transaction']}>
+          <Table head={['Time (GMT)', 'Event', 'Cheque', 'Amount', 'From / to', 'Signed by', 'Transaction · ledger']}>
             {slice.map((e) => (
               <tr key={e.id}>
-                <Td className="text-ink-soft">{fmtTime(e.ts)}</Td>
+                <Td className="text-ink-soft"><When ts={e.ts} /></Td>
                 <Td><KindPill kind={e.kind} /></Td>
                 <Td className="font-mono text-[13px]">{e.chequeId ? shortAddr(e.chequeId, 6) : '—'}</Td>
                 <Td className="font-bold">{e.amount ? `${formatUsdc(BigInt(e.amount))} USDC` : '—'}</Td>
                 <Td><WalletLink address={e.kind === 'created' ? e.funder : e.to ?? e.address} labels={data.labels} /></Td>
                 <Td><WalletLink address={e.initiator} labels={data.labels} /></Td>
-                <Td className="font-mono text-[13px] text-ink-soft">{e.ledger.toLocaleString('en-US')}</Td>
-                <Td>{e.txHash ? <ExtLink href={ex.tx(e.txHash)}>{shortAddr(e.txHash, 6)}</ExtLink> : <ExtLink href={ex.op(e.toid)}>operation</ExtLink>}</Td>
+                <Td>
+                  <span className="block">{e.txHash ? <ExtLink href={ex.tx(e.txHash)}>{shortAddr(e.txHash, 6)}</ExtLink> : <ExtLink href={ex.op(e.toid)}>operation</ExtLink>}</span>
+                  <span className="block font-mono text-xs text-ink-mute">ledger {e.ledger.toLocaleString('en-US')}</span>
+                </Td>
               </tr>
             ))}
           </Table>

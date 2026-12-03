@@ -4,9 +4,12 @@ import { loadAdminData } from '@/lib/admin/chain';
 import { backendOverview } from '@/lib/admin/backend';
 import { explorer } from '@/lib/admin/config';
 import { AutoRefresh } from '@/components/admin/AutoRefresh';
-import { UsageChart } from '@/components/admin/UsageChart';
+import { Chart } from '@/components/admin/Chart';
+import { SERIES } from '@/components/admin/colors';
+import { Figure, OutcomeBar } from '@/components/admin/Breakdown';
+import { analyze } from '@/lib/admin/analytics';
 import { Card, Empty, ExtLink, Kpi, KindPill, PageHeader, Table, Td, WalletLink } from "@/components/admin/ui";
-import { ago, formatUsdc, micro, minor, num } from '@/components/admin/format';
+import { ago, duration, fmtDay, formatUsdc, micro, minor, num } from '@/components/admin/format';
 import { shortAddr } from '@/lib/admin/model';
 
 export const dynamic = 'force-dynamic';
@@ -18,8 +21,10 @@ export default async function AdminOverview({ searchParams }: { searchParams: { 
   const t = data.totals;
   const ex = explorer(data.network);
   const range = (searchParams.range && searchParams.range in RANGES ? searchParams.range : '30d') as keyof typeof RANGES;
-  const days = RANGES[range];
-  const points = days ? data.daily.slice(-days) : data.daily;
+  const a = analyze(data.cheques, data.daily, RANGES[range]);
+  const dayLabels = a.days.map(fmtDay);
+  const amount = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+  const period = range === 'all' ? 'all time' : `last ${RANGES[range]} days`;
   const escrow = data.contracts.reduce((a, c) => a + (c.escrowBalance ?? 0n), 0n);
   const escrowKnown = data.contracts.every((c) => c.escrowBalance != null);
   const top = [...data.wallets]
@@ -43,11 +48,11 @@ export default async function AdminOverview({ searchParams }: { searchParams: { 
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Kpi tone="dark" label="Total volume" value={formatUsdc(t.createdVolume)} unit="USDC" hint={`${num(t.created)} cheques · avg ${formatUsdc(t.avgCheque)} USDC`} />
         <Kpi label="Claimed" value={num(t.redeemed)} hint={`${formatUsdc(t.redeemedVolume)} USDC paid out`} />
         <Kpi label="Pending" value={num(t.active + t.locked)} hint={`${formatUsdc(t.outstandingVolume)} USDC still in escrow`} />
-        <Kpi label="Expired · cancelled · refunded" value={`${t.expired} · ${t.cancelled} · ${t.refunded}`} hint={`${formatUsdc(t.cancelledVolume + t.refundedVolume)} USDC returned to senders`} />
+        <Kpi label="Not claimed" rows={[['Expired', t.expired], ['Cancelled', t.cancelled], ['Refunded', t.refunded]]} hint={`${formatUsdc(t.cancelledVolume + t.refundedVolume)} USDC returned to senders`} />
         <Kpi
           tone="lime"
           label="Escrow balance (live)"
@@ -69,37 +74,88 @@ export default async function AdminOverview({ searchParams }: { searchParams: { 
         />
       </div>
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-[1.6fr_1fr]">
-        <Card
-          title="Usage over time"
-          action={
-            <div className="flex gap-1">
-              {Object.keys(RANGES).map((r) => (
-                <Link
-                  key={r}
-                  href={`/admin?range=${r}`}
-                  className={`rounded-full px-3 py-1 text-xs font-bold ${r === range ? 'bg-green-900 text-cream-100' : 'text-ink-soft hover:bg-green-900/5'}`}
-                >
-                  {r === 'all' ? 'All' : r}
-                </Link>
-              ))}
-            </div>
-          }
-        >
-          <UsageChart points={points} />
+      <div className="mb-4 mt-8 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="display text-[28px] text-green-900">Analytics</h2>
+        <nav className="flex gap-1 rounded-full border border-green-900/10 bg-white p-1" aria-label="Chart period">
+          {Object.keys(RANGES).map((r) => (
+            <Link
+              key={r}
+              href={`/admin?range=${r}`}
+              scroll={false}
+              aria-current={r === range ? 'page' : undefined}
+              className={`rounded-full px-4 py-1.5 text-xs font-bold ${r === range ? 'bg-green-900 text-cream-100' : 'text-ink-soft hover:bg-green-900/5'}`}
+            >
+              {r === 'all' ? 'All' : r}
+            </Link>
+          ))}
+        </nav>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-3">
+        <Card title="Volume sent" className="min-w-0 xl:col-span-2">
+          <Figure value={amount(a.totalVolume)} unit="USDC" caption={`written into cheques, ${period}`} />
+          <Chart type="bar" labels={dayLabels} unit="USDC" summary={`Daily cheque volume, ${period}`} series={[{ name: 'Volume', color: SERIES.green, values: a.volume }]} />
         </Card>
-        <Card title="Top wallets by volume" action={<Link href="/admin/wallets" className="text-sm font-bold text-brand-700 hover:underline">All wallets</Link>}>
+        <Card title="Outcomes" className="min-w-0">
+          <Figure value={a.claimRate == null ? '—' : `${Math.round(a.claimRate * 100)}%`} caption="claim rate of finished cheques" />
+          <OutcomeBar outcomes={a.outcomes} />
+        </Card>
+
+        <Card title="Cheques per day" className="min-w-0 xl:col-span-2">
+          <Figure value={num(a.cheques)} caption={`cheques created, ${period}`} />
+          <Chart
+            type="bar"
+            labels={dayLabels}
+            summary={`Cheques created and claimed per day, ${period}`}
+            series={[
+              { name: 'Created', color: SERIES.green, values: a.created },
+              { name: 'Claimed', color: SERIES.pink, values: a.claimed },
+            ]}
+          />
+        </Card>
+        <Card title="Cheque size" className="min-w-0">
+          <Figure value={a.medianAmount == null ? '—' : amount(a.medianAmount)} unit="USDC" caption="median cheque" />
+          <Chart type="bar" labels={a.sizes.map((b) => b.label)} summary="Cheques by amount in USDC" series={[{ name: 'Cheques', color: SERIES.green, values: a.sizes.map((b) => b.count) }]} />
+        </Card>
+
+        <Card title="Running total" className="min-w-0 xl:col-span-2">
+          <Figure value={amount(a.totalPaidOut)} unit="USDC" caption={`paid out to recipients, ${period}`} />
+          <Chart
+            type="area"
+            labels={dayLabels}
+            unit="USDC"
+            summary={`Cumulative USDC sent and claimed, ${period}`}
+            series={[
+              { name: 'Sent', color: SERIES.green, values: a.cumVolume },
+              { name: 'Claimed', color: SERIES.pink, values: a.cumPaidOut },
+            ]}
+          />
+        </Card>
+        <Card title="Time to claim" className="min-w-0">
+          <Figure value={a.medianClaimSecs == null ? '—' : duration(a.medianClaimSecs)} caption="median, from created to claimed" />
+          <Chart type="bar" labels={a.claimTimes.map((b) => b.label)} summary="Claimed cheques by time to claim" series={[{ name: 'Claims', color: SERIES.green, values: a.claimTimes.map((b) => b.count) }]} />
+        </Card>
+
+        <Card title="Active wallets" className="min-w-0 xl:col-span-2">
+          <Figure value={num(Math.max(0, ...a.activeWallets))} caption={`busiest day, ${period}`} />
+          <Chart type="line" labels={dayLabels} summary={`Wallets active per day, ${period}`} series={[{ name: 'Active wallets', color: SERIES.green, values: a.activeWallets }]} />
+        </Card>
+        <Card title="Top wallets" className="min-w-0" action={<Link href="/admin/wallets" className="text-sm font-bold text-brand-700 hover:underline">All wallets</Link>}>
+          <p className="mb-3 text-[13px] text-ink-mute">By volume sent and received, all time</p>
           {top.length ? (
-            <ul className="divide-y divide-green-900/5">
+            <ul className="space-y-3">
               {top.map((w) => (
-                <li key={w.address} className="flex items-center justify-between gap-3 py-2.5">
-                  <WalletLink address={w.address} labels={data.labels} />
-                  <div className="text-right">
-                    <p className="text-sm font-bold">{formatUsdc(w.sentVolume + w.receivedVolume)} USDC</p>
-                    <p className="text-xs text-ink-mute">
-                      {w.sentCount} sent · {w.receivedCount} received · {ago(w.lastSeen)}
-                    </p>
+                <li key={w.address}>
+                  <div className="flex items-start justify-between gap-3">
+                    <WalletLink address={w.address} labels={data.labels} />
+                    <p className="text-sm font-bold tabular-nums">{formatUsdc(w.sentVolume + w.receivedVolume)} USDC</p>
                   </div>
+                  <div className="mt-1 h-2 rounded-full bg-cream-200">
+                    <div className="h-2 rounded-full bg-[#1F8A3B]" style={{ width: `${Number(((w.sentVolume + w.receivedVolume) * 100n) / (top[0].sentVolume + top[0].receivedVolume))}%` }} />
+                  </div>
+                  <p className="mt-1 text-xs text-ink-mute">
+                    {w.sentCount} sent · {w.receivedCount} received · {ago(w.lastSeen)}
+                  </p>
                 </li>
               ))}
             </ul>

@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { loadAdminData } from '@/lib/admin/chain';
 import { AutoRefresh } from '@/components/admin/AutoRefresh';
-import { Card, Empty, PageHeader, Table, Tabs, Td, WalletLink } from '@/components/admin/ui';
-import { ago, fmtTime, formatUsdc } from '@/components/admin/format';
+import { Card, Empty, PageHeader, Table, Tabs, Td, WalletLink, When } from '@/components/admin/ui';
+import { ago, formatUsdc } from '@/components/admin/format';
 import type { WalletStats } from '@/lib/admin/model';
 
 export const dynamic = 'force-dynamic';
@@ -43,11 +43,11 @@ export default async function WalletsPage({ searchParams }: { searchParams: { q?
               <tr key={w.address}>
                 <Td><WalletLink address={w.address} labels={data.labels} /></Td>
                 <Td className="text-xs font-bold text-ink-soft">{w.roles.join(', ') || 'Signer'}</Td>
-                <Td><b>{w.sentCount}</b> <span className="text-ink-mute">· {formatUsdc(w.sentVolume)} USDC</span></Td>
-                <Td><b>{w.receivedCount}</b> <span className="text-ink-mute">· {formatUsdc(w.receivedVolume)} USDC</span></Td>
-                <Td><b>{w.refundedCount}</b> <span className="text-ink-mute">· {formatUsdc(w.refundedVolume)}</span></Td>
+                <Td><b className="block leading-tight">{w.sentCount}</b><span className="block text-xs text-ink-mute">{formatUsdc(w.sentVolume)} USDC</span></Td>
+                <Td><b className="block leading-tight">{w.receivedCount}</b><span className="block text-xs text-ink-mute">{formatUsdc(w.receivedVolume)} USDC</span></Td>
+                <Td><b className="block leading-tight">{w.refundedCount}</b><span className="block text-xs text-ink-mute">{formatUsdc(w.refundedVolume)} USDC</span></Td>
                 <Td>{w.txCount}</Td>
-                <Td className="text-ink-soft">{fmtTime(w.firstSeen)}</Td>
+                <Td className="text-ink-soft"><When ts={w.firstSeen} /></Td>
                 <Td className="text-ink-soft">{ago(w.lastSeen)}</Td>
               </tr>
             ))}

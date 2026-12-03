@@ -39,7 +39,7 @@ export default async function SystemPage() {
             {c.error ? (
               <p className="text-sm text-[#9C1D12]">{c.error}</p>
             ) : (
-              <dl className="grid grid-cols-[150px_1fr] gap-x-4 gap-y-2.5 text-sm">
+              <dl className="grid grid-cols-[110px_minmax(0,1fr)] sm:grid-cols-[150px_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
                 <dt className="text-ink-mute">Status</dt>
                 <dd className="font-bold">{c.config?.paused ? <span className="text-[#9C1D12]">Paused</span> : <span className="text-brand-700">Live</span>}</dd>
                 <dt className="text-ink-mute">USDC in escrow</dt>

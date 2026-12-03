@@ -7,7 +7,7 @@ import { backendWallet } from '@/lib/admin/backend';
 import { explorer } from '@/lib/admin/config';
 import { shortAddr } from '@/lib/admin/model';
 import { AutoRefresh } from '@/components/admin/AutoRefresh';
-import { Card, ChequeStatusPill, Empty, ExtLink, Kpi, KindPill, PageHeader, Table, Td, WalletLink } from '@/components/admin/ui';
+import { Card, ChequeStatusPill, Empty, ExtLink, Kpi, KindPill, PageHeader, Table, Td, WalletLink, When } from '@/components/admin/ui';
 import { fmtTime, formatUsdc, micro, minor } from '@/components/admin/format';
 
 export const dynamic = 'force-dynamic';
@@ -35,7 +35,7 @@ export default async function WalletPage({ params }: { params: { address: string
         {address} <ExtLink href={ex.account(address)}>stellar.expert</ExtLink>
       </p>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Kpi tone="dark" label="USDC balance (live)" value={balances.usdc != null ? Number(balances.usdc).toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: 2 }) : '—'} unit="USDC"
           hint={balances.error ?? (balances.exists ? (balances.hasUsdcTrustline ? `${Number(balances.xlm ?? 0).toFixed(2)} XLM` : 'No USDC trustline') : 'Account not found on Horizon')} />
         <Kpi label="Cheques sent" value={w?.sentCount ?? 0} hint={`${formatUsdc(w?.sentVolume ?? 0n)} USDC`} />
@@ -62,7 +62,7 @@ export default async function WalletPage({ params }: { params: { address: string
               const counter = e.kind === 'created' ? undefined : data.cheques.find((c) => c.id === e.chequeId)?.funder;
               return (
                 <tr key={e.id}>
-                  <Td className="text-ink-soft">{fmtTime(e.ts)}</Td>
+                  <Td className="text-ink-soft"><When ts={e.ts} /></Td>
                   <Td><KindPill kind={e.kind} /></Td>
                   <Td className="text-xs font-bold text-ink-soft">{role}</Td>
                   <Td className="font-mono text-[13px]">{e.chequeId ? shortAddr(e.chequeId, 6) : '—'}</Td>
@@ -83,7 +83,7 @@ export default async function WalletPage({ params }: { params: { address: string
           {sent.length ? (
             <ul className="divide-y divide-green-900/5">
               {sent.map((c) => (
-                <li key={c.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5 text-sm">
                   <span className="font-mono text-[13px]">{shortAddr(c.id, 6)}</span>
                   <ChequeStatusPill status={c.status} />
                   <span className="font-bold">{formatUsdc(c.amount)} USDC</span>
@@ -99,7 +99,7 @@ export default async function WalletPage({ params }: { params: { address: string
           {received.length ? (
             <ul className="divide-y divide-green-900/5">
               {received.map((c) => (
-                <li key={c.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2.5 text-sm">
                   <span className="font-mono text-[13px]">{shortAddr(c.id, 6)}</span>
                   <WalletLink address={c.funder} labels={data.labels} />
                   <span className="font-bold">{formatUsdc(c.amount)} USDC</span>
@@ -129,7 +129,7 @@ export default async function WalletPage({ params }: { params: { address: string
                     <Td className="font-bold">{minor(c.faceMinor)} {c.currency}</Td>
                     <Td>{minor(c.feeMinor)} {c.currency}</Td>
                     <Td className="text-xs">{c.destChain ? `${c.destChain} · ${c.payoutStatus ?? '—'}${c.cctpFeeMicro ? ` · Circle fee ${micro(c.cctpFeeMicro)}` : ''}` : '—'}</Td>
-                    <Td className="text-ink-soft">{fmtTime(Math.floor(new Date(c.createdAt).getTime() / 1000))}</Td>
+                    <Td className="text-ink-soft"><When ts={Math.floor(new Date(c.createdAt).getTime() / 1000)} /></Td>
                   </tr>
                 ))}
               </Table>
