@@ -36,7 +36,7 @@ type Payment = {
 
 export function Payroll({ config, agent, preview }: { config: AppConfig; agent: boolean; preview: boolean }) {
   const { address, sign } = useWallet();
-  const [code, setCode] = useState((preview && config.corridors.find(c => c.code === 'US')?.code) || config.corridors[0]?.code);
+  const [code, setCode] = useState(((preview || config.localTestnet) && config.corridors.find(c => c.code === 'US')?.code) || config.corridors[0]?.code);
   const [payrollId, setPayrollId] = useState('');
   const [runs, setRuns] = useState<Run[]>([]);
   useEffect(() => {
@@ -124,6 +124,9 @@ export function Payroll({ config, agent, preview }: { config: AppConfig; agent: 
 
   async function approve(row: Payment) {
     if (!address || busy || row.uncertain || row.txHash || (owner && owner !== address)) return;
+    if (address === config.localTestnet?.wallet &&
+        !window.confirm('Approve ' + fmtMoney(row.amount, currency) + ' for ' + row.email +
+          ' using about ' + (cost(row) + fee(row)).toFixed(4) + ' test USDC including fees?')) return;
     setOwner(address);
     setBusy(true);
     setError('');
@@ -202,6 +205,10 @@ export function Payroll({ config, agent, preview }: { config: AppConfig; agent: 
         {agent && <label>Invoice or milestone file<input className="block w-full" type="file" onChange={e => setInvoice(e.target.files?.[0])} /></label>}
         {agent && <label>Proposal cap ({currency})<input type="number" min="0" step="0.01" className="field" value={limit} onChange={e => setLimit(e.target.value)} /></label>}
       </div>
+      {!agent && config.localTestnet && !raw && <button type="button" className="text-sm font-semibold underline"
+        onClick={() => { setCode('US'); setRaw('Ama Owusu,ama@example.com,1.50\nNia Kamau,nia@example.com,1.75'); }}>
+        Load two test payments ($3.25 before fees)
+      </button>}
       <label className="block">Recipients
         <span className="my-2 block text-sm">Paste rows or import a CSV. Each row needs a name, email and amount in {currency}.</span>
         <textarea className="field min-h-36 font-mono text-sm" value={raw} placeholder="Ama Owusu,ama@example.com,250.00" onChange={e => setRaw(e.target.value)} />
@@ -228,6 +235,7 @@ export function Payroll({ config, agent, preview }: { config: AppConfig; agent: 
         {rows.map(row => <div key={row.email} className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
           <div className="min-w-0 break-all"><strong>{row.name}</strong><p className="text-sm">{row.email}</p></div>
           <span>{fmtMoney(row.amount, currency)}</span>
+          {row.txHash && row.claimUrl && <a className="font-semibold underline" href={row.claimUrl} target="_blank" rel="noreferrer">Open claim</a>}
           {row.txHash ? <button className="underline" onClick={() => navigator.clipboard.writeText(row.claimUrl!).then(() => setError('Claim link copied.')).catch(() => setError('Clipboard unavailable. Open Cheques to share.'))}>Copy claim link</button> :
             <span>{row.uncertain ? 'Check Cheques' : token ? 'Delegated' : row.id ? 'Created' : 'Pending'}</span>}
         </div>)}

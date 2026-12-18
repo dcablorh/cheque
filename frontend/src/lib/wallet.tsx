@@ -1,5 +1,6 @@
 'use client';
 
+import { authed, publicApi, type AppConfig } from './api';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import {
@@ -19,6 +20,7 @@ interface WalletCtx {
   busy: boolean;
   error: string;
   connect: () => Promise<void>;
+  useTestWallet: () => Promise<void>;
   passkey: (create: boolean) => Promise<void>;
   disconnect: () => Promise<void>;
   /** Asks the wallet to sign a transaction XDR; resolves with the signed XDR. */
@@ -127,6 +129,16 @@ export function WalletProvider({ children, networkPassphrase }: { children: Reac
     }
   }, [np]);
 
+  const useTestWallet = useCallback(async () => {
+    if (!['localhost', '127.0.0.1'].includes(location.hostname)) return;
+    try {
+      const { localTestnet } = await publicApi.get<AppConfig>('/config');
+      if (!localTestnet?.wallet) throw new Error('Test wallet is unavailable.');
+      sessionStorage.setItem('sencheq.local-wallet', localTestnet.wallet);
+      remember(localTestnet.wallet);
+    } catch (e) { setError((e as Error).message); }
+  }, []);
+
   const passkey = useCallback(async (create: boolean) => {
     setBusy(true);
     setError('');
@@ -144,12 +156,20 @@ export function WalletProvider({ children, networkPassphrase }: { children: Reac
     } catch {
       /* ignore */
     }
+    sessionStorage.removeItem('sencheq.local-wallet');
     remember(null);
   }, [np]);
 
   const sign = useCallback(
     async (xdr: string, networkPassphrase: string) => {
       if (!address) throw new Error('Connect a wallet first.');
+      if (networkPassphrase === 'Test SDF Network ; September 2015' &&
+          address === sessionStorage.getItem('sencheq.local-wallet')) {
+        const response = await authed<{signedXdr: string}>('/local/sign', {
+          method: 'POST', body: JSON.stringify({ xdr }),
+        });
+        return response.signedXdr;
+      }
       if (localStorage.getItem('sencheq.passkey.' + address)) {
         const client = await import('./stellar-treasury');
         return client.signPasskey(address, xdr, networkPassphrase);
@@ -161,7 +181,7 @@ export function WalletProvider({ children, networkPassphrase }: { children: Reac
     [address]
   );
 
-  const value = useMemo(() => ({ address, busy, error, connect, disconnect, passkey, sign }), [address, busy, error, connect, disconnect, passkey, sign]);
+  const value = useMemo(() => ({ address, busy, error, connect, disconnect, useTestWallet, passkey, sign }), [address, busy, error, connect, disconnect, useTestWallet, passkey, sign]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
