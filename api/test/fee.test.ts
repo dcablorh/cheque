@@ -18,6 +18,10 @@ const calls: { fn: string; arg: any }[] = [];
 
 const CAP = 500_000_000n; // 50 USDC
 const fakeChain = {
+  verifyDelegation: (unsigned: string, signed: string) => {
+    if (unsigned !== 'CREATE_XDR' || signed !== 'APPROVED') throw new Error('signature');
+    return 'a'.repeat(64);
+  },
   getFee: async () => ({ treasury, bps: 130, maxFee: CAP }),
   prepareCreateCheque: async (a: any) => (calls.push({ fn: 'prepareCreate', arg: a }), { xdr: 'CREATE_XDR', networkPassphrase: 'test' }),
   submitSignedTransaction: async () => ({ txHash: crypto.randomBytes(32).toString('hex'), ledger: 2 }),
@@ -63,6 +67,43 @@ describe('platform fee (130 bps) at cheque creation', () => {
 
   const create = (a: FastifyInstance, amount: number, withWallet = true) =>
     a.inject({ method: 'POST', url: '/cheques', headers: H, payload: { payeeName: 'Ama', corridor: 'GH', amount, expiryHours: 48, ...(withWallet ? { funderAddress: funder } : {}) } });
+
+  it('groups payroll by sender and rejects concurrent duplicate recipients', async () => {
+    const payrollId = crypto.randomUUID();
+    const issue = (payeeEmail: string) => app.inject({
+      method: 'POST', url: '/cheques', headers: H,
+      payload: { payrollId, payeeEmail, payeeName: 'Ama', corridor: 'KE', amount: 100, funderAddress: funder },
+    });
+    const responses = await Promise.all([issue('ama@example.com'), issue('AMA@example.com')]);
+    expect(responses.map(r => r.statusCode).sort()).toEqual([201, 409]);
+    expect((await issue('jo@example.com')).statusCode).toBe(201);
+    const history = await app.inject({ method: 'GET', url: '/payroll', headers: H });
+    expect(history.json().runs).toContainEqual(expect.objectContaining({
+      id: payrollId, recipients: 2, pending: 2, total: '20000', currency: 'KES',
+    }));
+  });
+
+  it('binds an agent grant to the invoice, enforces the veto window and accepts revocation', async () => {
+    const invoiceHash = crypto.randomBytes(32).toString('hex');
+    const created = await app.inject({ method: 'POST', url: '/cheques', headers: H, payload: {
+      payeeName: 'Jo', payeeEmail: 'jo@example.com', amount: 100, funderAddress: funder,
+    } });
+    const { id } = created.json();
+    const post = (url: string, payload: object, headers = H) => app.inject({ method: 'POST', url, headers, payload });
+    expect((await post('/cheques/' + id + '/tx/prepare', { op: 'create', invoiceHash })).statusCode).toBe(200);
+    const approve = '/agents/' + id + '/approve';
+    expect((await post(approve, { signedXdr: 'CHANGED' })).statusCode).toBe(400);
+    const approval = await post(approve, { signedXdr: 'APPROVED' });
+    expect(approval.statusCode).toBe(200);
+    const auth = { authorization: 'Bearer ' + approval.json().token };
+    expect((await post('/agents/release', { invoiceHash: 'b'.repeat(64) }, auth)).statusCode).toBe(401);
+    const first = await post('/agents/release', { invoiceHash }, auth);
+    expect(first.statusCode).toBe(202);
+    expect(Date.parse(first.json().releaseAt) - Date.now()).toBeGreaterThan(890000);
+    expect((await post('/agents/release', { invoiceHash }, auth)).json()).toEqual(first.json());
+    expect((await post('/agents/' + id + '/veto', {})).statusCode).toBe(200);
+    expect((await post('/agents/release', { invoiceHash }, auth)).statusCode).toBe(401);
+  });
 
   it('advertises the effective rate in /config', async () => {
     const on = (await app.inject({ method: 'GET', url: '/config' })).json();

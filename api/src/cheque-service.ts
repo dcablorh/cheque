@@ -1,3 +1,4 @@
+import { registerAgentApprovals } from './agent-approvals.js';
 import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
@@ -478,6 +479,13 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     }
   };
 
+  registerAgentApprovals(deps, requireSender, id => loadById(pool, id),
+    c => activateFunded(pool, c, 'agent:create_cheque'));
+
+  const delegated = async (id: string) => (await pool.query(
+    `SELECT 1 FROM agent_approvals WHERE cheque_id=$1 AND status IN ('DRAFT','ARMED','WAITING','SUBMITTING')
+     AND expires_at>now()`, [id])).rowCount;
+
   // ---- Sender -----------------------------------------------------------------------------
 
   app.get('/me', async (request, reply) => {
@@ -496,10 +504,11 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
   });
 
   app.get('/config', async () => {
-    const corridors = await Promise.all(
+    const available = await Promise.all(
       enabledCorridors.map(async (code) => {
         const c = CORRIDORS[code];
-        const quote = await fx.getQuote(c.currency);
+        const quote = await fx.getQuote(c.currency).catch(() => null);
+        if (!quote) return null;
         return {
           code: c.code,
           name: c.name,
@@ -518,7 +527,8 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
         };
       })
     );
-    const ghsQuote = await fx.getQuote('GHS');
+    const corridors = available.filter(c => c !== null);
+    const ghsQuote = await fx.getQuote('GHS').catch(() => null);
     // Creating a cheque fails while the fee cannot be read, so showing 0 here never undercharges.
     const fee = await currentFee().catch((e) => {
       logger.warn(`[config] could not read the on-chain fee: ${(e as Error).message}`);
@@ -526,6 +536,7 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     });
     return {
       network: env.STELLAR_NETWORK,
+      blendPool: env.STELLAR_NETWORK === 'TESTNET' ? env.BLEND_TESTNET_POOL : undefined,
       chainEnabled: deps.chainEnabled,
       walletFunding: deps.chainEnabled && !!deps.chainClient,
       cctpEnabled: !!deps.cctpAdapter && !!deps.settlementPublicKey,
@@ -538,12 +549,14 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       networkPassphrase: env.STELLAR_NETWORK_PASSPHRASE,
       corridors,
       // Legacy Ghana-only fields, kept for existing clients.
+      ...(ghsQuote && {
       fxGhsPerUsdc: ghsQuote.rate,
       fxSource: ghsQuote.source,
       fxUpdatedAt: ghsQuote.updatedAt.toISOString(),
       minAmountGhs: minorToDecimalString(
         convertStroopsToFiatMinor(MIN_STROOPS, ghsQuote.rate, 'ROUND_UP')
       ),
+      }),
       maxAmountGhs: '1000000.00',
       momoPayouts: false,
     };
@@ -573,7 +586,9 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     if (amountError) return reply.badRequest(amountError);
 
     const face = decimalToMinor(amount);
-    const { rate } = await fx.getQuote(currency);
+    const quote = await fx.getQuote(currency).catch(() => null);
+    if (!quote) return reply.serviceUnavailable('Exchange rate unavailable. Please try again later.');
+    const { rate } = quote;
     const stroops = quantizeStroopsToSixDecimals(convertFiatMinorToStroops(face, rate));
     let onChainFee: { treasury: string; bps: number; maxFee: bigint };
     try {
@@ -601,11 +616,15 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     const chequeId = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + input.expiryHours * 3600 * 1000);
 
-    await withTransaction(async (client) => {
-      await client.query(
+    if (input.payrollId && (!input.payeeEmail || !input.funderAddress)) {
+      return reply.badRequest('Payroll requires a recipient email and a funding wallet.');
+    }
+    const duplicate = await withTransaction(async (client) => {
+      const inserted = await client.query(
         `INSERT INTO cheques (id, public_code, claim_token_hash, sender_id, payee_name, payee_contact_type, payee_contact, face_amount_minor, fee_minor, note, state, expires_at, usdc_amount_stroops, fx_rate,
-            corridor, currency, signature, funder_address, fee_usdc_stroops, fee_treasury)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'PENDING_FUNDING',$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+            corridor, currency, signature, funder_address, fee_usdc_stroops, fee_treasury, payroll_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'PENDING_FUNDING',$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+         ON CONFLICT (sender_id, payroll_id, lower(payee_contact)) WHERE payroll_id IS NOT NULL DO NOTHING`,
         [
           chequeId,
           publicCode,
@@ -626,8 +645,10 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
           input.funderAddress ?? null,
           feeStroops ? feeStroops.toString() : null,
           feeStroops ? onChainFee.treasury : null,
+          input.payrollId ?? null,
         ]
       );
+      if (!inserted.rowCount) return true;
       await client.query(
         `INSERT INTO fundings (cheque_id, method, status, amount_minor, provider_ref)
          VALUES ($1, 'USDC', 'PENDING', $2, $3)`,
@@ -665,6 +686,7 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       );
     });
 
+    if (duplicate) return reply.conflict('This recipient already has a cheque in this run.');
     return reply.code(201).send({
       id: chequeId,
       publicCode,
@@ -681,6 +703,20 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       claimToken: rawToken,
       claimUrl: `${env.NEXT_PUBLIC_APP_URL}/c/${rawToken}`,
     });
+  });
+
+  app.get('/payroll', async (request, reply) => {
+    const userId = requireSender(request, reply);
+    if (!userId) return;
+    const result = await pool.query(
+      `SELECT payroll_id AS id, currency, MIN(created_at) AS started, COUNT(*)::int AS recipients,
+              SUM(face_amount_minor)::text AS total, COUNT(*) FILTER (WHERE state = 'PENDING_FUNDING')::int AS pending,
+              COUNT(*) FILTER (WHERE state = 'SETTLED')::int AS claimed, MIN(note) AS memo
+         FROM cheques WHERE sender_id = $1 AND payroll_id IS NOT NULL
+        GROUP BY payroll_id, currency ORDER BY MIN(created_at) DESC LIMIT 30`,
+      [userId]
+    );
+    return { runs: result.rows };
   });
 
   app.get('/cheques', async (request, reply) => {
@@ -786,6 +822,7 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     if (!userId) return;
     const c = await loadById(pool, request.params.id);
     if (!c || c.senderId !== userId) return reply.notFound('Cheque not found');
+    if (await delegated(c.id)) return reply.conflict('Veto the agent approval first.');
     // Unfunded wallet cheques can be discarded without an on-chain transaction.
     if (c.state === 'PENDING_FUNDING' && c.funderAddress) {
       try {
@@ -829,7 +866,7 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
 
   const walletTxOp = { create: 'create_cheque', cancel: 'cancel' } as const;
 
-  app.post<{ Params: { id: string }; Body: { op?: string } }>('/cheques/:id/tx/prepare', async (request, reply) => {
+  app.post<{ Params: { id: string }; Body: { op?: string; invoiceHash?: string } }>('/cheques/:id/tx/prepare', async (request, reply) => {
     const userId = requireSender(request, reply);
     if (!userId) return;
     if (!deps.chainClient) return reply.serviceUnavailable('Chain settlement is not configured.');
@@ -851,15 +888,32 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
           return reply.conflict('The platform fee has changed since this cheque was written. Please write it again.');
         }
       }
-      return op === 'create'
+      const invoice = request.body.invoiceHash;
+      if (invoice !== undefined && (op !== 'create' || env.STELLAR_NETWORK !== 'TESTNET' ||
+          typeof invoice !== 'string' || !/^[a-f0-9]{64}$/.test(invoice) || !c.payeeContact)) {
+        return reply.badRequest('Invalid testnet invoice.');
+      }
+      if (op === 'create' && !invoice && await delegated(c.id)) return reply.conflict('Veto the agent approval first.');
+      const prepared = op === 'create'
         ? await deps.chainClient.prepareCreateCheque({
             funderPublicKey: c.funderAddress,
+            delegated: !!invoice,
             chequeIdHex: idHex,
             refundTo: c.funderAddress,
             amountStroops: BigInt(c.usdcAmountStroops ?? 0),
             expiresAt: Math.floor(c.expiresAt.getTime() / 1000),
           })
         : await deps.chainClient.prepareCancel(c.funderAddress, idHex);
+      if (invoice) {
+        const stored = await pool.query(
+          `INSERT INTO agent_approvals (cheque_id,owner_id,unsigned_xdr,invoice_hash,expires_at)
+           VALUES ($1,$2,$3,$4,now()+interval '58 minutes')
+           ON CONFLICT (cheque_id) DO UPDATE SET unsigned_xdr=excluded.unsigned_xdr,expires_at=excluded.expires_at
+           WHERE agent_approvals.status='DRAFT' AND agent_approvals.invoice_hash=excluded.invoice_hash`,
+          [c.id, userId, prepared.xdr, invoice]);
+        if (!stored.rowCount) return reply.conflict('Approval already processed.');
+      }
+      return prepared;
     } catch (e) {
       return reply.badRequest((e as Error).message);
     }
@@ -877,6 +931,7 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       const c = await loadById(pool, request.params.id);
       if (!c || c.senderId !== userId) return reply.notFound('Cheque not found');
       if (!c.funderAddress) return reply.conflict('This cheque is not funded from a wallet.');
+      if (op === 'create' && await delegated(c.id)) return reply.conflict('Veto the agent approval first.');
       const need: ChequeState = op === 'cancel' ? 'ACTIVE' : 'PENDING_FUNDING';
       if (c.state !== need) return reply.conflict(`Cheque is ${c.state}; expected ${need}.`);
 
@@ -1237,6 +1292,7 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       requiresEmailOtp: !!deps.emailOtpService && cheque.payeeContactType === 'EMAIL' && !!cheque.payeeContact,
       payeeFullName,
       network: env.STELLAR_NETWORK,
+      blendPool: env.STELLAR_NETWORK === 'TESTNET' ? env.BLEND_TESTNET_POOL : undefined,
     };
     },
   );

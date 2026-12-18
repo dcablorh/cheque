@@ -239,7 +239,7 @@ ALTER TABLE cheques ADD COLUMN IF NOT EXISTS signature TEXT;
 ALTER TABLE cheques ADD COLUMN IF NOT EXISTS funder_address VARCHAR(56);
 ALTER TABLE cheques ADD COLUMN IF NOT EXISTS corridor VARCHAR(2) NOT NULL DEFAULT 'GH';
 ALTER TABLE cheques DROP CONSTRAINT IF EXISTS cheques_corridor_check;
-ALTER TABLE cheques ADD CONSTRAINT cheques_corridor_check CHECK (corridor IN ('GH', 'NG', 'US'));
+ALTER TABLE cheques ADD CONSTRAINT cheques_corridor_check CHECK (corridor IN ('GH', 'NG', 'US', 'KE', 'GB', 'PH'));
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(255);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email);
@@ -252,13 +252,31 @@ DROP TABLE IF EXISTS webhook_events;
 -- while enforcing the requirement on every new or updated row.
 ALTER TABLE users ADD CONSTRAINT users_contact_check CHECK (email IS NOT NULL) NOT VALID;
 
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS payroll_id UUID;
+CREATE TABLE IF NOT EXISTS agent_approvals (
+  cheque_id UUID PRIMARY KEY REFERENCES cheques(id),
+  owner_id UUID NOT NULL REFERENCES users(id),
+  unsigned_xdr TEXT NOT NULL,
+  signed_xdr TEXT,
+  tx_hash TEXT,
+  invoice_hash TEXT NOT NULL,
+  token_hash TEXT UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  release_at TIMESTAMPTZ,
+  status TEXT NOT NULL DEFAULT 'DRAFT',
+  locked_until TIMESTAMPTZ,
+  UNIQUE(owner_id, invoice_hash)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS payroll_recipient_once
+  ON cheques (sender_id, payroll_id, lower(payee_contact)) WHERE payroll_id IS NOT NULL;
+
 ALTER TABLE cheques ADD COLUMN IF NOT EXISTS currency VARCHAR(3) NOT NULL DEFAULT 'GHS';
 ALTER TABLE cheques DROP CONSTRAINT IF EXISTS cheques_currency_check;
-ALTER TABLE cheques ADD CONSTRAINT cheques_currency_check CHECK (currency IN ('GHS', 'NGN', 'USD'));
+ALTER TABLE cheques ADD CONSTRAINT cheques_currency_check CHECK (currency IN ('GHS', 'NGN', 'USD', 'KES', 'GBP', 'PHP'));
 
 ALTER TABLE ledger_entries DROP CONSTRAINT IF EXISTS ledger_entries_currency_check;
 ALTER TABLE ledger_entries ADD CONSTRAINT ledger_entries_currency_check
-  CHECK (currency IN ('GHS', 'NGN', 'USD', 'USDC'));
+  CHECK (currency IN ('GHS', 'NGN', 'USD', 'KES', 'GBP', 'PHP', 'USDC'));
 
 -- Session tokens are now stored as SHA-256 hex (64 chars). Expire any leftover plaintext values.
 UPDATE claim_sessions
