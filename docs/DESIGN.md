@@ -1,6 +1,6 @@
 # sencheq design system
 
-> Bold, blunt, human money. Dark forest green and cream, one electric lime for actions, huge condensed headlines, and a single hot-pink highlight. A streetwise friend who is good with money, not a bank.
+> Editorial money. Warm paper canvas, near-black forest ink, hairline borders, one electric lime for actions, tight oversized headlines and a single hot-pink marker word. A streetwise friend who is good with money, not a bank.
 
 This is the system the web app is built with today. When you build or change a screen, match this file. When this file and the code disagree, fix whichever is wrong in the same change.
 
@@ -12,7 +12,9 @@ This is the system the web app is built with today. When you build or change a s
 | Interactive pieces (code boxes, count-up, scroll bar, expiry demo) | `frontend/src/components/Extras.tsx` |
 | Wallet and account menus | `WalletButton.tsx`, `AccountMenu.tsx` |
 | Phone call-to-action dock | `MobileDock.tsx` |
-| Brand art (illustrations, shapes, dividers, email images) | `frontend/public/brand/` |
+| Marketing site styles (announcement bar, floating nav, hero, tabs, sections) | `frontend/src/app/landing.css` |
+| Marketing site pieces (nav, platform tabs, GSAP motion layer) | `frontend/src/components/landing/` |
+| Brand art (illustrations, shapes, dividers, matte 3D renders) | `frontend/public/brand/` (landing renders in `brand/redesign/`) |
 
 The palette, shapes and illustrations come from our brand kit (Bold Green Fintech). The sencheq wordmark and mark are our own and are kept as they are.
 
@@ -20,8 +22,8 @@ The palette, shapes and illustrations come from our brand kit (Bold Green Fintec
 
 1. **The cheque is the hero.** It is always drawn as a long landscape cheque, at every screen width. On the claim success screen it is the biggest thing on the page.
 2. **One action colour.** Lime means "do this". Nothing else is lime-filled except success.
-3. **Type is the loudest thing.** Headlines are huge, condensed and uppercase. Body text stays calm.
-4. **Flat colour blocks.** Sections alternate dark green, cream and lime, joined by wave dividers. No gradients, no glass, no heavy shadows.
+3. **Type is the loudest thing.** Headlines are huge, tightly tracked (weight 600, tracking -.04em) and sentence case. Body text stays calm at 16–18px.
+4. **Paper, not glass.** The canvas is warm cream, cards are white or linen with 1px hairlines. Elevation is never done with drop shadows — only the cheque, toasts and floating menus carry one. One dark green band per page breaks the rhythm.
 5. **Show, don't explain the plumbing.** People see a cheque, a link and a wallet. Words like escrow, Soroban, bridging and chain IDs stay out of the interface.
 6. **Plain money words.** "Write a cheque", "Send the link", "Claim", "It is yours".
 
@@ -45,10 +47,14 @@ Use the Tailwind token, never a raw hex, except inside SVG art and emails.
 | Error text on light | `cedi` | `#C2281C` |
 | Warning | `warning` / `warning-100` | `#FFC83D` / `#FFF3CC` |
 | Muted text on light | `ink-mute` | `#4A5A4D` |
+| Page canvas | `canvas` (also `cream-100`) | `#F3EDE4` |
+| Linen surface (art frames, inset panels) | `linen` (also `cream-200`) | `#EAE3D8` |
+| Elevated card surface | `white` / `paper` | `#FFFFFF` |
+| Hairline border | `--hairline` / `border-hair` | `#122315` at 10% |
 
 Rules:
 - **Lime is the only action colour.** Primary buttons are lime with dark green text.
-- **Pink is a highlight, once per view.** One marker word in a headline, a burst shape or a badge. Never a button, never an error.
+- **Pink is a highlight, once per view.** One marker word in a headline, a burst shape or a badge. Never a button, never an error. Marker text is ink on pink (`.hl`), which passes 4.5:1; cream on pink does not.
 - **Never put lime text on cream or white.** It fails contrast. Use `brand-700` (`#1F7A1B`) for green text on light surfaces.
 - **Errors are red, never pink**, and always come with an icon and words.
 - **At most three colours in view**: the base, lime, and either cream or pink.
@@ -57,22 +63,22 @@ Rules:
 
 | Role | Font | Notes |
 |---|---|---|
-| Display | **Anton** | Headlines and big numbers, uppercase. Use the `.display` class. It is a single weight, so never add `font-bold`. |
-| Wide display | **Archivo Black** | Short marketing sub-heads (`.wide`). Use rarely. |
-| Body and UI | **DM Sans** | 400, 500 and 700. Labels and buttons are bold, sentence case. |
-| Cheque numbers | **DM Mono** | The cheque number and the MICR line on the cheque. |
+| Display | **Public Sans** (variable, 100–900) | Headlines and big numbers at weight 600, tracking -.04em, line-height 1.02, sentence case. Use the `.display` class. |
+| Body and UI | **Public Sans** | 400 body, 500 secondary, 600 labels and buttons. Sentence case. |
+| Cheque numbers | system mono (`--font-mono`) | The cheque number, MICR line and addresses. |
 
+- One family for everything (like the reference site), so the page reads as one voice.
 - All numbers use tabular figures.
-- Headline scale: hero `clamp(44px, 11.5vw, 150px)`, section `clamp(38px, 7vw, 84px)`, card `28 to 44px`.
-- **The marker word:** wrap one word of a headline in `<Marker>`. It renders a pink block with cream text, tilted -1.2°.
-- Uppercase is for display headlines and eyebrows only. UI text is sentence case.
+- Headline scale: hero `clamp(46px, 8.8vw, 104px)`, section `clamp(32px, 4.6vw, 62px)`, card `24 to 34px`.
+- **The marker word:** wrap one word of a headline in `<Marker>`. It renders a pink block with ink text (`.hl`).
+- Uppercase is for eyebrows and small labels only. UI text is sentence case.
 
 ## 4. Layout and shape
 
-- 1200px container, 20px side gutter on phones.
-- Radius: 10px small, 16px fields and notes (`rounded-md`), 24px cards (`rounded-lg`), 32px hero cards (`rounded-xl`), full pill for buttons, chips and badges.
-- Elevation is flat. Shadows are only used for the cheque itself, toasts and floating menus.
-- Sections alternate dark, cream and lime, joined with `<Divider>` waves from `public/brand/web`.
+- 1240px container (`.page-x` / `max-w-page`), 20px side gutter on phones.
+- Radius: 8px small, 12px fields, buttons and tabs (`rounded-md`), 16px cards (`rounded-lg`), 24px hero cards and art frames (`rounded-xl`), full pill for tags and badges.
+- Elevation is flat: cards are white or linen with 1px `--hairline` borders. Shadows are only used for the cheque itself, toasts and floating menus.
+- Sections sit on the cream canvas with generous vertical rhythm (`clamp(64px, 8.5vw, 120px)`); one full-bleed dark green band per page and one soft lime wash panel (final CTA, announcement bar).
 - Decorative shapes (`<Shape>`: swooshes, bursts, confetti) sit behind or beside content, never over text. On phones they are usually hidden.
 
 ### Phones
@@ -146,16 +152,17 @@ Drawn at a fixed 720px design width and scaled to fit its container (`ScaleToFit
 ## 7. Screens
 
 ### Landing (`/`)
-A dark hero with the headline and its pink "money" marker, then the cheque with a chat bubble showing the link being shared. Then, in order:
-1. The chat apps it works with.
-2. How it works: four cards, each with a small product mock.
-3. Anywhere: a ticker of countries ("and everywhere else"), a lime card for USDC wallet payouts that work in every country, and a card for local cash-out marked "Coming soon".
-4. Why cheques: mixed-size tiles.
-5. Safe by design: a cheque lifecycle card.
-6. Your cheque, your rules: an interactive expiry picker.
-7. FAQ.
-8. The lime call to action.
-9. The footer: slogan ticker, links, a cheque tear-off line and the giant wordmark.
+Editorial — one centred column of type on the cream canvas, with a floating white nav pill and a soft lime announcement strip. In order:
+1. Announcement bar (dismissible, remembered for the session) and the floating nav pill (links fold into a sheet on phones).
+2. Hero: pill, tight two-line headline with the pink marker word, subtitle, two buttons, a three-item trust line, and a framed matte 3D cheque render with two floating status chips.
+3. Statement band ("Send to settled") — one large sentence and a short paragraph.
+4. Platform overview: five vertical tabs (Payroll, Cheques, Treasury, Agents, Audit) that swap a panel with copy, a "Find out more" link and a product mock card.
+5. How it works: three numbered steps beside the interactive pay-run preview (`.pay-preview`).
+6. Why sencheq: three numbered feature cards.
+7. The claim: the wallet render with a floating chip and three steps (open the link, confirm by email, paste a wallet).
+8. Everywhere: a country marquee (flags + currency) and three corridor cards — write today, anywhere with a wallet, local cash-out coming soon.
+9. Safe by design: the one dark green band — Reliable, Trusted, Secure.
+10. FAQ accordion (first item open), the soft lime final call to action, and the dark green footer with a giant wordmark.
 
 There is no pricing section. The fee is shown before the sender confirms, inside the app.
 
@@ -175,10 +182,11 @@ The connected wallet is never filled in automatically. "Use my connected wallet"
 
 ## 8. Motion
 
-- 150 to 250ms, `cubic-bezier(.2,.8,.2,1)` (`ease-brand`).
-- Content rises in on scroll (`<Reveal>`), and success screens reveal in stages (`.rise-1` to `.rise-4`).
+- 150 to 250ms, `cubic-bezier(.2,.8,.2,1)` (`ease-brand`) inside the app.
+- The landing page has one GSAP layer (`LandingMotion.tsx`): the hero plays a short intro (pill, masked headline lines, subtitle, buttons, art, chips), `[data-reveal]` blocks rise in once on scroll, `[data-reveal-group]` staggers its items, the hero art drifts on a scrub, and the floating chips idle. Everything is opt-in through data attributes, so server HTML stays visible with JS off.
+- In-app content rises in on scroll (`<Reveal>`), and success screens reveal in stages (`.rise-1` to `.rise-4`).
 - Numbers count up once when they scroll into view.
-- Everything respects `prefers-reduced-motion`: loops stop, the cash rain is hidden, and content shows immediately.
+- Everything respects `prefers-reduced-motion` via `gsap.matchMedia`: loops stop, the cash rain is hidden, and content shows immediately.
 
 ## 9. Voice
 
