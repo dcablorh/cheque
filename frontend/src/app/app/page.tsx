@@ -1,5 +1,6 @@
 'use client';
 
+import { WorkspaceNav } from '@/components/Workspace';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, ChevronRight, Copy, ExternalLink, LogOut, Mail, MessageCircle, Plus, RefreshCw, Send, ShieldCheck } from 'lucide-react';
@@ -46,21 +47,7 @@ import { COUNTRIES, COUNTRY_LIST, type CountryCode } from '@/lib/countries';
 import { Flag } from '@/components/Flag';
 import { OtpInput } from '@/components/Extras';
 
-const LINKS_KEY = 'cheque.links.v1';
-const readLinks = (): Record<string, string> => {
-  try {
-    return JSON.parse(localStorage.getItem(LINKS_KEY) ?? '{}');
-  } catch {
-    return {};
-  }
-};
-const saveLink = (id: string, url: string) => {
-  try {
-    localStorage.setItem(LINKS_KEY, JSON.stringify({ ...readLinks(), [id]: url }));
-  } catch {
-    /* storage unavailable */
-  }
-};
+import { readLinks, saveLink, runWalletTx } from '@/lib/funding';
 
 /**
  * Recipient-facing share messages. One is picked at random when the share panel opens, so every
@@ -78,23 +65,6 @@ const SHARE_LINES = [
     `📮 Something good in the post today, ${p}: a ${a} cheque from ${s}. Tap the link, tell us where to send it, done.`,
 ];
 
-/** prepare -> wallet signs -> submit, for a deposit ('create', fee included) or a cancel. */
-async function runWalletTx(
-  id: string,
-  op: 'create' | 'cancel',
-  sign: (xdr: string, networkPassphrase: string) => Promise<string>
-) {
-  const prep = await authed<{ xdr: string; networkPassphrase: string }>(`/cheques/${id}/tx/prepare`, {
-    method: 'POST',
-    body: JSON.stringify({ op }),
-  });
-  const signedXdr = await sign(prep.xdr, prep.networkPassphrase);
-  return authed<{ state: string; txHash: string }>(`/cheques/${id}/tx/submit`, {
-    method: 'POST',
-    body: JSON.stringify({ op, signedXdr }),
-  });
-}
-
 type View = 'list' | 'new' | { shared: string; depositError?: string };
 
 export default function SenderApp() {
@@ -105,6 +75,12 @@ export default function SenderApp() {
     setSignedIn(!!session.get());
     setReady(true);
   }, []);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    const next = new URLSearchParams(location.search).get('next');
+    if (next && ['payroll', 'treasury', 'agents'].includes(next)) location.replace('/app/' + next);
+  }, [signedIn]);
 
   if (!ready) return null;
   return signedIn ? (
@@ -305,14 +281,15 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
           <AccountMenu name={s?.name} email={s?.email} isAdmin={isAdmin} onSignOut={onSignOut} />
         </div>
       </header>
+      <WorkspaceNav active="cheques" />
 
-      {config && !config.chainEnabled && (
+      {config && (!config.chainEnabled || !config.corridors.length) && (
         <p className="mt-6 rounded-md bg-warning-100 px-4 py-3 text-sm text-[#5c4300]">
           Sending is switched off right now, so new cheques cannot be issued. Please try again later.
         </p>
       )}
 
-      {view === 'new' && config && (
+      {view === 'new' && config && config.corridors.length > 0 && (
         <NewCheque
           config={config}
           onCancel={() => setView('list')}
@@ -341,7 +318,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
               <h1 className="display mt-1 text-[clamp(40px,6vw,60px)]">Your cheques</h1>
               <p className="mt-1 text-sm text-ink-soft">Everything you have sent, and where it stands.</p>
             </div>
-            <button className="btn-primary hidden sm:inline-flex" onClick={() => setView('new')} disabled={!!config && !config.chainEnabled}>
+            <button className="btn-primary hidden sm:inline-flex" onClick={() => setView('new')} disabled={!config?.chainEnabled || !config.corridors.length}>
               <Plus className="h-4 w-4" /> New cheque
             </button>
           </div>
@@ -378,7 +355,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
                   title="No cheques yet"
                   body="Write your first cheque. It takes under a minute."
                   action={
-                    <button className="btn-primary" onClick={() => setView('new')} disabled={!!config && !config.chainEnabled}>
+                    <button className="btn-primary" onClick={() => setView('new')} disabled={!config?.chainEnabled || !config.corridors.length}>
                       <Plus className="h-5 w-5" aria-hidden /> New cheque
                     </button>
                   }
@@ -413,7 +390,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
             })}
           </div>
           <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:hidden">
-            <button className="btn-primary pointer-events-auto w-full shadow-toast" onClick={() => setView('new')} disabled={!!config && !config.chainEnabled}>
+            <button className="btn-primary pointer-events-auto w-full shadow-toast" onClick={() => setView('new')} disabled={!config?.chainEnabled || !config.corridors.length}>
               <Plus className="h-5 w-5" aria-hidden /> New cheque
             </button>
           </div>
