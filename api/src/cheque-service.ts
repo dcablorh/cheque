@@ -46,7 +46,7 @@ import { FxRateService } from './fx-rate.js';
 import { EmailClient, OtpService, otpEmail } from '@cheque/notify';
 import type { Env } from '@cheque/shared';
 import { logger } from '@cheque/shared';
-import { deriveChequeIdHex, type ChequeContractClient, type CctpAdapter } from '@cheque/chain';
+import { EnvKeypairSigner, deriveChequeIdHex, type ChequeContractClient, type CctpAdapter } from '@cheque/chain';
 import type { ChainOperationPayload } from './chain-handler.js';
 
 /** Contract defaults (docs/CONTRACT.md): cheques >= 50 USDC wait 15 min before redeem. */
@@ -869,6 +869,23 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
 
   // ---- Wallet-signed deposits and cancels --------------------------------------------------
 
+  // Only the exact escrow envelopes prepared for this local sender can be signed.
+  const localEnvelopes = new Map<string, { sender: string; expires: number }>();
+  app.post<{ Body: { xdr?: string } }>('/local/sign', async (req, reply) => {
+    if (!localTestnet(env, req) || !env.FUNDING_ACCOUNT_SECRET || !deps.chainClient) return reply.notFound();
+    const userId = requireSender(req, reply);
+    if (!userId) return;
+    const encoded = req.body?.xdr;
+    if (typeof encoded !== 'string') return reply.badRequest('Missing testnet transaction.');
+    const grant = localEnvelopes.get(encoded);
+    if (!grant || grant.sender !== userId || grant.expires <= Date.now()) {
+      return reply.forbidden('Prepare this cheque again.');
+    }
+    localEnvelopes.delete(encoded);
+    const signer = new EnvKeypairSigner(env.FUNDING_ACCOUNT_SECRET);
+    return { signedXdr: await deps.chainClient.signLocalTestnetTransaction(encoded, signer) };
+  });
+
   const walletTxOp = { create: 'create_cheque', cancel: 'cancel' } as const;
 
   app.post<{ Params: { id: string }; Body: { op?: string; invoiceHash?: string } }>('/cheques/:id/tx/prepare', async (request, reply) => {
@@ -917,6 +934,12 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
            WHERE agent_approvals.status='DRAFT' AND agent_approvals.invoice_hash=excluded.invoice_hash`,
           [c.id, userId, prepared.xdr, invoice]);
         if (!stored.rowCount) return reply.conflict('Approval already processed.');
+      }
+      if (localTestnet(env, request) && c.funderAddress === deps.fundingPublicKey) {
+        for (const [key, grant] of localEnvelopes) {
+          if (grant.expires <= Date.now() || grant.sender === userId) localEnvelopes.delete(key);
+        }
+        localEnvelopes.set(prepared.xdr, { sender: userId, expires: Date.now() + 120000 });
       }
       return prepared;
     } catch (e) {

@@ -508,6 +508,17 @@ export class ChequeContractClient {
     );
   }
 
+  async signLocalTestnetTransaction(encoded: string, signer: KeySigner): Promise<string> {
+    const passphrase = 'Test SDF Network ; September 2015';
+    const tx = TransactionBuilder.fromXDR(encoded, passphrase);
+    if (this.config.networkPassphrase !== passphrase || !(tx instanceof Transaction) ||
+        tx.source !== await signer.getPublicKey() || tx.operations.length !== 1 ||
+        tx.operations[0].type !== 'invokeHostFunction') {
+      throw new Error('Unexpected testnet transaction.');
+    }
+    return (await signer.signTransaction(tx)).toXDR();
+  }
+
   verifyDelegation(unsigned: string, signed: string, owner: string): string {
     const expected = TransactionBuilder.fromXDR(unsigned, this.config.networkPassphrase);
     const tx = TransactionBuilder.fromXDR(signed, this.config.networkPassphrase);
