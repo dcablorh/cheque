@@ -115,19 +115,22 @@ export interface ChequeDetail extends ChequeSummary {
 }
 
 export interface CorridorConfig {
-  code: 'GH' | 'NG' | 'US';
+  code: 'GH' | 'NG' | 'US' | 'KE' | 'GB' | 'PH';
   name: string;
-  currency: 'GHS' | 'NGN' | 'USD';
+  currency: 'GHS' | 'NGN' | 'USD' | 'KES' | 'GBP' | 'PHP';
   minAmount: number;
   maxAmount: number;
   dialCode: string;
   payoutMethods: string[];
   /** Units of this currency per 1 USDC. */
   perUsdc: string;
+  fxSource: string;
+  minAmountUsdc: string;
 }
 
 export interface AppConfig {
   network: string;
+  blendPool?: string;
   chainEnabled: boolean;
   walletFunding?: boolean;
   cctpEnabled?: boolean;

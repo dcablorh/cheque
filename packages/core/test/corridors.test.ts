@@ -17,11 +17,14 @@ import {
 const VALID_STELLAR = 'G' + 'A'.repeat(55);
 
 describe('corridor registry', () => {
-  it('defines Ghana, Nigeria and the US with one currency each', () => {
-    expect(Object.keys(CORRIDORS).sort()).toEqual(['GH', 'NG', 'US']);
+  it('defines the six supported countries with one currency each', () => {
+    expect(Object.keys(CORRIDORS).sort()).toEqual(['GB', 'GH', 'KE', 'NG', 'PH', 'US']);
     expect(CORRIDORS.GH.currency).toBe('GHS');
     expect(CORRIDORS.NG.currency).toBe('NGN');
     expect(CORRIDORS.US.currency).toBe('USD');
+    expect(CORRIDORS.KE.currency).toBe('KES');
+    expect(CORRIDORS.GB.currency).toBe('GBP');
+    expect(CORRIDORS.PH.currency).toBe('PHP');
   });
 
   it('recognises only known corridor codes', () => {

@@ -21,6 +21,16 @@ function jsonResponse(body: unknown): Response {
 }
 
 describe('FxRateService', () => {
+  it('combines independent USD feeds and rejects divergent quotes per currency', async () => {
+    const env = makeEnv({ FX_SECONDARY_URL: 'https://second.test/', FX_MAX_SPREAD_PERCENT: 3 });
+    const fx = new FxRateService(env, async url => jsonResponse({
+      rates: String(url).includes('second') ? { KES: 102, GBP: 0.5 } : { KES: 100, GBP: 0.8 },
+    }));
+    await expect(fx.getQuote('KES')).resolves.toMatchObject({ rate: '101.000000' });
+    await expect(fx.getQuote('GBP')).rejects.toThrow('disagree');
+    await expect(fx.getQuote('PHP')).rejects.toThrow('No available');
+  });
+
   it('returns provider rates for GHS and NGN', async () => {
     const fetchFn = vi.fn(async () =>
       jsonResponse({ rates: { GHS: 15.4, NGN: 1540.25, USD: 1 } })

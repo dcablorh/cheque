@@ -226,7 +226,7 @@ async function finishSettled(
           ledgerTx: createSettlementConfirmedTransaction({
             chequeId,
             amountMinor: cheque.faceAmountMinor,
-            currency: cheque.currency as 'GHS' | 'NGN' | 'USD' | 'USDC',
+            currency: cheque.currency as 'GHS' | 'NGN' | 'USD' | 'KES' | 'GBP' | 'PHP' | 'USDC',
           }),
           outboxItems: [
             {
