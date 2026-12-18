@@ -19,6 +19,7 @@ interface WalletCtx {
   busy: boolean;
   error: string;
   connect: () => Promise<void>;
+  passkey: (create: boolean) => Promise<void>;
   disconnect: () => Promise<void>;
   /** Asks the wallet to sign a transaction XDR; resolves with the signed XDR. */
   sign: (xdr: string, networkPassphrase: string) => Promise<string>;
@@ -66,7 +67,12 @@ function loadKit(networkPassphrase: string) {
       const mobile = isMobileBrowser(navigator as NavigatorLike);
       const modules = planWalletModules({
         mobile,
-        defaults: defaultModules() as unknown as WalletModuleLike[],
+        defaults: (defaultModules() as unknown as WalletModuleLike[]).map(module => {
+          if (module.productName === 'Freighter') {
+            Object.defineProperty(module, 'productName', { value: 'Varial (Freighter)', configurable: true });
+          }
+          return module;
+        }),
         walletConnect: await loadWalletConnect(networkPassphrase),
       });
       StellarWalletsKit.init({
@@ -121,6 +127,17 @@ export function WalletProvider({ children, networkPassphrase }: { children: Reac
     }
   }, [np]);
 
+  const passkey = useCallback(async (create: boolean) => {
+    setBusy(true);
+    setError('');
+    try {
+      const client = await import('./stellar-treasury');
+      remember(await client.connectPasskey(create));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally { setBusy(false); }
+  }, []);
+
   const disconnect = useCallback(async () => {
     try {
       await (await loadKit(np)).disconnect();
@@ -133,6 +150,10 @@ export function WalletProvider({ children, networkPassphrase }: { children: Reac
   const sign = useCallback(
     async (xdr: string, networkPassphrase: string) => {
       if (!address) throw new Error('Connect a wallet first.');
+      if (localStorage.getItem('sencheq.passkey.' + address)) {
+        const client = await import('./stellar-treasury');
+        return client.signPasskey(address, xdr, networkPassphrase);
+      }
       const kit = await loadKit(networkPassphrase);
       const { signedTxXdr } = await kit.signTransaction(xdr, { networkPassphrase, address });
       return signedTxXdr;
@@ -140,7 +161,7 @@ export function WalletProvider({ children, networkPassphrase }: { children: Reac
     [address]
   );
 
-  const value = useMemo(() => ({ address, busy, error, connect, disconnect, sign }), [address, busy, error, connect, disconnect, sign]);
+  const value = useMemo(() => ({ address, busy, error, connect, disconnect, passkey, sign }), [address, busy, error, connect, disconnect, passkey, sign]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
