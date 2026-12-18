@@ -29,6 +29,15 @@
   --focus-ring: 0 0 0 2px #f3ede4, 0 0 0 4px #122315, 0 0 0 6px #4ed44a;
 }
 
+@layer base {
+  /* warm hairlines everywhere: Tailwind's default border colour is a cold gray */
+  *,
+  ::before,
+  ::after {
+    border-color: rgba(18, 35, 21, 0.12);
+  }
+}
+
 html,
 body {
   background: #f3ede4;
@@ -130,7 +139,8 @@ body {
   }
   /* the one pink highlight word per headline */
   .hl {
-    @apply relative inline-block rounded-[8px] bg-pink-500 px-[.16em] text-cream-100;
+    /* ink on pink reads at 4.7:1, where cream on pink only reaches 2.4:1 */
+    @apply relative inline-block rounded-[8px] bg-pink-500 px-[.16em] text-green-900;
     box-decoration-break: clone;
   }
   /* softened marker for big editorial headlines: a lime slab under the word */
@@ -154,6 +164,9 @@ body {
   }
 
   /* ---- editorial layout helpers ---- */
+  .app-bar {
+    @apply flex items-center justify-between gap-3 border-b border-[color:var(--hairline)] pb-4;
+  }
   .page-x {
     @apply mx-auto w-full max-w-page px-5 sm:px-8;
   }
@@ -522,6 +535,7 @@ body {
 .workspace section:has(>.field), .workspace section:has(>label) { background: #ffffff; }
 .field { caret-color: #28703b; }
 .recipient-shell { background: linear-gradient(180deg, #f7f2ea, #f3ede4 420px); }
+.claim-top { border-bottom: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.55); }
 .recipient-shell .card, .cheques-shell .card { background: #ffffff; padding-block: clamp(20px, 3vw, 32px); }
 .signin-shell .display { text-wrap: balance; }
 .admin-table th { letter-spacing: .06em; }
