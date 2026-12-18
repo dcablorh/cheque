@@ -29,7 +29,7 @@ export const EnvSchema = z.object({
 
   // Databases
   DATABASE_URL: z.string().url().default('postgresql://cheque_user:cheque_password@localhost:5432/cheque_db'),
-  REDIS_URL: z.string().url().default('redis://localhost:6379'),
+  REDIS_URL: z.union([z.literal(''), z.string().url()]).default('redis://localhost:6379'),
 
   // Stellar Network & Contracts
   STELLAR_NETWORK: z.enum(['TESTNET', 'PUBLIC']).default('TESTNET'),
