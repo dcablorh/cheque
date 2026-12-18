@@ -7,7 +7,7 @@ import { fmtTime } from './format';
 
 export function PageHeader({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="console-heading mb-7 flex flex-wrap items-end justify-between gap-4">
       <div>
         <p className="eyebrow text-ink-mute">{eyebrow}</p>
         <h1 className="display mt-1 text-[40px] text-green-900 sm:text-[52px]">{title}</h1>

@@ -185,7 +185,7 @@ export function Payroll({ config, agent, preview }: { config: AppConfig; agent: 
   }
 
   return <div className="run-layout">
-    <aside className="run-sidebar">
+    <aside aria-label="Funding and tools" className="run-sidebar">
     <Balance config={config} required={remaining.reduce((sum, r) => sum + cost(r) + fee(r), 0)} />
     {!agent && !rows.length && config.network === 'TESTNET' && <PrivateRun />}
     {config.localTestnet && !preview && <TestInbox />}

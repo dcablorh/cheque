@@ -147,19 +147,16 @@ function SignIn({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <main className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
+    <main className="signin-shell grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       {/* poster panel */}
       <aside className="on-dark relative hidden overflow-hidden bg-green-900 text-cream-100 lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <Shape name="swoosh-trio" className="absolute -right-56 -top-6 w-[600px] max-w-none opacity-60" />
+        <img src="/brand/motion/cheque.png" alt="" className="pointer-events-none absolute right-0 top-12 h-[38vh] w-full object-contain" />
         <Link href="/" className="relative justify-self-start" aria-label="sencheq home">
           <Logo tone="light" />
         </Link>
-        <div className="relative">
-          <p className="badge bg-green-700 text-lime-500">Cross-border cheques</p>
+        <div className="relative mt-[28vh]">
           <h2 className="display mt-6 text-[clamp(56px,6.5vw,96px)] !leading-[1.05]">
-            Money moves
-            <br />
-            like a <Marker>message.</Marker>
+            Your payroll<br />workspace.
           </h2>
           <p className="mt-6 max-w-sm text-lg text-cream-100/85">
             Write a cheque, send the link on any chat app. Your recipient needs no account and no app. They open it
@@ -269,7 +266,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
   const shared = typeof view === 'object' ? cheques?.find((c) => c.id === view.shared) : undefined;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-28 pt-5 sm:px-5 sm:pb-20 sm:pt-6">
+    <main className="cheques-shell mx-auto max-w-5xl px-4 pb-28 pt-5 sm:px-5 sm:pb-20 sm:pt-6">
       <header className="flex items-center justify-between gap-3">
         <Link href="/" className="shrink-0" aria-label="sencheq home"><Logo /></Link>
         <div className="flex min-w-0 items-center justify-end gap-2">

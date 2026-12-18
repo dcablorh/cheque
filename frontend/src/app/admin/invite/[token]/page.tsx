@@ -21,7 +21,7 @@ export default async function InvitePage({ params, searchParams }: { params: { t
   const res = await adminApi<{ name: string; identifier: string; role: AdminRole }>(`/admin/auth/invite/${encodeURIComponent(params.token)}`);
   const error = searchParams.error ? ERRORS[searchParams.error] : null;
   return (
-    <main className="on-dark flex min-h-screen items-center justify-center bg-green-900 px-4">
+    <main className="operator-entry on-dark flex min-h-screen items-center justify-center bg-green-900 px-4">
       <div className="w-full max-w-[420px]">
         <div className="mb-8 flex items-center justify-center gap-2">
           <Logo tone="light" />
