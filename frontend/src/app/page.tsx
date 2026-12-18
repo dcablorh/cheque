@@ -1,520 +1,512 @@
 import Link from 'next/link';
-import {
-  ArrowRight,
-  Check,
-  CircleCheck,
-  Lock,
-  MessageCircle,
-  Plus,
-  RotateCcw,
-  Scissors,
-  ShieldCheck,
-  Smartphone,
-  Wallet,
-  Zap,
-} from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock, Globe2, Lock, Mail, ShieldCheck, Smartphone, Wallet } from 'lucide-react';
+import { Logo } from '@/components/ui';
 import { PayPreview } from '@/components/PayPreview';
-import { CorridorMap, Divider, Illustration, Logo, Marker, NetworkBadge, Shape, type NetworkId } from '@/components/ui';
 import { Flag } from '@/components/Flag';
-import { Reveal } from '@/components/Reveal';
 import { MobileDock } from '@/components/MobileDock';
-import { ControlDemo, CountUp, ScrollBar } from '@/components/Extras';
+import { LandingNav } from '@/components/landing/LandingNav';
+import { PlatformTabs } from '@/components/landing/PlatformTabs';
+import { LandingMotion } from '@/components/landing/LandingMotion';
+import './landing.css';
 
 const STEPS = [
+  ['Prepare the run', 'Import a CSV or enter each recipient and amount. Review the total and fees before you fund anything.'],
+  ['Approve each cheque', 'Authorise the payments with your wallet. Share each private claim link with its recipient.'],
+  ['Follow the payment', 'See which cheques are waiting, claimed or refunded. Export an encrypted report for your records.'],
+];
+
+const WHY = [
   {
     n: '01',
-    title: 'Prepare a cheque',
-    body: 'Enter one person’s details or import a pay run. Check each amount and the estimated fees.',
+    title: 'One link',
+    body: 'Share a private claim link on WhatsApp, Telegram, Instagram, SMS or email. Whoever holds the link can claim, so send it only to the person it is for.',
   },
   {
     n: '02',
-    title: 'Send the link',
-    body: 'Approve the cheque in your wallet. Share each claim link privately with its recipient.',
+    title: 'No app, no account',
+    body: 'They open the link, confirm their email with a 6-digit code if you added one, and paste a wallet address. We spot the network from the address.',
   },
   {
     n: '03',
-    title: 'They open it',
-    body: 'Recipients review the amount and verify their email when prompted.',
-  },
-  {
-    n: '04',
-    title: 'They claim USDC',
-    body: 'They choose a Stellar, Base or Solana wallet to receive USDC.',
+    title: 'Nothing lost',
+    body: 'Cancel any time before it is claimed. If nobody claims it in time, the money comes back to you automatically.',
   },
 ];
 
-/**
- * Claiming works anywhere: the money lands in a USDC wallet, which has no borders. These are
- * just a sample of places for the ticker; the list is not a limit.
- */
-const ANYWHERE = [
-  { code: 'GH', name: 'Ghana' },
-  { code: 'NG', name: 'Nigeria' },
-  { code: 'US', name: 'United States' },
-  { code: 'KE', name: 'Kenya' },
-  { code: 'GB', name: 'United Kingdom' },
-  { code: 'PH', name: 'Philippines' },
-  { code: 'ZA', name: 'South Africa' },
-  { code: 'IN', name: 'India' },
-  { code: 'BR', name: 'Brazil' },
-  { code: 'EU', name: 'Europe' },
-  { code: 'CA', name: 'Canada' },
+const CORRIDORS = [
+  { code: 'GH', name: 'Ghana', currency: 'GHS' },
+  { code: 'NG', name: 'Nigeria', currency: 'NGN' },
+  { code: 'US', name: 'United States', currency: 'USD' },
+  { code: 'KE', name: 'Kenya', currency: 'KES' },
+  { code: 'GB', name: 'United Kingdom', currency: 'GBP' },
+  { code: 'PH', name: 'Philippines', currency: 'PHP' },
 ];
 
-/** Local cash-out (mobile money, bank) is coming country by country. First in line: */
-const CASHOUT_SOON = [
-  { code: 'GH', name: 'Ghana', local: 'Mobile Money', note: 'MTN, Telecel and AT' },
-  { code: 'NG', name: 'Nigeria', local: 'Bank transfer', note: 'Any Nigerian bank account' },
-  { code: 'US', name: 'United States', local: 'Bank transfer (ACH)', note: 'Routing and account number' },
+const CLAIM_STEPS = [
+  { icon: Mail, title: 'Open the link', body: 'They see the cheque, the amount and who it is from, drawn like a real landscape cheque.' },
+  { icon: Lock, title: 'Confirm by email', body: 'If you added their email, a 6-digit code keeps the link private to them.' },
+  { icon: Wallet, title: 'Paste a wallet', body: 'We recognise Stellar, Base or Solana from the address and show the fee before they confirm.' },
 ];
 
-const FEATURES = [
-  {
-    icon: MessageCircle, art: "feature-send-money",
-    title: 'Works in any chat',
-    body: 'A cheque is a link. Send it on WhatsApp, Telegram, Instagram, iMessage, SMS or email.',
-  },
-  {
-    icon: Smartphone, art: "feature-global",
-    title: 'No app, no account',
-    body: 'Your recipient needs the link and a minute. There is nothing to sign up for.',
-  },
-  {
-    icon: ShieldCheck, art: "feature-secure",
-    title: 'The link is the key',
-    body: 'Each link is a long random secret that cannot be guessed. Send it only to the person it is for.',
-  },
-  {
-    icon: Lock, art: "feature-cards",
-    title: 'Money set aside',
-    body: 'The moment you issue the cheque, the money is set aside for it. Nobody can spend it but the person who claims.',
-  },
-  {
-    icon: RotateCcw, art: "feature-rates",
-    title: 'Unclaimed comes back',
-    body: 'Every cheque has an expiry. If nobody claims it in time, it comes back to you automatically.',
-  },
-  {
-    icon: Zap, art: "feature-fast",
-    title: 'Arrives in minutes',
-    body: 'No multi-day waits and no middle banks taking a cut.',
-  },
+const QUESTIONS: [string, string][] = [
+  [
+    'How does a recipient get paid?',
+    'They open their private cheque link, verify their email when prompted and enter a supported USDC wallet address. The claim page shows the available networks and any transfer fee.',
+  ],
+  [
+    'Can I send just one payment?',
+    'Yes. Open Cheques to write a single payment, add a note and choose when it expires — 24 hours, 48 hours or 7 days.',
+  ],
+  [
+    'What happens to an unclaimed cheque?',
+    'An expired, unclaimed cheque returns to its funding wallet. Its status shows when the refund has completed. You can also cancel any time before it is claimed.',
+  ],
+  [
+    'Which currencies can I write a cheque in?',
+    'Ghanaian cedis (GHS), Nigerian naira (NGN) and US dollars (USD) today. More corridors are being added, and the fee is always shown before you confirm.',
+  ],
+  [
+    'Does the recipient need an app or an account?',
+    'No. They open the link in any browser, confirm their email if you added one, and paste a wallet address. We recognise Stellar, Base or Solana from the address.',
+  ],
+  [
+    'Can my team receive a bank deposit?',
+    'The current payroll flow pays USDC to wallets. Local cash-out — mobile money and bank transfer — is being connected, starting with Ghana, Nigeria and the United States.',
+  ],
 ];
-
-const FAQ = [
-  {
-    q: 'Does my recipient need an account or an app?',
-    a: 'No. They open the link and choose where the money goes. That is all.',
-  },
-  {
-    q: 'Which countries can I send to?',
-    a: 'Any country. If your recipient has a USDC wallet on Stellar, Base or Solana, they can claim it wherever they live. You write the cheque in GHS, NGN, USD, KES, GBP or PHP today.',
-  },
-  {
-    q: 'How does the recipient receive the money?',
-    a: 'Today they receive USDC in their own wallet, in any country. Local cash-out is coming soon, starting with Mobile Money in Ghana and bank accounts in Nigeria and the US. The claim page shows what is available.',
-  },
-  {
-    q: 'What if I send the cheque to the wrong person?',
-    a: 'You can cancel and get your money back any time before the recipient starts claiming it. After that, it is on its way to whoever claimed it.',
-  },
-  {
-    q: 'What if it is never claimed?',
-    a: 'Every cheque has an expiry (24 hours, 48 hours or 7 days, you choose). If it is still unclaimed when it expires, the money comes back to you automatically.',
-  },
-  {
-    q: 'Can I add a note or my signature?',
-    a: 'Yes. Add a short note and draw your signature, and both appear on the cheque your recipient opens.',
-  },
-  {
-    q: 'Is the link safe to share in a group chat?',
-    a: 'Only share it with the person it is for. Anyone who holds the link can claim the cheque, so keep it out of public groups.',
-  },
-];
-
-/** Circle-cropped flag chip, per the brand kit. */
-function FlagDot({ code, name, size = 32 }: { code: string; name: string; size?: number }) {
-  return <Flag round code={code} title={name} className={size > 32 ? 'h-12 w-12' : 'h-8 w-8'} />;
-}
-
-function SectionHead({ eyebrow, title, light }: { eyebrow: string; title: React.ReactNode; light?: boolean }) {
-  return (
-    <Reveal>
-      <p className={`eyebrow ${light ? 'text-lime-500' : 'text-brand-700'}`}>{eyebrow}</p>
-      <h2 className="display mt-4 text-[clamp(38px,7vw,84px)]">{title}</h2>
-    </Reveal>
-  );
-}
-
-/** Tiny product mock for each step, so the steps show the thing rather than describe it. */
-function StepVisual({ i }: { i: number }) {
-  if (i === 0)
-    return (
-      <div className="w-full max-w-[210px] space-y-2 rounded-md bg-white p-3 shadow-[0_0_0_1.5px_rgba(18,35,21,.1)]">
-        <div className="rounded-[10px] border-[1.5px] border-green-900/15 px-3 py-2 text-sm font-bold">Kojo Mensah</div>
-        <div className="flex items-center justify-between rounded-[10px] border-[1.5px] border-green-900 px-3 py-2">
-          <span className="display text-[22px] !leading-none tabular-nums">₵500.00</span>
-          <span className="h-5 w-0.5 animate-pulse-soft bg-green-900" aria-hidden />
-        </div>
-        <div className="rounded-full bg-lime-500 py-2 text-center text-xs font-bold">Issue cheque</div>
-      </div>
-    );
-  if (i === 1)
-    return (
-      <div className="w-full max-w-[220px] space-y-2">
-        <div className="ml-auto w-fit max-w-[90%] rounded-[18px] rounded-br-sm bg-lime-100 px-3 py-2 text-[13px] font-bold">Sent you ₵500.00</div>
-        <div className="ml-auto w-fit max-w-[95%] truncate rounded-[18px] rounded-br-sm bg-white px-3 py-2 font-mono text-[11px] text-green-800">sencheq.com/c/8fK2…</div>
-        <p className="text-right text-[11px] font-bold text-ink-mute">Delivered</p>
-      </div>
-    );
-  if (i === 2)
-    return (
-      <div className="w-full max-w-[210px] rounded-md bg-green-900 p-4 text-center text-cream-100">
-        <p className="text-xs text-cream-100/70">Ama sent you</p>
-        <p className="display text-[34px] !leading-none">₵500.00</p>
-        <div className="mt-3 rounded-full bg-lime-500 py-2 text-xs font-bold text-green-900">Claim ₵500.00</div>
-      </div>
-    );
-  return (
-    <div className="flex flex-col items-center gap-3">
-      <span className="inline-flex items-center gap-2 rounded-full bg-green-900 px-4 py-2.5 text-sm font-bold text-cream-100">
-        <CircleCheck className="h-5 w-5 text-lime-500" aria-hidden /> ₵500.00 delivered
-      </span>
-      <span className="font-mono text-[11px] font-bold text-green-900/70">to your USDC wallet</span>
-    </div>
-  );
-}
 
 export default function Home() {
   return (
-    <>
-      <ScrollBar />
-      <MobileDock href="/app/payroll" label="Start payroll" />
-      <nav className="on-dark sticky top-0 z-40 bg-green-900 text-cream-100">
-        <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-4 px-5">
-          <Link href="/" aria-label="sencheq home"><Logo tone="light" /></Link>
-          <div className="flex items-center gap-2 sm:gap-6">
-            <a href="#how" className="hidden text-[15px] font-semibold hover:text-lime-500 sm:inline">How it works</a>
-            <a href="#control" className="hidden text-[15px] font-semibold hover:text-lime-500 sm:inline">Control</a>
-            <a href="#faq" className="hidden text-[15px] font-semibold hover:text-lime-500 sm:inline">FAQ</a>
-            <Link href="/app/payroll" className="btn-primary btn-sm">Open payroll</Link>
-          </div>
-        </div>
-      </nav>
+    <LandingMotion>
+      <LandingNav />
 
-      <header className="pay-hero">
-        <div className="pay-intro">
-          <div>
-            <h1 className="display">Pay your team.<br /><span>One link each.</span></h1>
-            <p className="mt-6 max-w-md text-lg leading-relaxed text-cream-100/85">
-              Import your payroll and approve each cheque. Everyone gets a link to claim USDC in their preferred wallet.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-6">
-              <Link href="/app/payroll" className="btn-primary">Start payroll</Link>
-              <Link href="/app" className="font-semibold underline underline-offset-4">Write one cheque</Link>
-            </div>
-          </div>
-          <PayPreview />
-        </div>
-      </header>
-
-      {/* how it works */}
-      <section id="how" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 pb-24 pt-12">
-        <SectionHead eyebrow="How it works" title={<>From payroll<br />to wallet.</>} />
-        <p className="mt-3 text-sm font-bold text-ink-mute sm:hidden">Swipe through the steps →</p>
-        <ol className="snap-row mt-6 grid gap-5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((s, i) => (
-            <Reveal as="li" key={s.n} delay={i * 90} className={`group flex flex-col overflow-hidden rounded-lg transition duration-200 ease-brand hover:-translate-y-1 ${i === 3 ? 'bg-lime-500 text-green-900' : 'bg-white'}`}>
-              <div className={`m-3 grid h-44 place-items-center overflow-hidden rounded-[20px] p-4 ${i === 3 ? 'bg-lime-400/60' : 'bg-cream-100'}`}>
-                <StepVisual i={i} />
-              </div>
-              <div className="flex flex-1 flex-col p-6 pt-3">
-                <div className="flex items-center gap-3">
-                  <span className={`display grid h-10 w-10 place-items-center rounded-full text-[20px] !leading-none ${i === 3 ? 'bg-green-900 text-lime-500' : 'bg-lime-500 text-green-900'}`}>{i + 1}</span>
-                  <h3 className="text-xl font-bold">{s.title}</h3>
-                </div>
-                <p className={`mt-3 text-[15px] ${i === 3 ? 'text-green-900/85' : 'text-ink-mute'}`}>{s.body}</p>
-              </div>
-            </Reveal>
-          ))}
-        </ol>
-      </section>
-
-      <Divider kind="cream-to-dark" />
-
-      {/* anywhere: claiming has no borders, local cash-out is coming country by country */}
-      <section id="countries" className="on-dark -mt-px scroll-mt-20 overflow-hidden bg-green-900 text-cream-100">
-        <div className="mx-auto max-w-[1200px] px-5 pb-12 pt-6">
-          <SectionHead light eyebrow="Anywhere" title={<>Send it to<br /><span className="text-lime-500">any country.</span></>} />
-          <Reveal delay={120}>
-            <p className="mt-6 max-w-lg text-lg text-cream-100/85">
-              If they have a USDC wallet, they can claim it, wherever they live. No borders, no correspondent banks, no
-              waiting days.
-            </p>
-          </Reveal>
-        </div>
-
-        {/* ticker: a sample of places, all equal, because the wallet is the same everywhere */}
-        <Reveal delay={200}>
-          <div aria-hidden className="overflow-hidden py-2 [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
-            <div className="marquee-track">
-              {[...ANYWHERE, ...ANYWHERE].map((c, i) => (
-                <span key={`${c.code}-${i}`} className="mr-3 inline-flex h-12 shrink-0 items-center gap-3 rounded-full border-[1.5px] border-cream-100/20 bg-green-700 pl-2 pr-5">
-                  <FlagDot code={c.code} name={c.name} />
-                  <span className="text-[15px] font-bold">{c.name}</span>
+      <main className="landing">
+        {/* ------------------------------------------------------------ hero */}
+        <section className="hero" id="top">
+          <div className="page-x hero-inner">
+            <span className="hero-pill pill-tag">
+              <span className="hero-pill-dot" aria-hidden />
+              Cross-border payroll · GHS · NGN · USD
+            </span>
+            <h1>
+              <span className="hero-line-mask">
+                <span className="hero-line">One pay run.</span>
+              </span>
+              <span className="hero-line-mask">
+                <span className="hero-line">
+                  A cheque for <span className="hl">everyone</span>.
                 </span>
-              ))}
-              {[0, 1].map((k) => (
-                <span key={`more-${k}`} className="mr-3 inline-flex h-12 shrink-0 items-center rounded-full bg-lime-500 px-5 text-[15px] font-bold text-green-900">
-                  and everywhere else
+              </span>
+            </h1>
+            <p className="hero-sub">
+              Send payroll across borders. Review each payment, fund it from your wallet and give each person a private
+              link to claim USDC. No app. No account.
+            </p>
+            <div className="hero-actions">
+              <Link href="/app/payroll" className="btn-primary btn-lg">
+                Open payroll <ArrowRight size={18} aria-hidden />
+              </Link>
+              <a href="#how-it-works" className="btn-ghost btn-lg">
+                See how it works
+              </a>
+            </div>
+            <p className="hero-trust">
+              <span>
+                <Check size={15} aria-hidden /> Fees shown before you confirm
+              </span>
+              <span>
+                <Check size={15} aria-hidden /> Any Stellar, Base or Solana wallet
+              </span>
+              <span>
+                <Check size={15} aria-hidden /> Cancel any time before it is claimed
+              </span>
+            </p>
+          </div>
+
+          <div className="hero-stage">
+            <div className="hero-art">
+              <div className="hero-art-inner">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/brand/redesign/cheque-3d.jpg"
+                  width={1024}
+                  height={1024}
+                  alt="A sencheq cheque rendered as a soft matte object with a lime tear-off stub"
+                  fetchPriority="high"
+                />
+              </div>
+            </div>
+
+            <div className="hero-chip hero-chip-a float-chip">
+              <span className="hero-chip-icon">
+                <Check size={15} strokeWidth={3} aria-hidden />
+              </span>
+              <span>
+                <strong>Cheque issued</strong>
+                <span className="hero-chip-sub">Link copied · GHS 4,200.00</span>
+              </span>
+            </div>
+
+            <div className="hero-chip hero-chip-b float-chip">
+              <span className="hero-chip-avatar">A</span>
+              <span>
+                <strong>Ama claimed ₵1,240.00</strong>
+                <span className="hero-chip-sub">
+                  <span className="hero-chip-live" aria-hidden /> Paid on Stellar · just now
                 </span>
-              ))}
+              </span>
             </div>
           </div>
-        </Reveal>
 
-        <div className="mx-auto max-w-[1200px] px-5 pb-20 pt-10">
-          <Reveal>
-            <div className="grid gap-4 md:grid-cols-[1.1fr_1fr]">
-              {/* live now, everywhere */}
-              <div className="rounded-lg bg-lime-500 p-6 text-green-900">
-                <span className="badge bg-green-900 text-lime-500"><Wallet className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Live in every country</span>
-                <h3 className="display mt-4 text-[clamp(32px,4vw,44px)] !leading-none">Paid to a USDC wallet</h3>
-                <p className="mt-3 max-w-md text-[15px] text-green-900/85">
-                  They paste their wallet address and we recognise the network. The money arrives in minutes.
-                </p>
-                <div className="mt-5 flex flex-wrap gap-2">
-                  {(['stellar', 'base', 'solana'] as NetworkId[]).map((id) => (
-                    <NetworkBadge key={id} id={id} />
-                  ))}
-                </div>
-              </div>
-              {/* coming soon, country by country */}
-              <div className="rounded-lg bg-green-700 p-6">
-                <span className="badge border border-cream-100/30 bg-transparent text-cream-100/85">Coming soon</span>
-                <h3 className="display mt-4 text-[clamp(28px,3.5vw,36px)] !leading-none">Local cash-out</h3>
-                <p className="mt-3 text-[15px] text-cream-100/80">Straight to mobile money or a bank account, starting with:</p>
-                <ul className="mt-4 space-y-3">
-                  {CASHOUT_SOON.map((c) => (
-                    <li key={c.code} className="flex items-center gap-3">
-                      <FlagDot code={c.code} name={c.name} />
-                      <span className="min-w-0">
-                        <span className="block text-[15px] font-bold">{c.name}: {c.local}</span>
-                        <span className="block text-xs text-cream-100/60">{c.note}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </Reveal>
-          <Reveal delay={120}>
-            <p className="mt-6 text-[15px] text-cream-100/75">
-              Write the cheque in GHS, NGN, USD, KES, GBP or PHP.
+          <a className="hero-cue" href="#platform" aria-label="Scroll to platform overview">
+            <ArrowDown size={18} aria-hidden />
+          </a>
+        </section>
+
+        {/* ------------------------------------------------------- statement */}
+        <section className="statement">
+          <div className="page-x statement-inner">
+            <p className="eyebrow statement-eyebrow" data-reveal>
+              Send to settled
             </p>
-          </Reveal>
-        </div>
-        <CorridorMap className="pointer-events-none hidden h-[220px] w-full opacity-90 md:block" />
-      </section>
+            <h2 data-reveal>From a pay run to money in their wallets, without leaving the chat.</h2>
+            <p className="statement-body" data-reveal>
+              sencheq is the modern way to pay people across borders. Review each payment, fund it from your wallet and
+              hand each person a private link. They choose where it lands — their wallet, their call.
+            </p>
+          </div>
+        </section>
 
-      <Divider kind="dark-to-cream" className="-mt-px" />
-
-      {/* why */}
-      <section id="why" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 pb-24 pt-6">
-        <SectionHead eyebrow="Why cheques" title={<>The simplest way<br />to send it home.</>} />
-        <p className="mt-3 text-sm font-bold text-ink-mute sm:hidden">Swipe for more →</p>
-        <div className="snap-row mt-6 grid gap-4 sm:mt-12 sm:grid-cols-2 lg:grid-cols-6">
-          {FEATURES.map((f, i) => {
-            // a bento: wide dark and lime tiles break up the white ones
-            const look = [
-              'lg:col-span-3 bg-green-900 text-cream-100',
-              'lg:col-span-3 bg-white',
-              'lg:col-span-2 bg-white',
-              'lg:col-span-2 bg-lime-500 text-green-900',
-              'lg:col-span-2 bg-white',
-              'lg:col-span-6 bg-green-900 text-cream-100',
-            ][i];
-            const dark = look.includes('green-900 text-cream');
-            const lime = look.includes('lime-500');
-            const wide = i === 0 || i === 5;
-            return (
-              <Reveal key={f.title} delay={(i % 3) * 90} className={`group relative overflow-hidden rounded-lg p-6 transition duration-200 ease-brand hover:-translate-y-1 ${look} ${wide ? 'sm:flex sm:items-center sm:gap-6' : ''}`}>
-                <div className={wide ? 'sm:flex-1' : ''}>
-                  <span className={`grid h-11 w-11 place-items-center rounded-full transition duration-200 group-hover:rotate-[-8deg] group-hover:scale-110 ${dark ? 'bg-lime-500 text-green-900' : lime ? 'bg-green-900 text-lime-500' : 'bg-green-900 text-lime-500'}`}>
-                    <f.icon className="h-5 w-5" aria-hidden />
-                  </span>
-                  <h3 className={`mt-5 font-bold ${wide ? 'display text-[clamp(30px,4vw,44px)] !leading-none' : 'text-2xl'}`}>{f.title}</h3>
-                  <p className={`mt-3 max-w-md text-[15px] ${dark ? 'text-cream-100/80' : lime ? 'text-green-900/85' : 'text-ink-mute'}`}>{f.body}</p>
-                </div>
-                {wide && <Illustration name={f.art} className="mt-5 hidden w-44 shrink-0 rounded-[20px] sm:mt-0 sm:block" />}
-              </Reveal>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* safety */}
-      <section id="safe" className="on-dark relative scroll-mt-20 overflow-hidden bg-green-900 text-cream-100">
-        <div className="relative mx-auto max-w-[1200px] px-5 py-24">
-          <div className="grid items-center gap-12 md:grid-cols-[1.2fr_1fr]">
-            <div>
-              <p className="eyebrow text-lime-500">Safe by design</p>
-              <h2 className="display mt-4 text-[clamp(44px,7vw,92px)]">
-                Not claimed?
-                <br />
-                <span className="text-lime-500">It comes back.</span>
-              </h2>
-              <p className="mt-6 max-w-md text-lg text-cream-100/85">
-                Every cheque has an expiry. Until it is claimed, the money stays set aside for it. If nobody claims
-                it, the money returns to you automatically.
+        {/* -------------------------------------------------------- platform */}
+        <section className="section platform" id="platform">
+          <div className="page-x">
+            <div className="section-head center" data-reveal>
+              <p className="eyebrow">Platform overview</p>
+              <h2>Not just another payout tool.</h2>
+              <p>
+                sencheq is the modern workspace to manage everything a pay run needs: the run itself, the cheques, the
+                reserve, the approvals and the record — in one calm place.
               </p>
-              <ul className="mt-6 space-y-3 text-[15px]">
-                {[
-                  'The money is set aside the moment you issue the cheque',
-                  'Cancel any time before the recipient starts claiming',
-                  'Expired cheques are refunded without you asking',
-                ].map((t) => (
-                  <li key={t} className="flex items-start gap-3">
-                    <Check className="mt-0.5 h-5 w-5 shrink-0 text-lime-500" aria-hidden /> {t}
+            </div>
+            <PlatformTabs />
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------ how it works */}
+        <section className="section flow" id="how-it-works">
+          <div className="page-x flow-grid">
+            <div className="flow-copy" data-reveal>
+              <p className="eyebrow">How it works</p>
+              <h2>From a list to a pay run.</h2>
+              <ol className="flow-steps">
+                {STEPS.map(([title, body], i) => (
+                  <li key={title}>
+                    <span className="flow-num" aria-hidden>
+                      {String(i + 1).padStart(2, '0')}
+                    </span>
+                    <div>
+                      <h3>{title}</h3>
+                      <p>{body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <Link href="/app/payroll" className="link-quiet flow-link">
+                Open payroll <ArrowUpRight size={16} aria-hidden />
+              </Link>
+            </div>
+            <div className="flow-preview" data-reveal>
+              <PayPreview />
+            </div>
+          </div>
+        </section>
+
+        {/* -------------------------------------------------------------- why */}
+        <section className="section why">
+          <div className="page-x">
+            <div className="section-head" data-reveal>
+              <p className="eyebrow">Why sencheq?</p>
+              <h2>Payroll, without the runaround.</h2>
+              <p>Everything is built around one idea: the sender says who, the recipient says where.</p>
+            </div>
+            <div className="why-grid" data-reveal-group>
+              {WHY.map((w) => (
+                <article key={w.n} className="why-card" data-reveal-item>
+                  <span className="why-num">{w.n}</span>
+                  <h3>{w.title}</h3>
+                  <p>{w.body}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------- claim story */}
+        <section className="section claim">
+          <div className="page-x claim-grid">
+            <div className="claim-art" data-reveal>
+              <div className="claim-art-frame">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/brand/redesign/wallet-3d.jpg"
+                  width={1024}
+                  height={1024}
+                  loading="lazy"
+                  alt="A matte forest green wallet holding a lime cheque"
+                />
+              </div>
+              <div className="claim-chip float-chip" aria-hidden>
+                <Wallet size={16} aria-hidden />
+                <span>
+                  <strong>Arrives in under a minute</strong>
+                  <span>USDC wallet, Base or Solana</span>
+                </span>
+              </div>
+            </div>
+            <div className="claim-copy" data-reveal>
+              <p className="eyebrow">The claim</p>
+              <h2>
+                Their link. <span className="claim-em">Their wallet.</span>
+              </h2>
+              <p className="claim-body">
+                Each recipient can check their amount, choose a destination and see their receipt. They can follow the
+                payment from the same link.
+              </p>
+              <ul className="claim-steps">
+                {CLAIM_STEPS.map(({ icon: Icon, title, body }) => (
+                  <li key={title}>
+                    <span className="claim-step-icon">
+                      <Icon size={17} aria-hidden />
+                    </span>
+                    <div>
+                      <h3>{title}</h3>
+                      <p>{body}</p>
+                    </div>
                   </li>
                 ))}
               </ul>
+              <Link href="/app" className="btn-primary">
+                Write a cheque <ArrowUpRight size={18} aria-hidden />
+              </Link>
             </div>
-            <div className="flex justify-center">
-<div className="w-full max-w-[380px] rounded-xl bg-cream-100 p-6 text-green-900">                <div className="flex items-center justify-between">                  <p className="text-sm font-bold text-ink-mute">Cheque CHQ-82F9K2</p>                  <span className="badge">Waiting to be claimed</span>                </div>                <p className="display mt-3 text-[56px] !leading-none">₵500.00</p>                <p className="mt-1 text-[15px] text-ink-mute">For Kojo Mensah. Expires in 47h 12m.</p>                <ol className="mt-6 space-y-4">                  {[                    { t: 'You issue it', d: 'The money is set aside', done: true },                    { t: 'You share the link', d: 'Only the person holding it can claim', done: true },                    { t: 'They claim it, or it comes back', d: 'Expired cheques return to you', done: false },                  ].map((s) => (                    <li key={s.t} className="flex gap-3">                      <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${s.done ? 'border-lime-500 bg-lime-500' : 'border-green-900/25'}`}>                        {s.done && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />}                      </span>                      <span><span className="block font-bold">{s.t}</span><span className="text-sm text-ink-mute">{s.d}</span></span>                    </li>                  ))}                </ol>              </div>
+          </div>
+        </section>
+
+        {/* --------------------------------------------------------- corridors */}
+        <section className="section corridors" id="corridors">
+          <div className="page-x">
+            <div className="section-head center" data-reveal>
+              <p className="eyebrow">Everywhere</p>
+              <h2>Works in any country.</h2>
+              <p>
+                The money is paid out as USDC, so anyone with a Stellar, Base or Solana wallet can claim it, wherever
+                they live. Write today in Ghanaian cedis, Nigerian naira or US dollars.
+              </p>
             </div>
           </div>
-          <div className="mt-12 grid grid-cols-3 gap-2 sm:mt-16 sm:gap-4">
-            {[
-              { k: '3', v: 'wallet networks you can get paid on' },
-              { k: '100%', v: 'returned if unclaimed' },
-              { k: '0', v: 'apps for the recipient' },
-            ].map((s) => (
-              <div key={s.v} className="rounded-lg bg-green-700 px-3 py-5 text-center sm:px-6 sm:py-8 sm:text-left">
-                <p className="display text-[clamp(40px,9vw,88px)] !leading-none text-lime-500"><CountUp to={parseInt(s.k, 10)} suffix={s.k.endsWith("%") ? "%" : ""} /></p>
-                <p className="mt-2 text-xs font-bold text-cream-100/80 sm:mt-3 sm:text-[15px]">{s.v}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
-      <Divider kind="dark-to-cream" className="-mt-px" />
-
-      {/* control */}
-      <section id="control" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 pb-24 pt-6">
-        <div className="grid items-center gap-12 md:grid-cols-2">
-          <div>
-            <SectionHead eyebrow="You decide" title={<>Your cheque,<br />your <Marker>rules.</Marker></>} />
-            <ul className="mt-8 space-y-3 text-[17px]">
-              {[
-                'Choose how long it stays open: 24 hours, 48 hours or 7 days',
-                'Add a note and draw your own signature',
-                'Change your mind? Cancel before it is claimed',
-                'Watch it go from sent to paid in real time',
-              ].map((t) => (
-                <li key={t} className="flex items-start gap-3">
-                  <span className="mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-lime-500 text-green-900"><Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden /></span> {t}
-                </li>
-              ))}
-            </ul>
-            <Link href="/app" className="btn-primary mt-8">
-              Try it now <ArrowRight className="h-5 w-5" />
-            </Link>
-          </div>
-          <ControlDemo />
-        </div>
-      </section>
-
-      {/* faq */}
-      <section id="faq" className="mx-auto max-w-[900px] scroll-mt-20 px-5 pb-24">
-        <SectionHead eyebrow="FAQ" title="Questions." />
-        <div className="mt-10 space-y-3">
-          {FAQ.map((f) => (
-            <details key={f.q} className="group rounded-lg bg-white px-6 py-5 open:bg-cream-50">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 rounded-md text-left text-lg font-bold focus:outline-none focus-visible:shadow-focus [&::-webkit-details-marker]:hidden">
-                {f.q}
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-green-900 text-lime-500 transition duration-200 group-open:rotate-45">
-                  <Plus className="h-4 w-4" aria-hidden />
+          <div className="ticker" aria-hidden>
+            <div className="marquee-track">
+              {[...CORRIDORS, ...CORRIDORS].map((c, i) => (
+                <span className="ticker-item" key={`${c.code}-${i}`}>
+                  <Flag code={c.code} className="h-5 w-7 rounded-[3px] shadow-none" />
+                  <span className="ticker-name">{c.name}</span>
+                  <span className="ticker-cur">{c.currency}</span>
                 </span>
-              </summary>
-              <p className="mt-3 max-w-2xl text-ink-mute">{f.a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      {/* final CTA */}
-      <section id="start" className="relative overflow-hidden bg-lime-500 text-green-900">
-        <Shape name="swoosh-dark" className="absolute -left-20 bottom-0 w-[560px] max-w-none opacity-25" />
-        <Shape name="confetti" className="absolute -right-10 top-0 hidden w-[420px] max-w-none opacity-80 sm:block" />
-        <Shape name="burst-pink" className="absolute left-[8%] top-12 hidden w-20 animate-bob md:block" />
-        <div className="relative mx-auto max-w-[1200px] px-5 py-24 text-center">
-          <h2 className="display text-[clamp(52px,10vw,128px)]">
-            Ready for payday?
-          </h2>
-          <p className="mx-auto mt-6 max-w-sm text-lg">Start with a spreadsheet of names, email addresses and amounts.</p>
-          <Link href="/app/payroll" className="btn-dark btn-lg mt-8">
-            Start payroll
-          </Link>
-        </div>
-      </section>
-
-      <footer className="on-dark relative overflow-hidden bg-green-900 pb-0 text-cream-100">
-        <div className="mx-auto grid max-w-[1200px] gap-12 px-5 pb-10 pt-14 md:grid-cols-[1.3fr_1fr_1fr]">
-          <div>
-            <Link href="/" aria-label="sencheq home"><Logo tone="light" /></Link>
-            <p className="mt-5 max-w-xs text-[17px] text-cream-100/85">
-              Write a cheque. Send the link. They choose where the money goes.
-            </p>
-            <Link href="/app" className="btn-primary mt-6">
-              Write a cheque <ArrowRight className="h-5 w-5" aria-hidden />
-            </Link>
-          </div>
-          <nav aria-label="Explore">
-            <p className="eyebrow text-lime-500">Explore</p>
-            <ul className="mt-4 space-y-3 text-[17px] font-semibold">
-              {[
-                ['How it works', '#how'],
-                ['Anywhere', '#countries'],
-                ['Why cheques', '#why'],
-                ['Your rules', '#control'],
-                ['Questions', '#faq'],
-              ].map(([t, h]) => (
-                <li key={h}><a href={h} className="underline-offset-4 hover:text-lime-500 hover:underline">{t}</a></li>
               ))}
-            </ul>
-          </nav>
-          <nav aria-label="Get started">
-            <p className="eyebrow text-lime-500">Get started</p>
-            <ul className="mt-4 space-y-3 text-[17px] font-semibold">
-              <li><Link href="/app" className="underline-offset-4 hover:text-lime-500 hover:underline">Sign in</Link></li>
-              <li><Link href="/app" className="underline-offset-4 hover:text-lime-500 hover:underline">New cheque</Link></li>
-            </ul>
-            <p className="mt-8 inline-flex items-center gap-2 rounded-full bg-green-700 px-4 py-2 text-sm font-bold">
-              <span className="h-2 w-2 animate-pulse-soft rounded-full bg-lime-500" aria-hidden /> Claim from any country
-            </p>
-          </nav>
-        </div>
+              {[0, 1].map((i) => (
+                <span className="ticker-item ticker-item-more" key={`more-${i}`}>
+                  <Globe2 size={18} aria-hidden />
+                  <span className="ticker-name">and everywhere else</span>
+                </span>
+              ))}
+            </div>
+          </div>
 
-        {/* cheque tear-off line */}
-        <div aria-hidden className="mx-auto flex max-w-[1200px] items-center gap-3 px-5 text-cream-100/40">
-          <Scissors className="h-5 w-5 shrink-0 -rotate-90" />
-          <span className="h-0 flex-1 border-t-2 border-dashed border-cream-100/25" />
-        </div>
+          <div className="page-x corridor-grid" data-reveal-group>
+            <article className="corridor-card" data-reveal-item>
+              <span className="corridor-icon">
+                <BadgeCheck size={20} aria-hidden />
+              </span>
+              <h3>Write today</h3>
+              <p>Ghanaian cedis, Nigerian naira and US dollars. The fee is shown before you confirm, every time.</p>
+              <div className="corridor-chips">
+                {CORRIDORS.slice(0, 3).map((c) => (
+                  <span key={c.code} className="corridor-chip">
+                    <Flag code={c.code} className="h-3.5 w-5" /> {c.currency}
+                  </span>
+                ))}
+              </div>
+            </article>
+            <article className="corridor-card corridor-card-dark" data-reveal-item>
+              <span className="corridor-icon corridor-icon-lime">
+                <Wallet size={20} aria-hidden />
+              </span>
+              <h3>Anywhere with a wallet</h3>
+              <p>Payouts land as USDC on Stellar, Base or Solana. The address picks the network — nothing to configure.</p>
+              <p className="corridor-note">Works in every country today.</p>
+            </article>
+            <article className="corridor-card" data-reveal-item>
+              <span className="corridor-icon">
+                <Smartphone size={20} aria-hidden />
+              </span>
+              <h3>
+                Local cash-out <span className="corridor-soon">Coming soon</span>
+              </h3>
+              <p>Mobile money and bank payouts are being connected, starting with Ghana, Nigeria and the United States.</p>
+              <div className="corridor-chips">
+                <span className="corridor-chip">Mobile money</span>
+                <span className="corridor-chip">Bank transfer</span>
+              </div>
+            </article>
+          </div>
+        </section>
 
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-6 text-xs text-cream-100/60">
-          <span>sencheq sends cross-border cheques. It is not a bank. Fees are shown before you confirm.</span>
-          <span>© sencheq</span>
-        </div>
+        {/* -------------------------------------------------------- trust band */}
+        <section className="trust-band on-dark">
+          <div className="page-x">
+            <div className="trust-head" data-reveal>
+              <p className="eyebrow trust-eyebrow">Safe by design</p>
+              <h2>Money that behaves.</h2>
+            </div>
+            <div className="trust-grid" data-reveal-group>
+              <div className="trust-col" data-reveal-item>
+                <span className="trust-icon">
+                  <Clock size={18} aria-hidden />
+                </span>
+                <h3>Reliable</h3>
+                <ul>
+                  <li>Money is locked once and leaves once.</li>
+                  <li>Unclaimed cheques return to your wallet automatically.</li>
+                  <li>Cancel any time before it is claimed.</li>
+                </ul>
+              </div>
+              <div className="trust-col" data-reveal-item>
+                <span className="trust-icon">
+                  <Globe2 size={18} aria-hidden />
+                </span>
+                <h3>Trusted</h3>
+                <ul>
+                  <li>Wallet payouts to Stellar, Base and Solana.</li>
+                  <li>Local cash-out coming to Ghana, Nigeria and the US.</li>
+                  <li>Every state change recorded, from issued to refunded.</li>
+                </ul>
+              </div>
+              <div className="trust-col" data-reveal-item>
+                <span className="trust-icon">
+                  <ShieldCheck size={18} aria-hidden />
+                </span>
+                <h3>Secure</h3>
+                <ul>
+                  <li>Private claim links, for the person they were written for.</li>
+                  <li>Email verification with a 6-digit code.</li>
+                  <li>Encrypted reports that open on your device.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
 
-        {/* oversized wordmark, cropped by the page edge */}
-        <div aria-hidden className="select-none px-2 pb-24 text-center sm:pb-0">
-          <p className="display -mb-[0.06em] text-[clamp(96px,27vw,380px)] !leading-[.82] text-green-700">
-            sencheq
-          </p>
+        {/* --------------------------------------------------------------- faq */}
+        <section className="section faq" id="questions">
+          <div className="page-x faq-grid">
+            <div className="faq-intro" data-reveal>
+              <p className="eyebrow">Questions</p>
+              <h2>Payroll questions</h2>
+              <p>
+                Everything about writing a cheque, sending the link and getting paid. Still unsure?{' '}
+                <Link href="/app" className="link-quiet">
+                  Start a pay run
+                </Link>{' '}
+                and the fee and limits are shown as you go.
+              </p>
+            </div>
+            <div className="faq-list" data-reveal>
+              {QUESTIONS.map(([q, a], i) => (
+                <details key={q} open={i === 0}>
+                  <summary>
+                    <span>{q}</span>
+                    <span className="faq-plus" aria-hidden />
+                  </summary>
+                  <p>{a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* --------------------------------------------------------------- cta */}
+        <section className="final-cta" id="start">
+          <div className="page-x">
+            <div className="final-cta-panel" data-reveal>
+              <p className="eyebrow">Start a pay run</p>
+              <h2>
+                If you can send a message,
+                <br />
+                you can send <span className="hl">money</span>.
+              </h2>
+              <p className="final-cta-body">
+                Write a cheque, get a link, share it in any chat. They choose where it goes. If nobody claims it, it comes
+                back to you.
+              </p>
+              <div className="final-cta-actions">
+                <Link href="/app/payroll" className="btn-primary btn-lg">
+                  Open payroll <ArrowRight size={18} aria-hidden />
+                </Link>
+                <Link href="/app" className="btn-ghost btn-lg">
+                  Write one cheque
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="landing-footer on-dark">
+        <div className="page-x">
+          <div className="footer-top">
+            <div className="footer-brand">
+              <Logo tone="light" />
+              <p>Cross-border payroll and digital cheques. If you can send a message, you can send money.</p>
+              <Link href="/app/payroll" className="btn-primary btn-sm">
+                Get started <ArrowUpRight size={15} aria-hidden />
+              </Link>
+            </div>
+            <nav className="footer-cols" aria-label="Footer">
+              <div>
+                <h3>Product</h3>
+                <Link href="/app/payroll">Payroll</Link>
+                <Link href="/app">Cheques</Link>
+                <Link href="/app/treasury">Treasury</Link>
+                <Link href="/app/agents">Agents</Link>
+                <Link href="/app/audit">Audit</Link>
+              </div>
+              <div>
+                <h3>Learn</h3>
+                <a href="#platform">Platform</a>
+                <a href="#how-it-works">How it works</a>
+                <a href="#corridors">Everywhere</a>
+                <a href="#questions">Questions</a>
+              </div>
+              <div>
+                <h3>Start</h3>
+                <Link href="/app">Sign in</Link>
+                <Link href="/app/payroll">Open payroll</Link>
+                <Link href="/app">Write a cheque</Link>
+              </div>
+            </nav>
+          </div>
+          <div className="footer-bottom">
+            <p>© {new Date().getFullYear()} sencheq · sencheq is not a bank. Fees are shown before you confirm.</p>
+            <p>Early build · money moves in USDC on test networks.</p>
+          </div>
         </div>
+        <p className="footer-word" aria-hidden>
+          sencheq
+        </p>
       </footer>
-    </>
+
+      <MobileDock href="/app/payroll" label="Open payroll" hideNear="#start, footer" />
+    </LandingMotion>
   );
 }
