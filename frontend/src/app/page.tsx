@@ -13,34 +13,33 @@ import {
   Wallet,
   Zap,
 } from 'lucide-react';
-import { ChequePaper, CorridorMap, Divider, Illustration, Logo, Marker, NetworkBadge, Shape, type NetworkId } from '@/components/ui';
+import { PayPreview } from '@/components/PayPreview';
+import { CorridorMap, Divider, Illustration, Logo, Marker, NetworkBadge, Shape, type NetworkId } from '@/components/ui';
 import { Flag } from '@/components/Flag';
 import { Reveal } from '@/components/Reveal';
 import { MobileDock } from '@/components/MobileDock';
 import { ControlDemo, CountUp, ScrollBar } from '@/components/Extras';
 
-const CHANNELS = ['WhatsApp', 'Telegram', 'Instagram', 'Messenger', 'iMessage', 'SMS', 'Email'];
-
 const STEPS = [
   {
     n: '01',
-    title: 'Write the cheque',
-    body: 'The recipient’s name and an amount in cedis, naira or US dollars. You see the exact total before you send.',
+    title: 'Prepare a cheque',
+    body: 'Enter one person’s details or import a pay run. Check each amount and the estimated fees.',
   },
   {
     n: '02',
     title: 'Send the link',
-    body: 'Paste it into any chat. If you can message them, you can pay them. Nothing for them to install.',
+    body: 'Approve the cheque in your wallet. Share each claim link privately with its recipient.',
   },
   {
     n: '03',
     title: 'They open it',
-    body: 'Whoever holds the link can claim the cheque. They see the amount and choose where the money goes.',
+    body: 'Recipients review the amount and verify their email when prompted.',
   },
   {
     n: '04',
-    title: 'They cash it',
-    body: 'The money goes to the USDC wallet they choose, wherever they live, in minutes. Local cash-out is coming country by country.',
+    title: 'They claim USDC',
+    body: 'They choose a Stellar, Base or Solana wallet to receive USDC.',
   },
 ];
 
@@ -109,7 +108,7 @@ const FAQ = [
   },
   {
     q: 'Which countries can I send to?',
-    a: 'Any country. If your recipient has a USDC wallet on Stellar, Base or Solana, they can claim it wherever they live. You write the cheque in Ghanaian cedis, Nigerian naira or US dollars today.',
+    a: 'Any country. If your recipient has a USDC wallet on Stellar, Base or Solana, they can claim it wherever they live. You write the cheque in GHS, NGN, USD, KES, GBP or PHP today.',
   },
   {
     q: 'How does the recipient receive the money?',
@@ -190,7 +189,7 @@ export default function Home() {
   return (
     <>
       <ScrollBar />
-      <MobileDock />
+      <MobileDock href="/app/payroll" label="Start payroll" />
       <nav className="on-dark sticky top-0 z-40 bg-green-900 text-cream-100">
         <div className="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-4 px-5">
           <Link href="/" aria-label="sencheq home"><Logo tone="light" /></Link>
@@ -198,61 +197,30 @@ export default function Home() {
             <a href="#how" className="hidden text-[15px] font-semibold hover:text-lime-500 sm:inline">How it works</a>
             <a href="#control" className="hidden text-[15px] font-semibold hover:text-lime-500 sm:inline">Control</a>
             <a href="#faq" className="hidden text-[15px] font-semibold hover:text-lime-500 sm:inline">FAQ</a>
-            <Link href="/app" className="btn-primary btn-sm">Write a cheque</Link>
+            <Link href="/app/payroll" className="btn-primary btn-sm">Open payroll</Link>
           </div>
         </div>
       </nav>
 
-      {/* hero */}
-      <header className="on-dark relative overflow-hidden bg-green-900 text-cream-100">
-        <Shape name="swoosh-trio" className="absolute -left-40 bottom-10 hidden w-[620px] max-w-none opacity-60 sm:block" />
-        <Shape name="burst-pink" className="absolute right-[4%] top-24 hidden w-24 animate-bob lg:block" />
-        <div className="relative z-10 mx-auto max-w-[1200px] px-5 pb-6 pt-10 text-center sm:pb-8 sm:pt-24">
-          <p className="badge-dark animate-rise bg-green-700">Send money across borders by link</p>
-          <h1 className="display mt-6 text-[clamp(44px,11.5vw,150px)] !leading-[1.05]">
-            <span className="block animate-rise [animation-delay:60ms]">If you can <br className="sm:hidden" />send a message,</span>
-            <span className="block animate-rise [animation-delay:160ms]">you can send <Marker>money.</Marker></span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-xl animate-rise text-base text-cream-100/85 sm:mt-8 sm:text-lg [animation-delay:260ms]">
-            Write a cheque, send the link on WhatsApp, Telegram or Instagram. Your recipient needs no account and no
-            app. They open it and choose where the money goes. Unclaimed cheques come straight back.
-          </p>
-          <div className="mx-auto mt-6 flex w-full max-w-xs animate-rise sm:mt-8 flex-col gap-3 [animation-delay:340ms] sm:max-w-none sm:flex-row sm:items-center sm:justify-center">
-            <Link href="/app" className="btn-primary btn-lg w-full sm:w-auto">
-              Write a cheque <ArrowRight className="h-5 w-5" />
-            </Link>
-            <a href="#how" className="btn-ghost-light btn-lg hidden sm:inline-flex">See how it works</a>
+      <header className="pay-hero">
+        <div className="pay-intro">
+          <div>
+            <h1 className="display">Pay your team.<br /><span>One link each.</span></h1>
+            <p className="mt-6 max-w-md text-lg leading-relaxed text-cream-100/85">
+              Import your payroll and approve each cheque. Everyone gets a link to claim USDC in their preferred wallet.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-6">
+              <Link href="/app/payroll" className="btn-primary">Start payroll</Link>
+              <Link href="/app" className="font-semibold underline underline-offset-4">Write one cheque</Link>
+            </div>
           </div>
+          <PayPreview />
         </div>
-        {/* the cheque is the hero */}
-        <Reveal className="relative z-10 mx-auto mt-6 max-w-[760px] px-5 pb-40 sm:pb-40">
-          <div className="-rotate-2">
-            <ChequePaper currency="GHS" amountValue={500} date="12 Nov 2026" amount="₵500.00" payee="Kojo Mensah" from="Ama" note="For rent, thank you" code="CHQ-82F9K2" stamp="Paid" />
-          </div>
-          <div className="absolute -bottom-2 right-3 z-20 w-[250px] rotate-2 rounded-[22px] rounded-br-md bg-lime-100 p-3.5 text-left text-green-900 sm:-bottom-4 sm:right-8 sm:w-[290px]" role="img" aria-label="A chat message from Ama with the claim link">
-            <p className="text-[13px] font-bold text-green-800">Ama</p>
-            <p className="mt-0.5 text-[15px] leading-snug">Sent you ₵500.00. Open this to claim it.</p>
-            <p className="mt-2 truncate rounded-full bg-white px-3 py-1.5 font-mono text-xs text-green-800">sencheq.com/c/8fK2…</p>
-          </div>
-        </Reveal>
-        <Divider kind="dark-to-cream" className="absolute inset-x-0 -bottom-[3px]" />
       </header>
-
-      {/* works with any messaging app */}
-      <section aria-label="Works with" className="bg-cream-100">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-center gap-x-3 gap-y-3 px-5 py-10 sm:gap-x-4">
-          <span className="w-full text-center text-sm font-bold text-ink-mute sm:w-auto sm:pr-2">Send it on</span>
-          {CHANNELS.map((c) => (
-            <span key={c} className="rounded-full border-[1.5px] border-green-900/15 bg-white px-4 py-2 text-[15px] font-bold">
-              {c}
-            </span>
-          ))}
-        </div>
-      </section>
 
       {/* how it works */}
       <section id="how" className="mx-auto max-w-[1200px] scroll-mt-20 px-5 pb-24 pt-12">
-        <SectionHead eyebrow="How it works" title={<>Four steps.<br />No sign-up for them.</>} />
+        <SectionHead eyebrow="How it works" title={<>From payroll<br />to wallet.</>} />
         <p className="mt-3 text-sm font-bold text-ink-mute sm:hidden">Swipe through the steps →</p>
         <ol className="snap-row mt-6 grid gap-5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((s, i) => (
@@ -342,7 +310,7 @@ export default function Home() {
           </Reveal>
           <Reveal delay={120}>
             <p className="mt-6 text-[15px] text-cream-100/75">
-              Write the cheque in Ghanaian cedis, Nigerian naira or US dollars. More currencies are on the way.
+              Write the cheque in GHS, NGN, USD, KES, GBP or PHP.
             </p>
           </Reveal>
         </div>
@@ -483,30 +451,16 @@ export default function Home() {
         <Shape name="burst-pink" className="absolute left-[8%] top-12 hidden w-20 animate-bob md:block" />
         <div className="relative mx-auto max-w-[1200px] px-5 py-24 text-center">
           <h2 className="display text-[clamp(52px,10vw,128px)]">
-            Write your
-            <br />
-            first cheque.
+            Ready for payday?
           </h2>
-          <p className="mx-auto mt-6 max-w-sm text-lg">It takes under a minute. If you can send a message, you can send a cheque.</p>
-          <Link href="/app" className="btn-dark btn-lg mt-8">
-            Get started <ArrowRight className="h-5 w-5" />
+          <p className="mx-auto mt-6 max-w-sm text-lg">Start with a spreadsheet of names, email addresses and amounts.</p>
+          <Link href="/app/payroll" className="btn-dark btn-lg mt-8">
+            Start payroll
           </Link>
         </div>
       </section>
 
       <footer className="on-dark relative overflow-hidden bg-green-900 pb-0 text-cream-100">
-        {/* slogan ticker */}
-        <div aria-hidden className="overflow-hidden bg-lime-500 py-3 text-green-900 sm:py-4">
-          <div className="marquee-track">
-            {[0, 1, 2, 3].map((i) => (
-              <span key={i} className="display flex shrink-0 items-center gap-5 pr-5 text-[22px] !leading-none sm:text-[30px]">
-                <span>If you can send a message, you can send money</span>
-                <Shape name="burst-pink" className="h-6 w-6 sm:h-8 sm:w-8" />
-              </span>
-            ))}
-          </div>
-        </div>
-
         <div className="mx-auto grid max-w-[1200px] gap-12 px-5 pb-10 pt-14 md:grid-cols-[1.3fr_1fr_1fr]">
           <div>
             <Link href="/" aria-label="sencheq home"><Logo tone="light" /></Link>
