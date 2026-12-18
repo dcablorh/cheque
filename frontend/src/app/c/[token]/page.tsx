@@ -17,7 +17,7 @@ import {
   type DestinationChain,
 } from '@/lib/api';
 import { COUNTRIES, type CountryCode } from '@/lib/countries';
-import { ChequePaper, Divider, DotsLoader, ErrorNote, Burst, FailureNote, Illustration, Logo, Marker, NETWORKS, NetworkBadge, NetworkIcon, type NetworkId, SendingAnim, SentNotice, ProcessingRail, Shape, Skeleton, Spinner, SuccessCheck } from '@/components/ui';
+import { ChequePaper, DotsLoader, ErrorNote, Burst, FailureNote, Illustration, Logo, Marker, NETWORKS, NetworkBadge, NetworkIcon, type NetworkId, SendingAnim, SentNotice, ProcessingRail, Skeleton, Spinner, SuccessCheck } from '@/components/ui';
 import { useWallet, shortAddress } from '@/lib/wallet';
 import { OtpInput } from '@/components/Extras';
 
@@ -515,17 +515,15 @@ export default function ClaimPage() {
 function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <div className="recipient-shell min-h-screen">
-      <div className="on-dark relative overflow-hidden bg-green-900 py-5 text-cream-100">
-        <Shape name="swoosh-trio" className="absolute -right-40 -top-24 hidden w-[520px] max-w-none opacity-25 sm:block" />
-        <div className="relative z-10 mx-auto flex h-10 max-w-xl items-center justify-between px-5">
-          <Logo tone="light" />
-          <span className="badge bg-green-700 text-lime-500">
-            <Lock className="mr-1.5 h-3.5 w-3.5" aria-hidden /> Private link
+      <header className="claim-top">
+        <div className={`mx-auto flex h-16 items-center justify-between px-5 ${wide ? 'max-w-3xl' : 'max-w-xl'}`}>
+          <Logo />
+          <span className="pill-tag">
+            <Lock className="h-3.5 w-3.5" aria-hidden /> Private link
           </span>
         </div>
-
-      </div>
-      <main className={`mx-auto mt-10 px-5 pb-16 ${wide ? "max-w-3xl" : "max-w-xl"}`}>
+      </header>
+      <main className={`mx-auto mt-8 px-5 pb-16 ${wide ? "max-w-3xl" : "max-w-xl"}`}>
         {children}
         <p className="mt-8 text-center text-xs text-ink-mute">sencheq is not a bank. Fees are shown before you confirm.</p>
       </main>

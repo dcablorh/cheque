@@ -49,15 +49,32 @@ export function Workspace({ active }: { active: Exclude<Section, 'cheques'> }) {
       .catch(e => setError(e.message));
   }, [active]);
   return <main className="workspace mx-auto max-w-[1120px] px-4 py-6 sm:px-8">
-    <header className="flex items-center justify-between"><Link href="/"><Logo /></Link>
-      {config && <WalletButton />}</header>
+    <header className="app-bar">
+      <Link href="/" aria-label="sencheq home"><Logo /></Link>
+      <div className="flex items-center gap-2">
+        <span className="pill-tag hidden sm:inline-flex">Workspace</span>
+        {config && <WalletButton />}
+      </div>
+    </header>
     <WorkspaceNav active={active} preview={preview} />
     <div className="workspace-title">
       <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">{sections[active]}</h1>
       <span className="text-sm font-medium text-ink-mute">{config?.network}</span>
     </div>
-    {preview && <p className="mb-5 rounded-xl bg-white px-4 py-3">Local preview · Use sample data. Payments are disabled.</p>}
-    {error && <p role="alert">{error} <Link href="/app" className="underline">Sign in again</Link></p>}
+    {preview && (
+      <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-[color:var(--hairline)] bg-lime-100 px-4 py-2 text-sm font-medium text-green-900">
+        <span className="h-2 w-2 rounded-full bg-lime-500" aria-hidden />
+        Local preview · Sample data, payments are disabled.
+      </p>
+    )}
+    {error && (
+      <div role="alert" className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-cedi/25 bg-danger-100 px-4 py-3 text-[15px] text-[#7A150C]">
+        <span className="font-semibold">{error}</span>
+        <Link href="/app" className="font-semibold underline underline-offset-4">
+          Sign in again
+        </Link>
+      </div>
+    )}
     {active === 'audit' ? <Audit /> : config ?
       active === 'treasury' ? <Treasury config={config} /> :
       <Payroll config={config} preview={preview} agent={active === 'agents'} /> :

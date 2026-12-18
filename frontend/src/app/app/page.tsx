@@ -150,20 +150,33 @@ function SignIn({ onDone }: { onDone: () => void }) {
     <main className="signin-shell grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       {/* poster panel */}
       <aside className="on-dark relative hidden overflow-hidden bg-green-900 text-cream-100 lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <img src="/brand/motion/cheque.png" alt="" className="pointer-events-none absolute right-0 top-12 h-[38vh] w-full object-contain" />
+        <img
+          src="/brand/motion/cheque.png"
+          alt=""
+          className="pointer-events-none absolute -right-10 top-8 h-[42vh] w-[110%] max-w-none object-contain opacity-95"
+        />
         <Link href="/" className="relative justify-self-start" aria-label="sencheq home">
           <Logo tone="light" />
         </Link>
-        <div className="relative mt-[28vh]">
-          <h2 className="display mt-6 text-[clamp(56px,6.5vw,96px)] !leading-[1.05]">
-            Your payroll<br />workspace.
+        <div className="relative mt-[30vh] max-w-lg">
+          <p className="eyebrow text-lime-300">Send to settled</p>
+          <h2 className="display mt-4 text-[clamp(52px,5.6vw,88px)] !leading-[1.0]">
+            Your payroll workspace.
           </h2>
-          <p className="mt-6 max-w-sm text-lg text-cream-100/85">
-            Write a cheque, send the link on any chat app. Your recipient needs no account and no app. They open it
-            and choose where the money goes.
+          <p className="mt-6 max-w-md text-[17px] leading-relaxed text-cream-100/80">
+            Write a cheque, send the link on any chat app. Your recipient needs no account and no app. They open it and
+            choose where the money goes.
           </p>
+          <ul className="mt-7 grid gap-2 text-[15px] text-cream-100/80">
+            {['Fees shown before you confirm', 'Any Stellar, Base or Solana wallet', 'Cancel any time before it is claimed'].map((line) => (
+              <li key={line} className="flex items-center gap-2.5">
+                <Check className="h-4 w-4 shrink-0 text-lime-400" aria-hidden />
+                {line}
+              </li>
+            ))}
+          </ul>
         </div>
-        <p className="relative text-xs text-cream-100/60">sencheq is not a bank. Fees are shown before you confirm.</p>
+        <p className="relative text-xs text-cream-100/70">sencheq is not a bank. Fees are shown before you confirm.</p>
       </aside>
 
       {/* form column */}
@@ -181,7 +194,8 @@ function SignIn({ onDone }: { onDone: () => void }) {
             ← Back to home
           </Link>
 
-          <h1 className="display mt-8 text-[clamp(40px,7vw,58px)]">{step === 'email' ? 'Welcome back.' : 'Enter your code.'}</h1>
+          <span className="pill-tag mt-8 inline-flex">{step === 'email' ? 'Sign in' : 'Verify'}</span>
+          <h1 className="display mt-4 text-[clamp(38px,6vw,60px)]">{step === 'email' ? 'Welcome back.' : 'Enter your code.'}</h1>
 {step === 'email' ? (            <p className="mt-3 text-ink-soft">Sign in with your email. We will send you a one-time code.</p>          ) : (            <div className="mt-5"><SentNotice to={email} again={!!notice} /></div>          )}
 
           <TestInbox />
@@ -267,7 +281,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
 
   return (
     <main className="cheques-shell mx-auto max-w-5xl px-4 pb-28 pt-5 sm:px-5 sm:pb-20 sm:pt-6">
-      <header className="flex items-center justify-between gap-3">
+      <header className="app-bar">
         <Link href="/" className="shrink-0" aria-label="sencheq home"><Logo /></Link>
         <div className="flex min-w-0 items-center justify-end gap-2">
           <WalletButton />
@@ -328,7 +342,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
               {[
                 { k: 'Waiting', v: cheques.filter((c) => ['ACTIVE', 'CLAIMING', 'PENDING_FUNDING'].includes(c.state)).length, cls: 'bg-lime-500 text-green-900' },
                 { k: 'Paid', v: cheques.filter((c) => c.state === 'SETTLED').length, cls: 'bg-green-900 text-cream-100' },
-                { k: 'All cheques', v: cheques.length, cls: 'bg-white' },
+                { k: 'All cheques', v: cheques.length, cls: 'bg-white border border-[color:var(--hairline)]' },
               ].map((t) => (
                 <div key={t.k} className={`rounded-lg px-4 py-3 sm:px-5 sm:py-4 ${t.cls}`}>
                   <p className="display text-[34px] !leading-none tabular-nums sm:text-[44px]">{t.v}</p>
