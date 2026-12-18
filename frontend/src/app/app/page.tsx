@@ -1,5 +1,7 @@
 'use client';
 
+import { TestInbox } from '@/components/TestInbox';
+
 import { WorkspaceNav } from '@/components/Workspace';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -185,6 +187,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
           <h1 className="display mt-8 text-[clamp(40px,7vw,58px)]">{step === 'email' ? 'Welcome back.' : 'Enter your code.'}</h1>
 {step === 'email' ? (            <p className="mt-3 text-ink-soft">Sign in with your email. We will send you a one-time code.</p>          ) : (            <div className="mt-5"><SentNotice to={email} again={!!notice} /></div>          )}
 
+          <TestInbox />
           {step === 'email' ? (
             <form onSubmit={requestCode} className="mt-8 space-y-5">
               <div>

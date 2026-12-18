@@ -1,5 +1,7 @@
 'use client';
 
+import { TestInbox } from '@/components/TestInbox';
+
 import { useState, useEffect } from 'react';
 import { authed, fmtMoney, type AppConfig } from '@/lib/api';
 import { useWallet } from '@/lib/wallet';
@@ -183,6 +185,7 @@ export function Payroll({ config, agent, preview }: { config: AppConfig; agent: 
     <aside className="run-sidebar">
     <Balance config={config} required={remaining.reduce((sum, r) => sum + cost(r) + fee(r), 0)} />
     {!agent && !rows.length && config.network === 'TESTNET' && <PrivateRun />}
+    {config.localTestnet && !preview && <TestInbox />}
     {agent && !preview && <AgentQueue token={token} />}
     {rows.length > 0 && pending && <ReserveActions config={config} payout={cost(pending) + fee(pending)} />}
     </aside>

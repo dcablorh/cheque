@@ -1,3 +1,4 @@
+import { localTestnet } from './local-testnet.js';
 import fastify, { type FastifyInstance } from 'fastify';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import cors from '@fastify/cors';
@@ -60,7 +61,7 @@ export async function buildApp() {
   });
   // Browsers never send a trailing slash in the Origin header, so normalize
   // the configured URL (e.g. "https://app.example.com/") before matching.
-  const corsOrigins = [env.NEXT_PUBLIC_APP_URL, 'http://localhost:3100'].map(
+  const corsOrigins = [env.NEXT_PUBLIC_APP_URL, 'http://localhost:3100', ...(env.NODE_ENV === 'development' ? ['http://127.0.0.1:3100'] : [])].map(
     (o) => (o.endsWith('/') ? o.slice(0, -1) : o),
   );
   await app.register(cors, {
@@ -220,6 +221,14 @@ ${params.text}
     const swept = await sweepExpiredCheques(pool);
     return { ok: true, processed, swept };
   });
+
+  if (devConsoleEmail && process.env.LOCAL_TESTNET_INBOX === 'true') {
+    apiApp.get('/local/inbox', async (request, reply) => {
+      if (!localTestnet(env, request)) return reply.notFound();
+      reply.header('Cache-Control', 'no-store');
+      return { messages: outboundEmail.slice(-30).reverse() };
+    });
+  }
 
   // --- SENDER AUTHENTICATION ROUTES (email OTP) ---
 

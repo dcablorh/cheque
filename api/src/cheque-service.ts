@@ -1,4 +1,5 @@
 import { registerAgentApprovals } from './agent-approvals.js';
+import { localTestnet } from './local-testnet.js';
 import crypto from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
@@ -503,7 +504,7 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     return { ...me, isAdmin };
   });
 
-  app.get('/config', async () => {
+  app.get('/config', async (request) => {
     const available = await Promise.all(
       enabledCorridors.map(async (code) => {
         const c = CORRIDORS[code];
@@ -536,6 +537,10 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
     });
     return {
       network: env.STELLAR_NETWORK,
+      localTestnet: localTestnet(env, request) ? {
+        wallet: deps.fundingPublicKey,
+        recipient: process.env.LOCAL_RECIPIENT_PUBLIC,
+      } : undefined,
       blendPool: env.STELLAR_NETWORK === 'TESTNET' ? env.BLEND_TESTNET_POOL : undefined,
       chainEnabled: deps.chainEnabled,
       walletFunding: deps.chainEnabled && !!deps.chainClient,
@@ -1292,6 +1297,10 @@ export function registerChequeRoutes(deps: ChequeServiceDeps): void {
       requiresEmailOtp: !!deps.emailOtpService && cheque.payeeContactType === 'EMAIL' && !!cheque.payeeContact,
       payeeFullName,
       network: env.STELLAR_NETWORK,
+      localTestnet: localTestnet(env, request) ? {
+        wallet: deps.fundingPublicKey,
+        recipient: process.env.LOCAL_RECIPIENT_PUBLIC,
+      } : undefined,
       blendPool: env.STELLAR_NETWORK === 'TESTNET' ? env.BLEND_TESTNET_POOL : undefined,
     };
     },

@@ -1,5 +1,7 @@
 'use client';
 
+import { TestInbox } from '@/components/TestInbox';
+
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, ClipboardPaste, ExternalLink, Clock, Lock, X, ShieldCheck, Smartphone, Wallet, XCircle } from 'lucide-react';
@@ -321,6 +323,7 @@ export default function ClaimPage() {
           <Clock className="h-4 w-4" aria-hidden /> {timeLeft(cheque.expiresAt)}
         </p>
 
+        <TestInbox onAddress={step === 'destination' ? setAddress : undefined} />
         {step === 'summary' && (
           <div className="card space-y-4 p-6">
             <div className="flex gap-3">

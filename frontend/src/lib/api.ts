@@ -131,6 +131,7 @@ export interface CorridorConfig {
 export interface AppConfig {
   network: string;
   blendPool?: string;
+  localTestnet?: { wallet?: string; recipient?: string };
   chainEnabled: boolean;
   walletFunding?: boolean;
   cctpEnabled?: boolean;
