@@ -1,499 +1,77 @@
-import { PaymentModel } from '@/components/art/PaymentModel';
-import { FlowMark } from '@/components/art/FlowMark';
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock, Globe2, Lock, Mail, ShieldCheck, Smartphone, Wallet } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, FileCheck2, Fingerprint, KeyRound, ShieldCheck } from 'lucide-react';
 import { Logo } from '@/components/ui';
-import { PayPreview } from '@/components/PayPreview';
-import { Flag } from '@/components/Flag';
-import { MobileDock } from '@/components/MobileDock';
 import { LandingNav } from '@/components/landing/LandingNav';
 import { PlatformTabs } from '@/components/landing/PlatformTabs';
-import { LandingMotion } from '@/components/landing/LandingMotion';
+import { SettlementMap } from '@/components/landing/SettlementMap';
 import './landing.css';
+import './business.css';
 
-const STEPS = [
-  ['Prepare the run', 'Import a CSV or enter each recipient and amount. Review the total and fees before you fund anything.'],
-  ['Approve the payments', 'Authorise the payments with your wallet. Share each private claim link with its recipient.'],
-  ['Follow the payment', 'See which cheques are waiting, claimed or refunded. Export an encrypted report for your records.'],
-];
-
-const WHY = [
-  {
-    n: '01',
-    title: 'Private payment links',
-    body: 'Each employee or contractor gets a separate claim link. Share it directly with the intended recipient.',
-  },
-  {
-    n: '02',
-    title: 'No app, no account',
-    body: 'They open the link, confirm their email with a 6-digit code if you added one, and paste a wallet address. We spot the network from the address.',
-  },
-  {
-    n: '03',
-    title: 'Unclaimed funds',
-    body: 'Cancel any time before it is claimed. If nobody claims it in time, the money comes back to you automatically.',
-  },
-];
-
-const CORRIDORS = [
-  { code: 'GH', name: 'Ghana', currency: 'GHS' },
-  { code: 'NG', name: 'Nigeria', currency: 'NGN' },
-  { code: 'US', name: 'United States', currency: 'USD' },
-  { code: 'KE', name: 'Kenya', currency: 'KES' },
-  { code: 'GB', name: 'United Kingdom', currency: 'GBP' },
-  { code: 'PH', name: 'Philippines', currency: 'PHP' },
-];
-
-const CLAIM_STEPS = [
-  { icon: Mail, title: 'Open the link', body: 'Recipients see the payment amount and who issued it before choosing a wallet.' },
-  { icon: Lock, title: 'Confirm by email', body: 'If you added their email, a 6-digit code keeps the link private to them.' },
-  { icon: Wallet, title: 'Paste a wallet', body: 'We recognise Stellar, Base or Solana from the address and show the fee before they confirm.' },
-];
-
-const QUESTIONS: [string, string][] = [
-  [
-    'How does a recipient get paid?',
-    'They open their private cheque link, verify their email when prompted and enter a supported USDC wallet address. The claim page shows the available networks and any transfer fee.',
-  ],
-  [
-    'Can I send just one payment?',
-    'Yes. Open Cheques to write a single payment, add a note and choose when it expires — 24 hours, 48 hours or 7 days.',
-  ],
-  [
-    'What happens to an unclaimed cheque?',
-    'An expired, unclaimed cheque returns to its funding wallet. Its status shows when the refund has completed. You can also cancel any time before it is claimed.',
-  ],
-  [
-    'Which currencies can I use for payroll?',
-    'Ghanaian cedis (GHS), Nigerian naira (NGN) and US dollars (USD) today. More corridors are being added, and the fee is always shown before you confirm.',
-  ],
-  [
-    'Does the recipient need an app or an account?',
-    'No. They open the link in any browser, confirm their email if you added one, and paste a wallet address. We recognise Stellar, Base or Solana from the address.',
-  ],
-  [
-    'Can my team receive a bank deposit?',
-    'The current payroll flow pays USDC to wallets. Local cash-out — mobile money and bank transfer — is being connected, starting with Ghana, Nigeria and the United States.',
-  ],
+const answers = [
+  ['Where can my team receive a payment?', 'A recipient opens their claim link and enters a supported wallet address. Stellar pays out in USDC. Base and Solana claims are available when cross-chain settlement is enabled. The claim screen shows the network and applicable fee before confirmation.'],
+  ['Can a recipient get paid into a bank account?', 'The testnet workspace supports wallet payouts. Local bank and mobile money payouts are planned. GHS, NGN and USD are currencies for quoting a payment, independent of where the recipient lives.'],
+  ['What happens if a payment goes unclaimed?', 'Choose an expiry when issuing a payment. You can cancel before it is claimed. Expired, unclaimed payments can be refunded to the funding wallet, and you can follow their status in the dashboard.'],
+  ['Can we pay one contractor outside a payroll run?', 'Yes. Open Cheques to issue a one-off payment with a memo, expiry and individual claim link. The recipient can follow the payment and view their receipt from that link.'],
 ];
 
 export default function Home() {
-  return (
-    <LandingMotion>
-      <LandingNav />
-
-      <main className="landing">
-        {/* ------------------------------------------------------------ hero */}
-        <section className="hero" id="top">
-          <div className="page-x hero-inner">
-            <span className="hero-pill pill-tag">
-              <span className="hero-pill-dot" aria-hidden />
-              Cross-border payroll · GHS · NGN · USD
-            </span>
-            <h1>
-              <span className="hero-line-mask">
-                <span className="hero-line">Payroll for</span>
-              </span>
-              <span className="hero-line-mask">
-                <span className="hero-line">
-                  <span className="hl">cross-border teams.</span>
-                </span>
-              </span>
-            </h1>
-            <p className="hero-sub">
-              Pay employees and contractors in USDC. Review the cost of each pay run, fund it from your business wallet,
-              and track every payment through to its receipt.
-            </p>
-            <div className="hero-actions">
-              <Link href="/app/payroll" className="btn-primary btn-lg">
-                Open payroll <ArrowRight size={18} aria-hidden />
-              </Link>
-              <a href="#how-it-works" className="btn-ghost btn-lg">
-                See how it works
-              </a>
-            </div>
-            <p className="hero-trust">
-              <span>
-                <Check size={15} aria-hidden /> Fees shown before you confirm
-              </span>
-              <span>
-                <Check size={15} aria-hidden /> Any Stellar, Base or Solana wallet
-              </span>
-              <span>
-                <Check size={15} aria-hidden /> Cancel any time before it is claimed
-              </span>
-            </p>
+  return <div className="landing-root business-site">
+    <LandingNav />
+    <main>
+      <section className="business-hero">
+        <div className="business-shell business-split">
+          <div><p className="section-label">Cross-border payroll</p>
+            <h1>Pay your team<br />across borders.</h1>
+            <p className="business-lead">Run payroll for employees and contractors in different countries from one wallet. Review the cost in your currency. Each person claims USDC in their own wallet.</p>
+            <div className="business-actions"><Link className="btn-primary" href="/app/payroll">Try testnet payroll <ArrowRight size={17} /></Link><a href="#platform">Explore the workspace ↓</a></div>
           </div>
-
-          <div className="hero-stage">
-            <div className="hero-art">
-              <div className="hero-art-inner">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <PaymentModel kind="cheque"  />
-              </div>
-            </div>
-
-            <div className="hero-chip hero-chip-a float-chip">
-              <span className="hero-chip-icon">
-                <Check size={15} strokeWidth={3} aria-hidden />
-              </span>
-              <span>
-                <strong>Payroll payment issued</strong>
-                <span className="hero-chip-sub">Link copied · GHS 4,200.00</span>
-              </span>
-            </div>
-
-            <div className="hero-chip hero-chip-b float-chip">
-              <span className="hero-chip-avatar">A</span>
-              <span>
-                <strong>Ama claimed ₵1,240.00</strong>
-                <span className="hero-chip-sub">
-                  <span className="hero-chip-live" aria-hidden /> Paid on Stellar · just now
-                </span>
-              </span>
-            </div>
-          </div>
-
-          <a className="hero-cue" href="#platform" aria-label="Scroll to platform overview">
-            <ArrowDown size={18} aria-hidden />
-          </a>
-        </section>
-
-        {/* ------------------------------------------------------- statement */}
-        <section className="statement">
-          <div className="page-x statement-inner">
-            <p className="eyebrow statement-eyebrow" data-reveal>
-              Payroll operations
-            </p>
-            <h2 data-reveal>Know who’s been paid and who’s still waiting.</h2>
-            <p className="statement-body" data-reveal>
-              See which payments your team has claimed, follow up on outstanding payments, and export an encrypted report
-              for your finance records.
-            </p>
-          </div>
-        </section>
-
-        {/* -------------------------------------------------------- platform */}
-        <section className="section platform" id="platform">
-          <div className="page-x">
-            <div className="section-head center" data-reveal>
-              <p className="eyebrow">Platform overview</p>
-              <h2>Your payroll workspace</h2>
-              <p>
-                Check treasury balances before payday, prepare your team’s payments, and review invoice approvals and
-                payment records in one place.
-              </p>
-            </div>
-            <PlatformTabs />
-          </div>
-        </section>
-
-        {/* ------------------------------------------------------ how it works */}
-        <section className="section flow" id="how-it-works">
-          <div className="page-x flow-grid">
-            <div className="flow-copy" data-reveal>
-              <p className="eyebrow">How it works</p>
-              <h2>From a list to a pay run.</h2>
-              <ol className="flow-steps">
-                {STEPS.map(([title, body], i) => (
-                  <li key={title}>
-                    <span className="flow-num" aria-hidden>
-                      <FlowMark name={(['payroll','issued','history'] as const)[i]} />
-                    </span>
-                    <div>
-                      <h3>{title}</h3>
-                      <p>{body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              <Link href="/app/payroll" className="link-quiet flow-link">
-                Open payroll <ArrowUpRight size={16} aria-hidden />
-              </Link>
-            </div>
-            <div className="flow-preview" data-reveal>
-              <PayPreview />
-            </div>
-          </div>
-        </section>
-
-        {/* -------------------------------------------------------------- why */}
-        <section className="section why">
-          <div className="page-x">
-            <div className="section-head" data-reveal>
-              <p className="eyebrow">Why sencheq?</p>
-              <h2>How your team gets paid</h2>
-              <p>Your business approves each amount. Each recipient chooses the wallet where they receive USDC.</p>
-            </div>
-            <div className="why-grid" data-reveal-group>
-              {WHY.map((w) => (
-                <article key={w.n} className="why-card" data-reveal-item>
-                  <span className="why-num"><FlowMark name={w.n === "01" ? "transfer" : w.n === "02" ? "recipients" : "refunded"} /></span>
-                  <h3>{w.title}</h3>
-                  <p>{w.body}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ------------------------------------------------------- claim story */}
-        <section className="section claim">
-          <div className="page-x claim-grid">
-            <div className="claim-art" data-reveal>
-              <div className="claim-art-frame">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <PaymentModel kind="wallet"  />
-              </div>
-              <div className="claim-chip float-chip" aria-hidden>
-                <Wallet size={16} aria-hidden />
-                <span>
-                  <strong>Arrives in under a minute</strong>
-                  <span>USDC wallet, Base or Solana</span>
-                </span>
-              </div>
-            </div>
-            <div className="claim-copy" data-reveal>
-              <p className="eyebrow">The claim</p>
-              <h2>
-                Their link. <span className="claim-em">Their wallet.</span>
-              </h2>
-              <p className="claim-body">
-                Each recipient can check their amount, choose a destination and see their receipt. They can follow the
-                payment from the same link.
-              </p>
-              <ul className="claim-steps">
-                {CLAIM_STEPS.map(({ title, body }, index) => (
-                  <li key={title}>
-                    <span className="claim-step-icon">
-                      <FlowMark name={(['sent','verify','redeemed'] as const)[index]} />
-                    </span>
-                    <div>
-                      <h3>{title}</h3>
-                      <p>{body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <Link href="/app" className="btn-primary">
-                Write a cheque <ArrowUpRight size={18} aria-hidden />
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* --------------------------------------------------------- corridors */}
-        <section className="section corridors" id="corridors">
-          <div className="page-x">
-            <div className="section-head center" data-reveal>
-              <p className="eyebrow">Everywhere</p>
-              <h2>Payroll currencies and payout networks</h2>
-              <p>
-                The money is paid out as USDC, so anyone with a Stellar, Base or Solana wallet can claim it, wherever
-                they live. Write today in Ghanaian cedis, Nigerian naira or US dollars.
-              </p>
-            </div>
-          </div>
-
-          <div className="ticker" aria-hidden>
-            <div className="marquee-track">
-              {[...CORRIDORS, ...CORRIDORS].map((c, i) => (
-                <span className="ticker-item" key={`${c.code}-${i}`}>
-                  <Flag code={c.code} className="h-5 w-7 rounded-[3px] shadow-none" />
-                  <span className="ticker-name">{c.name}</span>
-                  <span className="ticker-cur">{c.currency}</span>
-                </span>
-              ))}
-              {[0, 1].map((i) => (
-                <span className="ticker-item ticker-item-more" key={`more-${i}`}>
-                  <FlowMark name="network" />
-                  <span className="ticker-name">and everywhere else</span>
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="page-x corridor-grid" data-reveal-group>
-            <article className="corridor-card" data-reveal-item>
-              <span className="corridor-icon">
-                <BadgeCheck size={20} aria-hidden />
-              </span>
-              <h3>Write today</h3>
-              <p>Ghanaian cedis, Nigerian naira and US dollars. The fee is shown before you confirm, every time.</p>
-              <div className="corridor-chips">
-                {CORRIDORS.slice(0, 3).map((c) => (
-                  <span key={c.code} className="corridor-chip">
-                    <Flag code={c.code} className="h-3.5 w-5" /> {c.currency}
-                  </span>
-                ))}
-              </div>
-            </article>
-            <article className="corridor-card corridor-card-dark" data-reveal-item>
-              <span className="corridor-icon corridor-icon-lime">
-                <Wallet size={20} aria-hidden />
-              </span>
-              <h3>Anywhere with a wallet</h3>
-              <p>Payouts land as USDC on Stellar, Base or Solana. The address picks the network — nothing to configure.</p>
-              <p className="corridor-note">Works in every country today.</p>
-            </article>
-            <article className="corridor-card" data-reveal-item>
-              <span className="corridor-icon">
-                <Smartphone size={20} aria-hidden />
-              </span>
-              <h3>
-                Local cash-out <span className="corridor-soon">Coming soon</span>
-              </h3>
-              <p>Mobile money and bank payouts are being connected, starting with Ghana, Nigeria and the United States.</p>
-              <div className="corridor-chips">
-                <span className="corridor-chip">Mobile money</span>
-                <span className="corridor-chip">Bank transfer</span>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        {/* -------------------------------------------------------- trust band */}
-        <section className="trust-band on-dark">
-          <div className="page-x">
-            <div className="trust-head" data-reveal>
-              <p className="eyebrow trust-eyebrow">Safe by design</p>
-              <h2>Payment controls</h2>
-            </div>
-            <div className="trust-grid" data-reveal-group>
-              <div className="trust-col" data-reveal-item>
-                <span className="trust-icon">
-                  <FlowMark name="expired" />
-                </span>
-                <h3>Reliable</h3>
-                <ul>
-                  <li>Money is locked once and leaves once.</li>
-                  <li>Unclaimed cheques return to your wallet automatically.</li>
-                  <li>Cancel any time before it is claimed.</li>
-                </ul>
-              </div>
-              <div className="trust-col" data-reveal-item>
-                <span className="trust-icon">
-                  <FlowMark name="network" />
-                </span>
-                <h3>Trusted</h3>
-                <ul>
-                  <li>Wallet payouts to Stellar, Base and Solana.</li>
-                  <li>Local cash-out coming to Ghana, Nigeria and the US.</li>
-                  <li>Every state change recorded, from issued to refunded.</li>
-                </ul>
-              </div>
-              <div className="trust-col" data-reveal-item>
-                <span className="trust-icon">
-                  <FlowMark name="locked" />
-                </span>
-                <h3>Secure</h3>
-                <ul>
-                  <li>Private claim links, for the person they were written for.</li>
-                  <li>Email verification with a 6-digit code.</li>
-                  <li>Encrypted reports that open on your device.</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* --------------------------------------------------------------- faq */}
-        <section className="section faq" id="questions">
-          <div className="page-x faq-grid">
-            <div className="faq-intro" data-reveal>
-              <p className="eyebrow">Questions</p>
-              <h2>Payroll questions</h2>
-              <p>
-                Learn how team payouts, claims and refunds work.{' '}
-                <Link href="/app/payroll" className="link-quiet">
-                  Start a pay run
-                </Link>{' '}
-                and the fee and limits are shown as you go.
-              </p>
-            </div>
-            <div className="faq-list" data-reveal>
-              {QUESTIONS.map(([q, a], i) => (
-                <details key={q} open={i === 0}>
-                  <summary>
-                    <span>{q}</span>
-                    <span className="faq-plus" aria-hidden />
-                  </summary>
-                  <p>{a}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* --------------------------------------------------------------- cta */}
-        <section className="final-cta" id="start">
-          <div className="page-x">
-            <div className="final-cta-panel" data-reveal>
-              <p className="eyebrow">Start a pay run</p>
-              <h2>
-                Ready for your next <span className="hl">pay run?</span>
-              </h2>
-              <p className="final-cta-body">
-                Add your team and review the amounts and fees before you approve the first payment.
-              </p>
-              <div className="final-cta-actions">
-                <Link href="/app/payroll" className="btn-primary btn-lg">
-                  Open payroll <ArrowRight size={18} aria-hidden />
-                </Link>
-                <Link href="/app" className="btn-ghost btn-lg">
-                  Make a one-off payment
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <footer className="landing-footer on-dark">
-        <div className="page-x">
-          <div className="footer-top">
-            <div className="footer-brand">
-              <Logo tone="light" />
-              <p>Cross-border payroll, treasury and payment records for businesses.</p>
-              <Link href="/app/payroll" className="btn-primary btn-sm">
-                Get started <ArrowUpRight size={15} aria-hidden />
-              </Link>
-            </div>
-            <nav className="footer-cols" aria-label="Footer">
-              <div>
-                <h3>Product</h3>
-                <Link href="/app/payroll">Payroll</Link>
-                <Link href="/app">Cheques</Link>
-                <Link href="/app/treasury">Treasury</Link>
-                <Link href="/app/agents">Agents</Link>
-                <Link href="/app/audit">Audit</Link>
-              </div>
-              <div>
-                <h3>Learn</h3>
-                <a href="#platform">Platform</a>
-                <a href="#how-it-works">How it works</a>
-                <a href="#corridors">Everywhere</a>
-                <a href="#questions">Questions</a>
-              </div>
-              <div>
-                <h3>Start</h3>
-                <Link href="/app">Sign in</Link>
-                <Link href="/app/payroll">Open payroll</Link>
-                <Link href="/app">Write a cheque</Link>
-              </div>
-            </nav>
-          </div>
-          <div className="footer-bottom">
-            <p>© {new Date().getFullYear()} sencheq · sencheq is not a bank. Fees are shown before you confirm.</p>
-            <p>Early build · money moves in USDC on test networks.</p>
-          </div>
+          <figure className="settlement-figure"><figcaption><span>Settlement routes</span><span>USDC</span></figcaption><SettlementMap /><p>One funding wallet · Three supported networks</p></figure>
         </div>
-        <p className="footer-word" aria-hidden>
-          sencheq
-        </p>
-      </footer>
+      </section>
 
-      <MobileDock href="/app/payroll" label="Open payroll" hideNear="#start, footer" />
-    </LandingMotion>
-  );
+      <section id="how-it-works" className="business-shell business-section">
+        <div className="business-heading"><p className="section-label">The pay run</p><h2>Review the whole run.<br />Approve each payment.</h2></div>
+        <div className="pay-stages">
+          <article><h3>Build your roster</h3><p>Import a CSV or enter recipients by hand. Save a recurring payroll template in this browser with a supported passkey.</p></article>
+          <article><h3>Check the numbers</h3><p>Choose GHS, NGN or USD. See the conversion, fees and funding total before signing with your wallet.</p></article>
+          <article><h3>Close the books</h3><p>Track issued, claimed and refunded payments. Export an encrypted report for the people who reconcile payroll.</p></article>
+        </div>
+      </section>
+
+      <section className="business-shell feature-spread" id="security">
+        <article className="feature-panel private-panel">
+          <p className="section-label">Private payouts</p><h2>Give each person their own pay details.</h2>
+          <p>Send an individual claim link with an optional email check. For confidential token payroll, prepare an encrypted batch for registered accounts and settle it with the local prover on testnet.</p>
+          <div className="record-art" aria-label="Illustrative encrypted payroll report"><div><FileCheck2 /><strong>Payroll report</strong><span>Encrypted</span></div><div><span>Recipient amount</span><b aria-label="hidden">••••••</b></div><div><KeyRound /><span>Opens with a viewing key</span></div></div>
+          <Link href="/app/audit">Open audit workspace <ArrowUpRight size={16} /></Link>
+        </article>
+        <article className="feature-panel agent-panel">
+          <p className="section-label">Agentic payments</p><h2>Let an agent trigger the invoice you approved.</h2>
+          <p>Authorise one recipient, attach the invoice and set a spending cap. The agent must match the invoice before release. Your team has 15 minutes to veto a triggered payment.</p>
+          <div className="record-art" aria-label="Example agent payment"><div><FileCheck2 /><strong>Invoice 024</strong><span>Example</span></div><div><span>Approved cap · before fees</span><b>250 USD</b></div><div><ShieldCheck /><span>15-minute veto window</span></div></div>
+          <Link href="/app/agents">Review an agent proposal <ArrowUpRight size={16} /></Link>
+        </article>
+      </section>
+
+      <section className="treasury-band"><div className="business-shell business-split"><div><p className="section-label">Treasury</p><h2>Know what’s available before payday.</h2></div><div><p>Check your funding balance and exchange rates in one place. Model what your reserve could earn before the next run. With a configured Blend pool, you can supply or withdraw test USDC.</p><Link href="/app/treasury">Open treasury <ArrowUpRight size={16} /></Link></div></div></section>
+
+      <section id="platform" className="business-shell business-section"><div className="business-heading"><p className="section-label">Product walkthrough</p><h2>Explore the finance workspace.</h2></div><PlatformTabs /></section>
+
+      <section className="control-section"><div className="business-shell business-split"><div><p className="section-label">Payment controls</p><h2>Keep approval with the people who own the funds.</h2></div><div className="control-list">
+        <article><Fingerprint /><div><h3>Wallet approval</h3><p>Sign from your funding wallet or use a compatible testnet passkey wallet.</p></div></article>
+        <article><ShieldCheck /><div><h3>Escrow and expiry</h3><p>Funds stay in escrow until claim or refund. Cancel an outstanding payment before it is claimed.</p></div></article>
+        <article><KeyRound /><div><h3>Controlled audit access</h3><p>Share the encrypted report and viewing key with your reviewer. The report opens on their device.</p></div></article>
+      </div></div></section>
+
+      <section id="corridors" className="business-shell business-section"><div className="business-heading"><p className="section-label">Payout destinations</p><h2>Quote locally. Settle in USDC.</h2></div><div className="pay-stages">
+        <article><h3>Set the amount</h3><p>Price a run in Ghanaian cedis, Nigerian naira or US dollars. Your team can review the USDC equivalent before funding.</p></article>
+        <article><h3>Choose a wallet</h3><p>Recipients open their link, enter a wallet address and review the available route to Stellar, Base or Solana.</p></article>
+        <article><h3>Get the receipt</h3><p>Each recipient can return to their link for payment status and a receipt. Finance can follow the same payout from the dashboard.</p></article>
+      </div></section>
+
+      <section id="questions" className="business-shell business-section faq-grid"><div><p className="section-label">Questions</p><h2>Before your first run</h2></div><div className="faq-list">{answers.map(([q,a]) => <details key={q}><summary>{q}<span className="faq-plus" aria-hidden /></summary><p>{a}</p></details>)}</div></section>
+      <section className="business-end"><div className="business-shell"><h2>Take a pay run from roster to receipt.</h2><Link href="/app/payroll" className="btn-primary">Start a testnet pay run <ArrowRight size={17} /></Link></div></section>
+    </main>
+    <footer className="business-shell business-footer"><Logo /><span>Business payroll · Testnet</span><Link href="/app/payroll">Payroll</Link><Link href="/app">One-off payments</Link><Link href="/app/agents">Agents</Link><Link href="/app/treasury">Treasury</Link><Link href="/app/audit">Audit</Link></footer>
+  </div>;
 }

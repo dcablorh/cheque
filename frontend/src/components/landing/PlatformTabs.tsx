@@ -40,7 +40,7 @@ const TABS = [
     icon: Workflow,
     href: '/app/agents',
     title: 'Approve an invoice and queue the payment.',
-    body: 'An approved invoice joins the next pay run. Every queued payment waits for your signature, so nothing leaves until you say so.',
+    body: 'Pre-authorise one capped payment. A one-use credential lets the agent trigger it with the matching invoice. You can veto during the release window.',
   },
   {
     id: 'audit',

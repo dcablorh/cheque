@@ -8,8 +8,8 @@ import { Logo } from '@/components/ui';
 const LINKS = [
   { href: '#platform', label: 'Platform' },
   { href: '#how-it-works', label: 'How it works' },
-  { href: '#corridors', label: 'Everywhere' },
-  { href: '#questions', label: 'Questions' },
+  { href: '#corridors', label: 'Destinations' },
+  { href: '#security', label: 'Payment controls' },
 ];
 
 /**
@@ -59,9 +59,9 @@ export function LandingNav() {
           <div className="announce-inner">
             <span className="announce-tag">New</span>
             <p className="announce-text">
-              Local cash-out is on the way to Ghana, Nigeria and the United States.
-              <a href="#corridors" className="announce-link">
-                See what&apos;s coming
+              The payroll workspace is open on testnet.
+              <a href="/app/payroll" className="announce-link">
+                Try a pay run
               </a>
             </p>
             <button type="button" className="announce-close" onClick={dismiss} aria-label="Dismiss announcement">

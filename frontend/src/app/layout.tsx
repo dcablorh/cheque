@@ -19,10 +19,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: 'Sencheq — Cross-border payroll for businesses',
   description:
-    'Prepare pay runs, check treasury balances and track USDC payments to employees and contractors.',
+    'Pay a cross-border team in USDC. Explore private payroll, capped agent payments, treasury and encrypted audit reports on testnet.',
   openGraph: {
     title: 'Sencheq — Cross-border payroll for businesses',
-    description: 'Manage team payroll, treasury and payment records in one workspace.',
+    description: 'Explore private team payouts, agent-triggered invoice payments and treasury in one testnet workspace.',
     images: [{ url: '/brand/og.jpg', width: 1200, height: 630, alt: 'Sencheq — Cross-border payroll for businesses' }],
     type: 'website',
     siteName: 'sencheq',
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Sencheq — Cross-border payroll for businesses',
-    description: 'Manage team payroll, treasury and payment records in one workspace.',
+    description: 'Explore private team payouts, agent-triggered invoice payments and treasury in one testnet workspace.',
     images: ['/brand/og.jpg'],
   },
 };
