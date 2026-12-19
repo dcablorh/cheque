@@ -690,7 +690,7 @@ function SharePanel({
         {
           label: 'Email',
           href: `mailto:?subject=${encodeURIComponent(`${amountLabel} cheque from ${senderFirst}`)}&body=${encodeURIComponent(
-            `${shareText}\n\n${url}\n\nSent with sencheq — if you can send a message, you can send money.`
+            `${shareText}\n\n${url}\n\nPayment issued through Sencheq.`
           )}`,
           icon: Mail,
         },

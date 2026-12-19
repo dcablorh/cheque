@@ -17,21 +17,21 @@ function siteUrl(): string {
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: 'Sencheq — Cross-border payroll and digital cheques',
+  title: 'Sencheq — Cross-border payroll for businesses',
   description:
-    'Review payroll, fund digital cheques and let recipients claim USDC by link.',
+    'Prepare pay runs, check treasury balances and track USDC payments to employees and contractors.',
   openGraph: {
-    title: 'Sencheq — Cross-border payroll and digital cheques',
-    description: 'Run payroll and send digital cheques across borders.',
-    images: [{ url: '/brand/og.jpg', width: 1200, height: 630, alt: 'Sencheq — Cross-border payroll and digital cheques' }],
+    title: 'Sencheq — Cross-border payroll for businesses',
+    description: 'Manage team payroll, treasury and payment records in one workspace.',
+    images: [{ url: '/brand/og.jpg', width: 1200, height: 630, alt: 'Sencheq — Cross-border payroll for businesses' }],
     type: 'website',
     siteName: 'sencheq',
     url: '/',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Sencheq — Cross-border payroll and digital cheques',
-    description: 'Run payroll and send digital cheques across borders.',
+    title: 'Sencheq — Cross-border payroll for businesses',
+    description: 'Manage team payroll, treasury and payment records in one workspace.',
     images: ['/brand/og.jpg'],
   },
 };

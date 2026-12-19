@@ -13,15 +13,15 @@ import './landing.css';
 
 const STEPS = [
   ['Prepare the run', 'Import a CSV or enter each recipient and amount. Review the total and fees before you fund anything.'],
-  ['Approve each cheque', 'Authorise the payments with your wallet. Share each private claim link with its recipient.'],
+  ['Approve the payments', 'Authorise the payments with your wallet. Share each private claim link with its recipient.'],
   ['Follow the payment', 'See which cheques are waiting, claimed or refunded. Export an encrypted report for your records.'],
 ];
 
 const WHY = [
   {
     n: '01',
-    title: 'One link',
-    body: 'Share a private claim link on WhatsApp, Telegram, Instagram, SMS or email. Whoever holds the link can claim, so send it only to the person it is for.',
+    title: 'Private payment links',
+    body: 'Each employee or contractor gets a separate claim link. Share it directly with the intended recipient.',
   },
   {
     n: '02',
@@ -30,7 +30,7 @@ const WHY = [
   },
   {
     n: '03',
-    title: 'Nothing lost',
+    title: 'Unclaimed funds',
     body: 'Cancel any time before it is claimed. If nobody claims it in time, the money comes back to you automatically.',
   },
 ];
@@ -45,7 +45,7 @@ const CORRIDORS = [
 ];
 
 const CLAIM_STEPS = [
-  { icon: Mail, title: 'Open the link', body: 'They see the cheque, the amount and who it is from, drawn like a real landscape cheque.' },
+  { icon: Mail, title: 'Open the link', body: 'Recipients see the payment amount and who issued it before choosing a wallet.' },
   { icon: Lock, title: 'Confirm by email', body: 'If you added their email, a 6-digit code keeps the link private to them.' },
   { icon: Wallet, title: 'Paste a wallet', body: 'We recognise Stellar, Base or Solana from the address and show the fee before they confirm.' },
 ];
@@ -64,7 +64,7 @@ const QUESTIONS: [string, string][] = [
     'An expired, unclaimed cheque returns to its funding wallet. Its status shows when the refund has completed. You can also cancel any time before it is claimed.',
   ],
   [
-    'Which currencies can I write a cheque in?',
+    'Which currencies can I use for payroll?',
     'Ghanaian cedis (GHS), Nigerian naira (NGN) and US dollars (USD) today. More corridors are being added, and the fee is always shown before you confirm.',
   ],
   [
@@ -92,17 +92,17 @@ export default function Home() {
             </span>
             <h1>
               <span className="hero-line-mask">
-                <span className="hero-line">One pay run.</span>
+                <span className="hero-line">Payroll for</span>
               </span>
               <span className="hero-line-mask">
                 <span className="hero-line">
-                  A cheque for <span className="hl">everyone</span>.
+                  <span className="hl">cross-border teams.</span>
                 </span>
               </span>
             </h1>
             <p className="hero-sub">
-              Send payroll across borders. Review each payment, fund it from your wallet and give each person a private
-              link to claim USDC. No app. No account.
+              Pay employees and contractors in USDC. Review the cost of each pay run, fund it from your business wallet,
+              and track every payment through to its receipt.
             </p>
             <div className="hero-actions">
               <Link href="/app/payroll" className="btn-primary btn-lg">
@@ -138,7 +138,7 @@ export default function Home() {
                 <Check size={15} strokeWidth={3} aria-hidden />
               </span>
               <span>
-                <strong>Cheque issued</strong>
+                <strong>Payroll payment issued</strong>
                 <span className="hero-chip-sub">Link copied · GHS 4,200.00</span>
               </span>
             </div>
@@ -163,12 +163,12 @@ export default function Home() {
         <section className="statement">
           <div className="page-x statement-inner">
             <p className="eyebrow statement-eyebrow" data-reveal>
-              Send to settled
+              Payroll operations
             </p>
-            <h2 data-reveal>From a pay run to money in their wallets, without leaving the chat.</h2>
+            <h2 data-reveal>Know who’s been paid and who’s still waiting.</h2>
             <p className="statement-body" data-reveal>
-              sencheq is the modern way to pay people across borders. Review each payment, fund it from your wallet and
-              hand each person a private link. They choose where it lands — their wallet, their call.
+              See which payments your team has claimed, follow up on outstanding payments, and export an encrypted report
+              for your finance records.
             </p>
           </div>
         </section>
@@ -178,10 +178,10 @@ export default function Home() {
           <div className="page-x">
             <div className="section-head center" data-reveal>
               <p className="eyebrow">Platform overview</p>
-              <h2>Not just another payout tool.</h2>
+              <h2>Your payroll workspace</h2>
               <p>
-                sencheq is the modern workspace to manage everything a pay run needs: the run itself, the cheques, the
-                reserve, the approvals and the record — in one calm place.
+                Check treasury balances before payday, prepare your team’s payments, and review invoice approvals and
+                payment records in one place.
               </p>
             </div>
             <PlatformTabs />
@@ -222,8 +222,8 @@ export default function Home() {
           <div className="page-x">
             <div className="section-head" data-reveal>
               <p className="eyebrow">Why sencheq?</p>
-              <h2>Payroll, without the runaround.</h2>
-              <p>Everything is built around one idea: the sender says who, the recipient says where.</p>
+              <h2>How your team gets paid</h2>
+              <p>Your business approves each amount. Each recipient chooses the wallet where they receive USDC.</p>
             </div>
             <div className="why-grid" data-reveal-group>
               {WHY.map((w) => (
@@ -287,7 +287,7 @@ export default function Home() {
           <div className="page-x">
             <div className="section-head center" data-reveal>
               <p className="eyebrow">Everywhere</p>
-              <h2>Works in any country.</h2>
+              <h2>Payroll currencies and payout networks</h2>
               <p>
                 The money is paid out as USDC, so anyone with a Stellar, Base or Solana wallet can claim it, wherever
                 they live. Write today in Ghanaian cedis, Nigerian naira or US dollars.
@@ -357,7 +357,7 @@ export default function Home() {
           <div className="page-x">
             <div className="trust-head" data-reveal>
               <p className="eyebrow trust-eyebrow">Safe by design</p>
-              <h2>Money that behaves.</h2>
+              <h2>Payment controls</h2>
             </div>
             <div className="trust-grid" data-reveal-group>
               <div className="trust-col" data-reveal-item>
@@ -404,8 +404,8 @@ export default function Home() {
               <p className="eyebrow">Questions</p>
               <h2>Payroll questions</h2>
               <p>
-                Everything about writing a cheque, sending the link and getting paid. Still unsure?{' '}
-                <Link href="/app" className="link-quiet">
+                Learn how team payouts, claims and refunds work.{' '}
+                <Link href="/app/payroll" className="link-quiet">
                   Start a pay run
                 </Link>{' '}
                 and the fee and limits are shown as you go.
@@ -431,20 +431,17 @@ export default function Home() {
             <div className="final-cta-panel" data-reveal>
               <p className="eyebrow">Start a pay run</p>
               <h2>
-                If you can send a message,
-                <br />
-                you can send <span className="hl">money</span>.
+                Ready for your next <span className="hl">pay run?</span>
               </h2>
               <p className="final-cta-body">
-                Write a cheque, get a link, share it in any chat. They choose where it goes. If nobody claims it, it comes
-                back to you.
+                Add your team and review the amounts and fees before you approve the first payment.
               </p>
               <div className="final-cta-actions">
                 <Link href="/app/payroll" className="btn-primary btn-lg">
                   Open payroll <ArrowRight size={18} aria-hidden />
                 </Link>
                 <Link href="/app" className="btn-ghost btn-lg">
-                  Write one cheque
+                  Make a one-off payment
                 </Link>
               </div>
             </div>
@@ -457,7 +454,7 @@ export default function Home() {
           <div className="footer-top">
             <div className="footer-brand">
               <Logo tone="light" />
-              <p>Cross-border payroll and digital cheques. If you can send a message, you can send money.</p>
+              <p>Cross-border payroll, treasury and payment records for businesses.</p>
               <Link href="/app/payroll" className="btn-primary btn-sm">
                 Get started <ArrowUpRight size={15} aria-hidden />
               </Link>

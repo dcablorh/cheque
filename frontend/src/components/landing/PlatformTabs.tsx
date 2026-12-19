@@ -24,7 +24,7 @@ const TABS = [
     icon: Ticket,
     href: '/app',
     title: 'A private link for every payment.',
-    body: 'Write a cheque for someone in another country, get a link and send it on WhatsApp, Telegram, Instagram, SMS or email. Whoever holds the link opens it, sees the cheque and chooses where the money goes.',
+    body: 'Issue a one-off payment to an employee or contractor. Share the private claim link directly with the recipient and track whether the payment has been claimed.',
   },
   {
     id: 'treasury',
