@@ -1,5 +1,6 @@
 'use client';
 
+import { FlowMark } from '@/components/art/FlowMark';
 import { useState } from 'react';
 import type { AppConfig } from '@/lib/api';
 import { fetchUsdcBalance, useWallet } from '@/lib/wallet';
@@ -43,7 +44,7 @@ export function ReserveActions({ config, payout }: { config: AppConfig; payout?:
 
   return <section className="space-y-3 rounded-3xl border bg-white p-5">
     {!address ? <>
-      <h2 className="text-xl font-bold">Passkey wallet</h2>
+      <h2 className="text-xl font-bold"><FlowMark name="passkey" /> Passkey wallet</h2>
       <p>Use a dedicated Stellar testnet account. Keep your passkey to retain access. Each signature requires device verification.</p>
       <button className="btn-primary" disabled={busy} onClick={() => passkey(true)}>Create passkey wallet</button>
       <button className="ml-3 underline" disabled={busy} onClick={() => passkey(false)}>Use existing passkey</button>
@@ -51,10 +52,10 @@ export function ReserveActions({ config, payout }: { config: AppConfig; payout?:
     </> : payout ? <button className="underline" disabled={waiting} onClick={() => execute('cover')}>
       Withdraw the next payment’s shortfall from Blend
     </button> : <>
-      <h2 className="text-xl font-bold">Stellar testnet</h2>
+      <h2 className="text-xl font-bold"><FlowMark name="network" /> Stellar testnet</h2>
       <p className="break-all font-mono text-xs">{address}</p>
       <button disabled={waiting} className="underline" onClick={() => execute('setup')}>Activate account and enable USDC</button>
-      <h3 className="font-bold">Blend reserve</h3>
+      <h3 className="font-bold"><FlowMark name="reserve" /> Blend reserve</h3>
       {blendPool ? <>
         <p className="break-all text-sm">Pool {blendPool}</p>
         <label className="block">Test USDC<input className="field" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label>

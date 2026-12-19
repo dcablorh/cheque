@@ -1,7 +1,7 @@
 'use client';
 
+import { FlowMark, type MarkName } from '@/components/art/FlowMark';
 import Link from 'next/link';
-import { Banknote, Landmark, Ticket, FileLock2, Workflow } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { authed, publicApi, session, type AppConfig } from '@/lib/api';
 import { ReserveActions } from './ReserveActions';
@@ -12,16 +12,14 @@ import { Payroll } from './Payroll';
 import { Logo } from './ui';
 
 const sections = { payroll: 'Payroll', treasury: 'Treasury', cheques: 'Cheques', audit: 'Audit', agents: 'Agents' };
-const icons = { payroll: Banknote, treasury: Landmark, cheques: Ticket, audit: FileLock2, agents: Workflow };
 type Section = keyof typeof sections;
 
 export function WorkspaceNav({ active, preview = false }: { active: Section; preview?: boolean }) {
   return <nav aria-label="Workspace" className="workspace-nav">
     {Object.entries(sections).map(([id, title]) => {
-      const Icon = icons[id as Section];
       return <Link key={id} href={id === 'cheques' ? '/app' : '/app/' + id + (preview ? '?preview=1' : '')}
         aria-current={active === id ? 'page' : undefined}
-        className="workspace-link"><Icon size={17} aria-hidden />{title}</Link>})}
+        className="workspace-link"><FlowMark name={id as Section} />{title}</Link>})}
   </nav>;
 }
 

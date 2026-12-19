@@ -561,3 +561,16 @@ progress { border-radius: 12px; overflow: hidden; height: 8px; }
 .operator-entry .rounded-xl { background: #152c1b; border: 1px solid #a4c8a433; border-radius: 16px; }
 .workspace [role=status]:not(:empty), .workspace [role=alert]:not(:empty) { border-inline-start: 3px solid #557850; padding-inline-start: 14px; }
 .workspace [role=alert]:not(:empty) { border-color: #b84436; }
+
+.payment-model { display:block; width:100%; height:100%; }
+.signin-shell .payment-model { height:42vh; }
+.recipient-shell .payment-model { width:7rem; height:5rem; }
+.flow-mark { width:1.35em; height:1.35em; display:inline-block; vertical-align:-.26em; flex:none; margin-inline-end:.16em; }
+.flow-illustration { display:grid; place-items:center; color:#284d32; }
+.flow-illustration .flow-mark { height:78%; width:auto; aspect-ratio:1; padding:14%; box-sizing:content-box; border-radius:30%; background:#dfebd6; }
+@media(prefers-reduced-motion:no-preference){
+  [role=alert] .mark-action,[role=status] .mark-action,.flow-illustration .mark-action { stroke-dasharray:1; animation:mark-ink .42s ease-out both; }
+  @keyframes mark-ink { from{stroke-dashoffset:1} to{stroke-dashoffset:0} }
+}
+
+.model-fallback { display:grid; width:100%; height:100%; place-items:center; font-size:clamp(48px,8vw,96px); color:#54864b; }

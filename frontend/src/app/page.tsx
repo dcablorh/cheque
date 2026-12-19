@@ -1,3 +1,5 @@
+import { PaymentModel } from '@/components/art/PaymentModel';
+import { FlowMark } from '@/components/art/FlowMark';
 import Link from 'next/link';
 import { ArrowDown, ArrowRight, ArrowUpRight, BadgeCheck, Check, Clock, Globe2, Lock, Mail, ShieldCheck, Smartphone, Wallet } from 'lucide-react';
 import { Logo } from '@/components/ui';
@@ -127,13 +129,7 @@ export default function Home() {
             <div className="hero-art">
               <div className="hero-art-inner">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/brand/redesign/cheque-3d.jpg"
-                  width={1024}
-                  height={1024}
-                  alt="A sencheq cheque rendered as a soft matte object with a lime tear-off stub"
-                  fetchPriority="high"
-                />
+                <PaymentModel kind="cheque"  />
               </div>
             </div>
 
@@ -202,7 +198,7 @@ export default function Home() {
                 {STEPS.map(([title, body], i) => (
                   <li key={title}>
                     <span className="flow-num" aria-hidden>
-                      {String(i + 1).padStart(2, '0')}
+                      <FlowMark name={(['payroll','issued','history'] as const)[i]} />
                     </span>
                     <div>
                       <h3>{title}</h3>
@@ -232,7 +228,7 @@ export default function Home() {
             <div className="why-grid" data-reveal-group>
               {WHY.map((w) => (
                 <article key={w.n} className="why-card" data-reveal-item>
-                  <span className="why-num">{w.n}</span>
+                  <span className="why-num"><FlowMark name={w.n === "01" ? "transfer" : w.n === "02" ? "recipients" : "refunded"} /></span>
                   <h3>{w.title}</h3>
                   <p>{w.body}</p>
                 </article>
@@ -247,13 +243,7 @@ export default function Home() {
             <div className="claim-art" data-reveal>
               <div className="claim-art-frame">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/brand/redesign/wallet-3d.jpg"
-                  width={1024}
-                  height={1024}
-                  loading="lazy"
-                  alt="A matte forest green wallet holding a lime cheque"
-                />
+                <PaymentModel kind="wallet"  />
               </div>
               <div className="claim-chip float-chip" aria-hidden>
                 <Wallet size={16} aria-hidden />
@@ -273,10 +263,10 @@ export default function Home() {
                 payment from the same link.
               </p>
               <ul className="claim-steps">
-                {CLAIM_STEPS.map(({ icon: Icon, title, body }) => (
+                {CLAIM_STEPS.map(({ title, body }, index) => (
                   <li key={title}>
                     <span className="claim-step-icon">
-                      <Icon size={17} aria-hidden />
+                      <FlowMark name={(['sent','verify','redeemed'] as const)[index]} />
                     </span>
                     <div>
                       <h3>{title}</h3>
@@ -316,7 +306,7 @@ export default function Home() {
               ))}
               {[0, 1].map((i) => (
                 <span className="ticker-item ticker-item-more" key={`more-${i}`}>
-                  <Globe2 size={18} aria-hidden />
+                  <FlowMark name="network" />
                   <span className="ticker-name">and everywhere else</span>
                 </span>
               ))}
@@ -372,7 +362,7 @@ export default function Home() {
             <div className="trust-grid" data-reveal-group>
               <div className="trust-col" data-reveal-item>
                 <span className="trust-icon">
-                  <Clock size={18} aria-hidden />
+                  <FlowMark name="expired" />
                 </span>
                 <h3>Reliable</h3>
                 <ul>
@@ -383,7 +373,7 @@ export default function Home() {
               </div>
               <div className="trust-col" data-reveal-item>
                 <span className="trust-icon">
-                  <Globe2 size={18} aria-hidden />
+                  <FlowMark name="network" />
                 </span>
                 <h3>Trusted</h3>
                 <ul>
@@ -394,7 +384,7 @@ export default function Home() {
               </div>
               <div className="trust-col" data-reveal-item>
                 <span className="trust-icon">
-                  <ShieldCheck size={18} aria-hidden />
+                  <FlowMark name="locked" />
                 </span>
                 <h3>Secure</h3>
                 <ul>

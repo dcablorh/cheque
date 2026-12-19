@@ -1,5 +1,6 @@
 'use client';
 
+import { FlowMark } from '@/components/art/FlowMark';
 import { TestInbox } from '@/components/TestInbox';
 
 import { useState, useEffect } from 'react';
@@ -247,14 +248,14 @@ export function Payroll({ config, agent, preview }: { config: AppConfig; agent: 
         {!config.walletFunding && <p>Wallet funding is unavailable on this network.</p>}
       </section>
       <section className="space-y-4 rounded-3xl border bg-white p-5">
-        <h2 className="text-xl font-bold">Encrypted report</h2>
+        <h2 className="text-xl font-bold"><FlowMark name="report" /> Encrypted report</h2>
         <label className="block"><input type="checkbox" checked={details} onChange={e => { setDetails(e.target.checked); setKey(''); }} /> Include names, emails, amounts and transaction references</label>
         <button className="btn-primary" disabled={busy} onClick={download}>Download {details ? 'details' : 'totals'}</button>
         {key && <p>Save this viewing key before leaving. Share it separately with the auditor to open the file in Audit.<code className="block select-all break-all p-3">{key}</code></p>}
       </section>
     </>}
     {!rows.length && runs.length > 0 && <section className="space-y-3">
-      <h2 className="text-xl font-bold">Recent runs</h2>
+      <h2 className="text-xl font-bold"><FlowMark name="history" /> Recent runs</h2>
       {runs.map(run => <div key={run.id + run.currency} className="flex flex-wrap justify-between gap-2 rounded-2xl border bg-white p-4">
         <div><strong>{run.memo || 'Payroll'}</strong><p>{new Date(run.started).toLocaleDateString()}</p></div>
         <div>{run.recipients} cheques · {run.pending} awaiting funding · {run.claimed} claimed</div>

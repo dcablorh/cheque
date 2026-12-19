@@ -1,3 +1,4 @@
+import { FlowMotion } from '@/components/art/FlowMotion';
 import type { Metadata, Viewport } from 'next';
 import './public-sans/font.css';
 import './globals.css';
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        <FlowMotion />
         <WalletProviderWrapper>{children}</WalletProviderWrapper>
       </body>
     </html>

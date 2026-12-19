@@ -1,3 +1,4 @@
+import { FlowMark, type MarkName } from '@/components/art/FlowMark';
 import { Children, cloneElement, isValidElement } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
@@ -107,9 +108,15 @@ const KIND: Record<string, { label: string; cls: string }> = {
   unpaused: { label: 'Unpaused', cls: 'bg-lime-100 text-green-800' },
 };
 
+const eventMarks: Record<string, MarkName> = {
+  created: 'issued', locked: 'locked', unlocked: 'unlocked', vetoed: 'veto', redeemed: 'redeemed',
+  cancelled: 'cancelled', refunded: 'refunded', gv_new: 'gift', gv_claim: 'claimed', gv_close: 'closed',
+  fee: 'fee', config: 'config', paused: 'paused', unpaused: 'resumed',
+};
+
 export function KindPill({ kind }: { kind: string }) {
   const s = KIND[kind] ?? { label: kind, cls: 'bg-green-900 text-lime-400' };
-  return <span className={`inline-flex h-[24px] items-center whitespace-nowrap rounded-full px-2.5 text-xs font-bold ${s.cls}`}>{s.label}</span>;
+  return <span className={`inline-flex h-[24px] items-center whitespace-nowrap rounded-full px-2.5 text-xs font-bold ${s.cls}`}><FlowMark name={eventMarks[kind] ?? 'transfer'} />{s.label}</span>;
 }
 
 export const KIND_LABELS = Object.fromEntries(Object.entries(KIND).map(([k, v]) => [k, v.label]));

@@ -1,5 +1,7 @@
 'use client';
 
+import { FlowMark } from '@/components/art/FlowMark';
+import { PaymentModel } from '@/components/art/PaymentModel';
 import { TestInbox } from '@/components/TestInbox';
 
 import { WorkspaceNav } from '@/components/Workspace';
@@ -150,11 +152,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
     <main className="signin-shell grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       {/* poster panel */}
       <aside className="on-dark relative hidden overflow-hidden bg-green-900 text-cream-100 lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <img
-          src="/brand/motion/cheque.png"
-          alt=""
-          className="pointer-events-none absolute -right-10 top-8 h-[42vh] w-[110%] max-w-none object-contain opacity-95"
-        />
+        <PaymentModel kind="cheque" className="pointer-events-none absolute -right-10 top-8 h-[42vh] w-[110%] max-w-none object-contain opacity-95" />
         <Link href="/" className="relative justify-self-start" aria-label="sencheq home">
           <Logo tone="light" />
         </Link>
@@ -195,7 +193,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
           </Link>
 
           <span className="pill-tag mt-8 inline-flex">{step === 'email' ? 'Sign in' : 'Verify'}</span>
-          <h1 className="display mt-4 text-[clamp(38px,6vw,60px)]">{step === 'email' ? 'Welcome back.' : 'Enter your code.'}</h1>
+          <h1 className="display mt-4 text-[clamp(38px,6vw,60px)]"><FlowMark name={step === 'email' ? 'signin' : 'verify'} /> {step === 'email' ? 'Welcome back.'  : 'Enter your code.'}</h1>
 {step === 'email' ? (            <p className="mt-3 text-ink-soft">Sign in with your email. We will send you a one-time code.</p>          ) : (            <div className="mt-5"><SentNotice to={email} again={!!notice} /></div>          )}
 
           <TestInbox />

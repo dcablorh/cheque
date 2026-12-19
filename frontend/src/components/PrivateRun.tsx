@@ -1,5 +1,6 @@
 'use client';
 
+import { FlowMark } from '@/components/art/FlowMark';
 import { useState } from 'react';
 import { sealReport } from '@/lib/audit';
 
@@ -41,7 +42,7 @@ export function PrivateRun() {
   }
 
   return <details className="rounded-3xl border bg-white p-5">
-    <summary className="cursor-pointer font-bold">Confidential token payroll · Testnet</summary>
+    <summary className="cursor-pointer font-bold"><FlowMark name="privateRun" /> Confidential token payroll · Testnet</summary>
     <div className="mt-4 space-y-4">
       <p>Prepare an encrypted file for the local Noir prover. Each recipient needs a registered confidential token account. Transfers settle directly to those accounts.</p>
       <label className="block">Token contract<input className="field" placeholder="C…" value={token} onChange={e => setToken(e.target.value.trim())} /></label>

@@ -1,5 +1,6 @@
 'use client';
 
+import { FlowMark } from '@/components/art/FlowMark';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { ArrowUpRight, Check, FileLock2, Landmark, Banknote, Ticket, Workflow } from 'lucide-react';
@@ -92,7 +93,7 @@ export function PlatformTabs() {
     <div className="platform-tabs">
       <div className="tab-list" role="tablist" aria-label="Platform overview" aria-orientation="vertical" ref={listRef} onKeyDown={onKeyDown}>
         {TABS.map((t) => {
-          const Icon = t.icon;
+
           const on = t.id === active;
           return (
             <button
@@ -106,7 +107,7 @@ export function PlatformTabs() {
               className="tab-btn"
               onClick={() => setActive(t.id)}
             >
-              <Icon size={18} aria-hidden />
+              <FlowMark name={t.id} />
               {t.label}
             </button>
           );

@@ -1,5 +1,6 @@
 'use client';
 
+import { FlowMark } from '@/components/art/FlowMark';
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { AppConfig } from '@/lib/api';
@@ -23,7 +24,7 @@ export function Balance({ config, required = 0 }: { config: AppConfig; required?
     return () => { current = false; };
   }, [address, config, refresh, required]);
   return <div className="rounded-3xl bg-night p-6 text-white">
-    <div className="flex justify-between text-sm"><span>Wallet balance</span>
+    <div className="flex justify-between text-sm"><span><FlowMark name="funding" /> Wallet balance</span>
       {address && <button aria-label="Refresh balance" onClick={() => setRefresh(n => n + 1)}><RefreshCw size={17} /></button>}</div>
     <p className="mt-2 text-2xl font-bold">{amount !== undefined ? amount.toFixed(2) + ' USDC' :
       message || (address ? 'Checking balance…' : 'Wallet disconnected')}</p>

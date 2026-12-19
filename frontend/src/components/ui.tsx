@@ -1,3 +1,4 @@
+import { FlowMark, type MarkName } from '@/components/art/FlowMark';
 import { ScaleToFit } from './ScaleToFit';
 import { CircleCheck, Loader2, Mail, Wallet, XCircle } from 'lucide-react';
 import { STATE_LABEL } from '@/lib/api';
@@ -29,10 +30,11 @@ const TONES = {
 };
 
 export function StatusPill({ state }: { state: string }) {
+  const stateMarks: Record<string, MarkName> = { DRAFT:'cheques', PENDING_FUNDING:'funding', ACTIVE:'issued', CLAIMING:'claimed', AUTHORIZED:'transfer', SETTLING:'transfer', SETTLED:'redeemed', CANCELLED:'cancelled', EXPIRED:'expired', REFUNDING:'refunded', REFUNDED:'refunded', REFUND_REVIEW:'audit' };
   const s = STATE_LABEL[state] ?? { label: state, tone: 'gray' as const };
   return (
     <span className={`inline-flex h-[26px] items-center rounded-full px-2.5 text-xs font-bold tracking-[.02em] ${TONES[s.tone]}`}>
-      {s.label}
+      <FlowMark name={stateMarks[state] ?? "history"} />{s.label}
     </span>
   );
 }
@@ -41,7 +43,7 @@ export function ErrorNote({ children }: { children?: React.ReactNode }) {
   if (!children) return null;
   return (
     <p role="alert" className="flex items-start gap-3 rounded-md bg-danger-100 px-4 py-3.5 text-[15px] text-[#7A150C]">
-      <XCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+      <FlowMark name="validation" />
       <span>{children}</span>
     </p>
   );
@@ -52,7 +54,7 @@ export function SuccessNote({ children, className = '' }: { children?: React.Rea
   if (!children) return null;
   return (
     <p role="status" className={`flex items-start gap-3 rounded-md bg-lime-100 px-4 py-3.5 text-[15px] text-green-800 ${className}`}>
-      <CircleCheck className="mt-0.5 h-5 w-5 shrink-0 text-green-800" aria-hidden />
+      <FlowMark name="success" />
       <span>{children}</span>
     </p>
   );
@@ -63,7 +65,7 @@ export function FailureNote({ title, body, className = '' }: { title: string; bo
   return (
     <div role="alert" className={`rounded-md bg-danger-100 px-4 py-3.5 ${className}`}>
       <p className="flex items-center gap-2 text-[15px] font-bold text-[#7A150C]">
-        <XCircle className="h-5 w-5 shrink-0" aria-hidden /> {title}
+        <FlowMark name="failure" /> {title}
       </p>
       {body && <p className="mt-1 pl-7 text-[15px] text-[#7A150C]/90">{body}</p>}
     </div>
@@ -77,10 +79,15 @@ export function Marker({ children }: { children: React.ReactNode }) {
 
 /** Brand illustration from public/brand/illustrations (decorative unless alt is given). */
 export function Illustration({ name, alt = '', className = '' }: { name: string; alt?: string; className?: string }) {
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={`/brand/illustrations/${name}.svg`} alt={alt} aria-hidden={alt ? undefined : true} className={`select-none ${className}`} draggable={false} />
-  );
+  const names: Record<string, MarkName> = {
+    'state-not-found':'missing', 'state-error':'failure', 'state-expired':'expired',
+    'state-empty-recipients':'recipients', 'state-empty-transactions':'history',
+    'state-empty-notifications':'notification', 'state-verify-email':'verify',
+    'state-lock-pin':'locked', 'state-success-sent':'success',
+  };
+  return <span className={'flow-illustration '+className} role={alt ? 'img' : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true}>
+    <FlowMark name={names[name] ?? 'cheques'} />
+  </span>;
 }
 
 /** Decorative shape from public/brand/shapes. Sits behind or beside content, never over text. */
@@ -498,7 +505,7 @@ export function SentNotice({ to, again }: { to?: string; again?: boolean }) {
   return (
     <div role="status" className="flex items-start gap-3 rounded-md bg-lime-100 px-4 py-3.5 text-green-800">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-lime-500 text-green-900">
-        <Mail className="h-[18px] w-[18px]" aria-hidden />
+        <FlowMark name={again ? "resend" : "sent"} />
       </span>
       <p className="min-w-0 text-[15px] leading-snug">
         <span className="font-bold">{again ? 'Sent again.' : 'Code sent.'}</span> We emailed a 6-digit code to{' '}

@@ -1,5 +1,6 @@
 'use client';
 
+import { PaymentModel } from '@/components/art/PaymentModel';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { Check, ClipboardPaste, Gift } from 'lucide-react';
@@ -184,7 +185,7 @@ export default function GiveawayClaimPage() {
             <div className="on-dark relative overflow-hidden bg-green-900 px-6 py-8 text-center text-cream-100">
               <Shape name="confetti" className="absolute inset-0 h-full w-full object-cover opacity-30" />
               <div className="relative">
-                <img src="/brand/motion/wallet.png" alt="" width="112" height="80" className="mx-auto mb-2 h-20 w-28 object-contain" />
+                <PaymentModel kind="wallet" className="mx-auto mb-2 h-20 w-28 object-contain" />
                 <p className="text-[12px] font-bold uppercase tracking-[.14em] text-lime-400">You have a gift</p>
                 <h1 className="display mt-1 text-[52px] leading-none">{Number(view.shareUsdc).toLocaleString('en-US', { maximumFractionDigits: 6 })} USDC</h1>
                 {view.message && <p className="mt-3 break-words text-cream-100/80">{view.message}</p>}
