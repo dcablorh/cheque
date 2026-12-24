@@ -32,6 +32,7 @@ import { registerOrganizationRoutes } from './organization-service.js';
 import { registerEnterprisePayrollRoutes } from './enterprise-payroll-service.js';
 import { syncActivePayrollBatches } from './payroll-indexer.js';
 import { registerRecurringRoutes, runDuePayrollSchedules } from './recurring-service.js';
+import { registerEmployeeRoutes } from './employee-service.js';
 
 export async function buildApp() {
   const env = loadEnv();
@@ -90,6 +91,10 @@ export async function buildApp() {
       result = await rateLimiter.check(`rl:claim:redeem:${ip}`, 20, 60);
     else if (path.startsWith('/claim/') && path.includes('/payout-quote'))
       result = await rateLimiter.check(`rl:claim:quote:${ip}`, 30, 60);
+    else if (path.startsWith('/payroll/claim/') && path.endsWith('/sponsor'))
+      result = await rateLimiter.check(`rl:payroll:sponsor:${ip}`, 20, 60);
+    else if (path.startsWith('/organizations/') && path.endsWith('/recipients/import'))
+      result = await rateLimiter.check(`rl:payroll:import:${ip}`, 10, 60);
     if (result && !result.allowed) {
       return reply.code(429).send({
         statusCode: 429,
@@ -337,6 +342,7 @@ ${params.text}
   registerOrganizationRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
   registerEnterprisePayrollRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
   registerRecurringRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
+  registerEmployeeRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
   registerAdminRoutes({ app: apiApp, pool, token: env.ADMIN_API_TOKEN, feeBps: env.FEE_BPS, feeTreasury: env.FEE_TREASURY_ADDRESS, emailClient, appUrl: env.NEXT_PUBLIC_APP_URL });
   }, { prefix: '/api' });
 
