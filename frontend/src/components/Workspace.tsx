@@ -12,6 +12,7 @@ import { Payroll } from './Payroll';
 import { Logo } from './ui';
 import { OrganizationDesk } from './OrganizationDesk';
 import { EnterprisePayrollDesk } from './EnterprisePayrollDesk';
+import { AuditorWorkspace } from './AuditorWorkspace';
 
 const sections = { payroll: 'Payroll', batches: 'Batches', treasury: 'Treasury', cheques: 'Cheques', audit: 'Audit', agents: 'Agents', organization: 'Organization' }; const markFor: Record<string, MarkName> = { payroll: 'payroll', batches: 'report', treasury: 'treasury', cheques: 'cheques', audit: 'audit', agents: 'agents', organization: 'recipients' };
 type Section = keyof typeof sections;
@@ -116,12 +117,15 @@ function Audit() {
     try { setResult(await openReport(await file.text(), key)); }
     catch { setResult('Check the report file and viewing key.'); }
   }
-  return <section className="space-y-5 rounded-3xl border bg-white p-6">
+  return <div className="space-y-6">
+  <AuditorWorkspace />
+  <section className="space-y-5 rounded-3xl border bg-white p-6">
     <h2 className="text-xl font-bold">Open a payroll report</h2>
     <p>Select the encrypted file and enter the key the sender shared with you. The report opens on this device.</p>
     <input type="file" aria-label="Encrypted report" className="max-w-full" onChange={e => { setResult(''); setFile(e.target.files?.[0]); }} />
     <label className="block">Viewing key<input type="password" className="field" value={key} onChange={e => { setResult(''); setKey(e.target.value); }} /></label>
     <button className="btn-primary" disabled={!file || !key} onClick={unlock}>Open report</button>
     {result && <pre className="overflow-auto whitespace-pre-wrap break-all rounded-xl bg-night/5 p-4">{result}</pre>}
-  </section>;
+  </section>
+  </div>;
 }

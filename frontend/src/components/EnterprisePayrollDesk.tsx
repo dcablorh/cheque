@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { authed } from '@/lib/api';
+import { generateAuditorKeyPair } from '@/lib/auditor';
 
 interface OrgOption {
   id: string;
@@ -61,6 +62,7 @@ export function EnterprisePayrollDesk() {
   const [txHash, setTxHash] = useState('');
   const [activeIntent, setActiveIntent] = useState<{ id: string; batchId: string } | null>(null);
   const [recon, setRecon] = useState<string>('');
+  const [generatedPrivateKey, setGeneratedPrivateKey] = useState('');
 
   const org = orgs.find((o) => o.id === orgId);
   const can = (permission: string) => org?.permissions.includes(permission) ?? false;
@@ -97,6 +99,17 @@ export function EnterprisePayrollDesk() {
     setNotice('');
     setError('');
     await loadBatches(id);
+  }
+
+  async function generateAuditorKey() {
+    setError('');
+    try {
+      const pair = await generateAuditorKeyPair();
+      setAuditorKey(pair.publicKeyHex);
+      setGeneratedPrivateKey(pair.privateKeyHex);
+    } catch {
+      setError('This browser cannot generate an X25519 view key. Use another browser or provide an existing public key.');
+    }
   }
 
   async function createBatch(e: React.FormEvent) {
@@ -280,8 +293,18 @@ export function EnterprisePayrollDesk() {
               </label>
               <label className="sm:col-span-2">
                 <span className="label">Auditor view public key (64 hex)</span>
-                <input className="field font-mono text-sm" value={auditorKey} onChange={(e) => setAuditorKey(e.target.value.trim())} required minLength={64} maxLength={64} />
+                <div className="flex flex-wrap gap-2">
+                  <input className="field min-w-[240px] flex-1 font-mono text-sm" value={auditorKey} onChange={(e) => setAuditorKey(e.target.value.trim())} required minLength={64} maxLength={64} />
+                  <button className="btn-ghost" type="button" onClick={() => void generateAuditorKey()}>Generate view key</button>
+                </div>
               </label>
+              {generatedPrivateKey && (
+                <div className="space-y-2 rounded-xl border border-cedi/25 bg-danger-100 p-4 text-sm sm:col-span-2">
+                  <p className="font-semibold">Save this auditor view private key offline now. It is shown once and never sent to the server.</p>
+                  <code className="block select-all break-all rounded bg-white/70 p-2 font-mono text-[12px]">{generatedPrivateKey}</code>
+                  <button className="btn-ghost btn-sm" type="button" onClick={() => navigator.clipboard?.writeText(generatedPrivateKey)}>Copy private key</button>
+                </div>
+              )}
             </div>
             <label className="block">
               <span className="label">Rows — one per line: employeeRef, amount (USDC), optional name</span>
