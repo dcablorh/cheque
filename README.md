@@ -42,6 +42,20 @@ The full system (tokens, components, screens, motion, voice and accessibility ru
 - **Nothing is silently lost.** Every state change is recorded, and unclaimed money goes back.
 - **Providers are replaceable.** Settlement sits behind an adapter interface.
 
+## Enterprise payroll (confidential metadata baseline)
+
+Sencheq now includes business workspaces for modular payroll:
+
+- **Organization workspace** (`/app/organization`): organizations, invitations, roles (owner, admin, finance, approver, auditor, employee), approval policy, audit trail.
+- **Recipients** (`/app/recipients`): CSV import with per-row errors, recipient metadata encrypted at rest (`PAYROLL_DATA_KEY`).
+- **Batches** (`/app/batches`): draft → submit → M-of-N approval → funding intent → confirmed funding; recurring schedules create drafts only; claim links; reconciliation with a resumable Soroban ledger indexer.
+- **Claim page** (`/payroll/claim/[token]`): wallet-signed one-time claim with bounded fee sponsorship and direct-submit fallback.
+- **Auditor workspace** (`/app/audit`): read-only, client-side decryption with an X25519 view key, local commitment verification and tax-ready CSV export.
+
+**Privacy label:** metadata-private baseline. Commitments and totals are public; a claim is a public SAC transfer and therefore reveals the claimed amount. Poseidon/BN254/ML-DSA work is tracked as blocked on verified Protocol 30 tooling in `docs/STELLAR_2026.md`.
+
+See `docs/BUILD_STATUS.md`, `docs/INTEGRATION_MAP.md`, `docs/CONTRACTS.md`, `docs/THREAT_MODEL.md`, `docs/RUNBOOK.md` and `docs/RELEASE_CHECKLIST.md`.
+
 ## Repository layout
 
 | Path | What it is |

@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main, sen_2]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.13.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build shared packages
+        run: |
+          pnpm --filter @cheque/shared build
+          pnpm --filter @cheque/core build
+          pnpm --filter @cheque/notify build
+          pnpm --filter @cheque/chain build
+      - name: Typecheck API and web
+        run: |
+          pnpm --filter @cheque/api build
+          pnpm --filter @cheque/web exec tsc --noEmit
+      - name: Unit tests (no database required)
+        run: |
+          pnpm exec vitest run \
+            packages/core/test/confidential.test.ts \
+            packages/core/test/organizations.test.ts \
+            packages/core/test/recipients.test.ts \
+            packages/core/test/reconciliation.test.ts \
+            packages/core/test/recurring.test.ts \
+            api/test/payroll.test.ts \
+            api/test/payroll-indexer.test.ts \
+            api/test/payroll-sponsor.test.ts \
+            frontend/test/auditor.test.ts
+
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - name: Contract tests
+        run: cargo test --workspace --manifest-path contract/Cargo.toml
