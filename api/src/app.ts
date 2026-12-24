@@ -28,6 +28,8 @@ import { createGiveawayOperationHandler, registerGiveawayRoutes } from './giveaw
 import { EnvKeypairSigner } from '@cheque/chain';
 import { registerAdminRoutes } from './admin-routes.js';
 import { registerPayrollRoutes } from './payroll-service.js';
+import { registerOrganizationRoutes } from './organization-service.js';
+import { registerEnterprisePayrollRoutes } from './enterprise-payroll-service.js';
 
 export async function buildApp() {
   const env = loadEnv();
@@ -322,6 +324,8 @@ ${params.text}
   });
   registerGiveawayRoutes({ app: apiApp, pool, env, chainClient: chain?.client, emailOtpService, emailClient, cctpAdapter });
   registerPayrollRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
+  registerOrganizationRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
+  registerEnterprisePayrollRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
   registerAdminRoutes({ app: apiApp, pool, token: env.ADMIN_API_TOKEN, feeBps: env.FEE_BPS, feeTreasury: env.FEE_TREASURY_ADDRESS, emailClient, appUrl: env.NEXT_PUBLIC_APP_URL });
   }, { prefix: '/api' });
 

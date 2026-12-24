@@ -424,7 +424,12 @@ export function registerPayrollRoutes({ app, pool, authService, appUrl }: Payrol
     }) | undefined;
     if (!row) return reply.notFound('Claim link not found.');
     if (new Date(row.expires_at).getTime() < Date.now()) return reply.gone('This payroll batch has expired.');
-    if (row.status === 'CLOSED' || row.status === 'EXPIRED') return reply.gone('This payroll batch is closed.');
+    if (row.status !== 'ACTIVE') {
+      if (row.status === 'DRAFT' || row.status === 'AWAITING_APPROVAL' || row.status === 'APPROVED') {
+        return reply.gone('This payroll batch has not been funded yet.');
+      }
+      return reply.gone('This payroll batch is closed.');
+    }
     let preimage;
     try {
       preimage = decryptClaimPayload(token, row.claim_envelope);
@@ -469,7 +474,7 @@ export function registerPayrollRoutes({ app, pool, authService, appUrl }: Payrol
         if (!row) return { error: 'not_found' as const };
         if (row.claimed) return { error: 'already_claimed' as const };
         if (new Date(row.expires_at).getTime() < Date.now()) return { error: 'expired' as const };
-        if (row.batch_status === 'CLOSED' || row.batch_status === 'EXPIRED') return { error: 'closed' as const };
+        if (row.batch_status !== 'ACTIVE') return { error: 'closed' as const };
 
         await client.query(
           `UPDATE payroll_rows
