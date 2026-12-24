@@ -409,9 +409,11 @@ export function registerPayrollRoutes({ app, pool, authService, appUrl }: Payrol
     if (typeof token !== 'string' || token.length < 20) return reply.notFound('Claim link not found.');
     const tokenHash = hashPayrollClaimToken(token);
     const res = await pool.query(
-      `SELECT r.*, b.batch_id_hex, b.token_contract, b.vault_contract, b.expires_at, b.status
+      `SELECT r.*, b.batch_id_hex, b.token_contract, b.vault_contract, b.expires_at, b.status,
+              b.label AS batch_label, o.name AS organization_name
          FROM payroll_rows r
          JOIN payroll_batches b ON b.id = r.batch_id
+         LEFT JOIN organizations o ON o.id = b.organization_id
         WHERE r.claim_token_hash = $1`,
       [tokenHash],
     );
@@ -421,6 +423,8 @@ export function registerPayrollRoutes({ app, pool, authService, appUrl }: Payrol
       vault_contract: string | null;
       expires_at: string;
       status: string;
+      batch_label: string;
+      organization_name: string | null;
     }) | undefined;
     if (!row) return reply.notFound('Claim link not found.');
     if (new Date(row.expires_at).getTime() < Date.now()) return reply.gone('This payroll batch has expired.');
@@ -438,6 +442,8 @@ export function registerPayrollRoutes({ app, pool, authService, appUrl }: Payrol
     }
     return {
       batchIdHex: row.batch_id_hex,
+      batchLabel: row.batch_label,
+      organizationName: row.organization_name,
       tokenContract: row.token_contract,
       vaultContract: row.vault_contract,
       commitmentHex: row.commitment_hex,
