@@ -26,7 +26,15 @@ interface Batch {
 interface CreatedRow {
   rowIndex: number;
   claimLink: string;
-  amountUsdc: string;
+  amountUsdc?: string;
+}
+interface Schedule {
+  id: string;
+  label: string;
+  cadence: string;
+  claimExpiryDays: number;
+  nextRunAt: string;
+  active: boolean;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -63,6 +71,8 @@ export function EnterprisePayrollDesk() {
   const [activeIntent, setActiveIntent] = useState<{ id: string; batchId: string } | null>(null);
   const [recon, setRecon] = useState<string>('');
   const [generatedPrivateKey, setGeneratedPrivateKey] = useState('');
+  const [schedules, setSchedules] = useState<Schedule[]>([]);
+  const [cadence, setCadence] = useState('MONTHLY');
 
   const org = orgs.find((o) => o.id === orgId);
   const can = (permission: string) => org?.permissions.includes(permission) ?? false;
@@ -70,8 +80,12 @@ export function EnterprisePayrollDesk() {
   const loadBatches = useCallback(async (id: string) => {
     if (!id) return;
     try {
-      const res = await authed<{ batches: Batch[] }>(`/organizations/${id}/payroll/batches`);
+      const [res, scheduleRes] = await Promise.all([
+        authed<{ batches: Batch[] }>(`/organizations/${id}/payroll/batches`),
+        authed<{ schedules: Schedule[] }>(`/organizations/${id}/payroll/schedules`).catch(() => ({ schedules: [] })),
+      ]);
       setBatches(res.batches);
+      setSchedules(scheduleRes.schedules);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -199,6 +213,66 @@ export function EnterprisePayrollDesk() {
       setError((err as Error).message);
     }
   }
+  async function fetchClaimLinks(batchId: string) {
+    if (!orgId) return;
+    setError('');
+    try {
+      const res = await authed<{ links: { rowIndex: number; claimLink: string }[] }>(
+        `/organizations/${orgId}/payroll/batches/${batchId}/claim-links`,
+      );
+      setCreatedRows(res.links);
+      setNotice(`Loaded ${res.links.length} claim link(s). Share them privately with each employee.`);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function createSchedule() {
+    if (!orgId) return;
+    setError('');
+    setNotice('');
+    try {
+      const rows = rowsText
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line, index) => {
+          const [employeeRef, amount, employeeName] = line.split(',').map((v) => v?.trim() ?? '');
+          if (!employeeRef || !amount) throw new Error(`Row ${index + 1}: use employeeRef, amount, optional name.`);
+          return { employeeRef, amount, ...(employeeName ? { employeeName } : {}) };
+        });
+      await authed(`/organizations/${orgId}/payroll/schedules`, {
+        method: 'POST',
+        body: JSON.stringify({
+          label,
+          cadence,
+          tokenContract,
+          vaultContract: vaultContract || undefined,
+          auditorPublicKey: auditorKey,
+          rows,
+        }),
+      });
+      setNotice('Recurring schedule saved. Each period creates a draft that still needs approval and funding.');
+      await loadBatches(orgId);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function toggleSchedule(scheduleId: string, active: boolean) {
+    if (!orgId) return;
+    setError('');
+    try {
+      await authed(`/organizations/${orgId}/payroll/schedules/${scheduleId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ active }),
+      });
+      await loadBatches(orgId);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
   async function syncLedger(batchId: string) {
     if (!orgId) return;
     setError('');
@@ -366,7 +440,10 @@ export function EnterprisePayrollDesk() {
                     <td className="py-3">
                       <div className="flex flex-wrap gap-2">
                         {batch.status === 'DRAFT' && can('batch.create') && (
-                          <button className="btn-ghost btn-sm" onClick={() => void submit(batch.id)}>Submit</button>
+                          <>
+                            <button className="btn-ghost btn-sm" onClick={() => void submit(batch.id)}>Submit</button>
+                            <button className="btn-ghost btn-sm" onClick={() => void fetchClaimLinks(batch.id)}>Claim links</button>
+                          </>
                         )}
                         {batch.status === 'AWAITING_APPROVAL' && can('batch.approve') && (
                           <>
@@ -387,6 +464,58 @@ export function EnterprisePayrollDesk() {
                           <button className="btn-ghost btn-sm" onClick={() => void exportBundle(batch.id)}>Export audit bundle</button>
                         )}
                       </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="card space-y-4 p-5 sm:p-6">
+        <div>
+          <h2 className="text-xl font-bold">Recurring schedules</h2>
+          <p className="text-sm text-ink-mute">Schedules only create draft batches per period. Approval and funding always stay manual.</p>
+        </div>
+        {can('batch.create') && (
+          <div className="flex flex-wrap items-end gap-3">
+            <label>
+              <span className="label">Cadence for the current form</span>
+              <select className="field" value={cadence} onChange={(e) => setCadence(e.target.value)}>
+                <option value="MONTHLY">Monthly</option>
+                <option value="BIWEEKLY">Biweekly</option>
+                <option value="WEEKLY">Weekly</option>
+              </select>
+            </label>
+            <button className="btn-ghost" type="button" onClick={() => void createSchedule()}>Save current form as schedule</button>
+          </div>
+        )}
+        {schedules.length === 0 ? (
+          <p className="text-sm text-ink-mute">No schedules yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b text-[13px] uppercase tracking-wide text-ink-mute">
+                  <th className="py-2 pr-4">Schedule</th>
+                  <th className="py-2 pr-4">Cadence</th>
+                  <th className="py-2 pr-4">Next run</th>
+                  <th className="py-2">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {schedules.map((schedule) => (
+                  <tr key={schedule.id} className="border-b last:border-0">
+                    <td className="py-2 pr-4 font-medium">{schedule.label}</td>
+                    <td className="py-2 pr-4">{schedule.cadence}</td>
+                    <td className="py-2 pr-4">{new Date(schedule.nextRunAt).toLocaleString()}</td>
+                    <td className="py-2">
+                      {can('batch.create') ? (
+                        <button className="btn-ghost btn-sm" onClick={() => void toggleSchedule(schedule.id, !schedule.active)}>
+                          {schedule.active ? 'Pause' : 'Resume'}
+                        </button>
+                      ) : schedule.active ? 'Active' : 'Paused'}
                     </td>
                   </tr>
                 ))}
