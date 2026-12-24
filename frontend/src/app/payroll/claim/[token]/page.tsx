@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { publicApi } from '@/lib/api';
 import { Logo } from '@/components/ui';
+import { WalletButton } from '@/components/WalletButton';
+import { useWallet } from '@/lib/wallet';
+import { submitPayrollClaim } from '@/lib/payroll-claim';
 
 interface ClaimDetails {
   batchIdHex: string;
@@ -25,9 +28,13 @@ interface ClaimDetails {
 export default function PayrollClaimPage() {
   const params = useParams<{ token: string }>();
   const token = Array.isArray(params.token) ? params.token[0] : params.token;
+  const wallet = useWallet();
   const [claim, setClaim] = useState<ClaimDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [claimError, setClaimError] = useState('');
+  const [pendingHash, setPendingHash] = useState('');
   const [txHash, setTxHash] = useState('');
   const [confirmError, setConfirmError] = useState('');
   const [confirmed, setConfirmed] = useState<string>('');
@@ -48,6 +55,37 @@ export default function PayrollClaimPage() {
 
   useEffect(() => { void load(); }, [load]);
 
+  async function claimWithWallet() {
+    if (!claim || !token || !wallet.address) return;
+    setClaimError('');
+    setBusy(true);
+    try {
+      const hash = await submitPayrollClaim(
+        {
+          vaultContract: claim.vaultContract ?? '',
+          batchIdHex: claim.batchIdHex,
+          employeeRefHashHex: claim.employeeRefHashHex,
+          amountStroops: claim.amountStroops,
+          blindingHex: claim.blindingHex,
+        },
+        wallet.address,
+        wallet.sign,
+      );
+      setPendingHash(hash);
+      try {
+        await publicApi.post(`/payroll/claim/${encodeURIComponent(token)}/complete`, { txHash: hash });
+        setConfirmed(hash);
+        await load();
+      } catch (e) {
+        setConfirmError((e as Error).message);
+      }
+    } catch (e) {
+      setClaimError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function confirmReceipt() {
     if (!token) return;
     setConfirmError('');
@@ -65,9 +103,12 @@ export default function PayrollClaimPage() {
 
   return (
     <main className="mx-auto max-w-xl px-4 py-8 sm:py-12">
-      <header className="mb-6 flex items-center justify-between">
+      <header className="mb-6 flex items-center justify-between gap-3">
         <Logo />
-        <span className="pill-tag">Testnet</span>
+        <div className="flex items-center gap-2">
+          <span className="pill-tag">Testnet</span>
+          <WalletButton />
+        </div>
       </header>
 
       {loading ? (
@@ -107,36 +148,66 @@ export default function PayrollClaimPage() {
             </div>
           ) : (
             <>
-              <div className="space-y-2 text-sm">
-                <p className="font-semibold">Claim with your Stellar wallet</p>
-                <p className="text-ink-mute">
-                  Call <code>claim</code> on the payroll vault with the values below, sending the payout to your wallet address.
-                  Public transfers reveal the claimed amount on-chain.
+              {!claim.vaultContract ? (
+                <p role="alert" className="rounded-md border border-cedi/25 bg-danger-100 px-4 py-3 text-sm">
+                  This batch does not have a vault contract address yet. Ask your employer to finish funding setup.
                 </p>
-                <div className="space-y-1 rounded-xl bg-green-900/5 p-3 font-mono text-[11px] break-all">
-                  <p>batch: {claim.batchIdHex}</p>
-                  <p>employee_ref_hash: {claim.employeeRefHashHex}</p>
-                  <p>amount_stroops: {claim.amountStroops}</p>
-                  <p>blinding: {claim.blindingHex}</p>
+              ) : !wallet.address ? (
+                <div className="space-y-3">
+                  <p className="text-sm">Connect the Stellar wallet that should receive this salary.</p>
+                  <button className="btn-primary w-full" disabled={wallet.busy} onClick={() => void wallet.connect()}>
+                    {wallet.busy ? 'Connecting…' : 'Connect wallet'}
+                  </button>
+                  {wallet.error && <p role="alert" className="text-sm text-cedi">{wallet.error}</p>}
                 </div>
-                <p className="text-ink-mute">After the transaction finishes, paste its hash to record your receipt.</p>
-              </div>
-              <label className="block">
-                <span className="label">Transaction hash</span>
-                <input
-                  className="field font-mono text-sm"
-                  value={txHash}
-                  onChange={(e) => setTxHash(e.target.value.trim())}
-                  minLength={64}
-                  maxLength={64}
-                  placeholder="64 hex characters"
-                />
-              </label>
-              {confirmError && <p role="alert" className="text-sm text-cedi">{confirmError}</p>}
-              {confirmed && <p role="status" className="text-sm">Receipt recorded for {confirmed.slice(0, 12)}…</p>}
-              <button className="btn-primary w-full" disabled={txHash.length !== 64} onClick={() => void confirmReceipt()}>
-                Record my claim
-              </button>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-sm text-ink-mute">
+                    Paying to <span className="font-mono text-[12px]">{wallet.address}</span>. Public transfers reveal the claimed amount on-chain.
+                  </p>
+                  <button className="btn-primary w-full" disabled={busy} onClick={() => void claimWithWallet()}>
+                    {busy ? 'Submitting claim…' : `Claim ${claim.amountUsdc} USDC`}
+                  </button>
+                  {claimError && <p role="alert" className="break-all text-sm text-cedi">{claimError}</p>}
+                </div>
+              )}
+
+              {pendingHash && !confirmed && (
+                <div className="space-y-2 rounded-md border px-4 py-3 text-sm">
+                  <p className="font-semibold">Transaction submitted</p>
+                  <p className="break-all font-mono text-[12px]">{pendingHash}</p>
+                  <p>Confirm on the receipt endpoint once the ledger finalizes. Do not retry the claim with the same link until you check this hash.</p>
+                  <button className="btn-ghost btn-sm" onClick={() => void confirmReceipt()}>Record receipt</button>
+                </div>
+              )}
+
+              <details className="rounded-xl border p-4 text-sm">
+                <summary className="cursor-pointer font-semibold">Claim with another wallet or tool</summary>
+                <div className="mt-3 space-y-2">
+                  <p className="text-ink-mute">Call <code>claim</code> on the vault with these values, then paste the transaction hash.</p>
+                  <div className="space-y-1 rounded-xl bg-green-900/5 p-3 font-mono text-[11px] break-all">
+                    <p>batch: {claim.batchIdHex}</p>
+                    <p>employee_ref_hash: {claim.employeeRefHashHex}</p>
+                    <p>amount_stroops: {claim.amountStroops}</p>
+                    <p>blinding: {claim.blindingHex}</p>
+                  </div>
+                  <label className="block">
+                    <span className="label">Transaction hash</span>
+                    <input
+                      className="field font-mono text-sm"
+                      value={txHash}
+                      onChange={(e) => setTxHash(e.target.value.trim())}
+                      minLength={64}
+                      maxLength={64}
+                      placeholder="64 hex characters"
+                    />
+                  </label>
+                  {confirmError && <p role="alert" className="text-sm text-cedi">{confirmError}</p>}
+                  <button className="btn-ghost" disabled={txHash.length !== 64} onClick={() => void confirmReceipt()}>
+                    Record claim
+                  </button>
+                </div>
+              </details>
             </>
           )}
 
