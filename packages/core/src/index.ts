@@ -15,3 +15,4 @@ export * from './outbox.js';
 export * from './confidential.js';
 export * from './organizations.js';
 export * from './recipients.js';
+export * from './reconciliation.js';

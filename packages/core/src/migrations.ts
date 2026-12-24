@@ -599,6 +599,23 @@ CREATE TABLE IF NOT EXISTS recipients (
 );
 
 CREATE INDEX IF NOT EXISTS idx_recipients_org ON recipients(organization_id);
+
+CREATE TABLE IF NOT EXISTS payroll_ledger_events (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  batch_id UUID NOT NULL REFERENCES payroll_batches(id) ON DELETE CASCADE,
+  network VARCHAR(16) NOT NULL DEFAULT 'TESTNET',
+  tx_hash VARCHAR(64) NOT NULL,
+  event_index INT NOT NULL CHECK (event_index >= 0),
+  ledger_sequence BIGINT NOT NULL CHECK (ledger_sequence > 0),
+  event_type VARCHAR(16) NOT NULL CHECK (event_type IN ('FUND', 'CLAIM', 'REFUND')),
+  commitment_hex VARCHAR(64),
+  amount_stroops BIGINT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (network, tx_hash, event_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_payroll_ledger_events_batch ON payroll_ledger_events(batch_id, ledger_sequence);
 `;
 
 

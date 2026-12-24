@@ -15,6 +15,7 @@ import {
   computeCommitmentRoot,
   evaluateApprovalPolicy,
   hashEmployeeRef,
+  normaliseLedgerEvents,
   openMetadata,
   parseRecipientCsv,
   permissionsFor,
@@ -713,6 +714,86 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
         metadata: { manifestHash },
       });
       return { manifest: { ...manifest, manifestHash } };
+    },
+  );
+
+  /** Ingests finalized ledger events for replay-safe reconciliation (idempotent per tx+index). */
+  app.post<{ Params: { orgId: string; id: string }; Body: { events?: unknown[]; network?: string } }>(
+    '/organizations/:orgId/payroll/batches/:id/ledger-events',
+    async (request, reply) => {
+      const auth = await requireOrg(request, reply, 'batch.fund');
+      if (!auth) return;
+      const found = await pool.query(
+        `SELECT * FROM payroll_batches WHERE id = $1 AND organization_id = $2`,
+        [request.params.id, auth.orgId],
+      );
+      const batch = found.rows[0];
+      if (!batch) return reply.notFound('Batch not found.');
+      const network = typeof request.body?.network === 'string' ? request.body.network.toUpperCase() : 'TESTNET';
+      if (!['TESTNET', 'PUBLIC', 'FUTURENET', 'LOCAL'].includes(network)) return reply.badRequest('Unknown network.');
+      const normalised = normaliseLedgerEvents(request.body?.events, network);
+      let ingested = 0;
+      const result = await withTransaction(async (client) => {
+        for (const event of normalised.events) {
+          const inserted = await client.query(
+            `INSERT INTO payroll_ledger_events
+               (organization_id, batch_id, network, tx_hash, event_index, ledger_sequence, event_type, commitment_hex, amount_stroops)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+             ON CONFLICT (network, tx_hash, event_index) DO NOTHING
+             RETURNING id`,
+            [
+              auth.orgId,
+              batch.id,
+              event.network,
+              event.txHash,
+              event.eventIndex,
+              event.ledgerSequence,
+              event.type,
+              event.commitmentHex,
+              event.amountStroops,
+            ],
+          );
+          if (!inserted.rowCount) continue;
+          ingested += 1;
+          if (event.type === 'CLAIM' && event.commitmentHex) {
+            const row = await client.query(
+              `SELECT id, nullifier_hex, claimed FROM payroll_rows
+                WHERE batch_id = $1 AND commitment_hex = $2 FOR UPDATE`,
+              [batch.id, event.commitmentHex],
+            );
+            const target = row.rows[0];
+            if (target && !target.claimed) {
+              await client.query(
+                `UPDATE payroll_rows
+                    SET claimed = TRUE, claimed_at = NOW(), claim_tx_hash = $1
+                  WHERE id = $2`,
+                [event.txHash, target.id],
+              );
+              await client.query(
+                `INSERT INTO payroll_claims (row_id, nullifier_hex, tx_hash) VALUES ($1, $2, $3)
+                 ON CONFLICT (nullifier_hex) DO NOTHING`,
+                [target.id, target.nullifier_hex, event.txHash],
+              );
+            }
+          }
+        }
+        return undefined;
+      });
+      void result;
+      await recordAuditEvent(pool, {
+        orgId: auth.orgId,
+        actorUserId: auth.userId,
+        action: 'ledger.events_ingested',
+        entityType: 'batch',
+        entityId: batch.id,
+        metadata: { ingested, rejected: normalised.rejected.length },
+      });
+      return {
+        ingested,
+        duplicates: normalised.duplicates,
+        rejected: normalised.rejected,
+        total: normalised.events.length,
+      };
     },
   );
 }
