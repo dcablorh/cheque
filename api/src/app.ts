@@ -31,6 +31,7 @@ import { registerPayrollRoutes } from './payroll-service.js';
 import { registerOrganizationRoutes } from './organization-service.js';
 import { registerEnterprisePayrollRoutes } from './enterprise-payroll-service.js';
 import { syncActivePayrollBatches } from './payroll-indexer.js';
+import { registerRecurringRoutes, runDuePayrollSchedules } from './recurring-service.js';
 
 export async function buildApp() {
   const env = loadEnv();
@@ -226,7 +227,12 @@ ${params.text}
     const payrollLedger = await syncActivePayrollBatches(pool, env.STELLAR_SOROBAN_RPC_URL, env.STELLAR_NETWORK).catch(
       () => [],
     );
-    return { ok: true, processed, swept, payrollLedger };
+    const recurring = await runDuePayrollSchedules(pool, { dataKey: env.PAYROLL_DATA_KEY }).catch(() => ({
+      processed: 0,
+      created: [],
+      errors: [],
+    }));
+    return { ok: true, processed, swept, payrollLedger, recurring };
   });
 
   if (devConsoleEmail && process.env.LOCAL_TESTNET_INBOX === 'true') {
@@ -330,6 +336,7 @@ ${params.text}
   registerPayrollRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
   registerOrganizationRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
   registerEnterprisePayrollRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
+  registerRecurringRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
   registerAdminRoutes({ app: apiApp, pool, token: env.ADMIN_API_TOKEN, feeBps: env.FEE_BPS, feeTreasury: env.FEE_TREASURY_ADDRESS, emailClient, appUrl: env.NEXT_PUBLIC_APP_URL });
   }, { prefix: '/api' });
 

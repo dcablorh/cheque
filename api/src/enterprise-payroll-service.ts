@@ -334,8 +334,8 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
       for (const item of plan.rows) {
         await client.query(
           `INSERT INTO payroll_rows
-             (batch_id, row_index, commitment_hex, nullifier_hex, claim_token_hash, claim_envelope, auditor_envelope)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+             (batch_id, row_index, commitment_hex, nullifier_hex, claim_token_hash, claim_envelope, auditor_envelope, claim_token_sealed)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
           [
             row.id,
             item.index,
@@ -344,6 +344,7 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
             item.claimTokenHash,
             item.claimEnvelope,
             JSON.stringify(item.auditorEnvelope),
+            dataKey() ? sealMetadata(dataKey() as string, { token: item.claimToken }) : null,
           ],
         );
       }
@@ -715,6 +716,42 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
         metadata: { manifestHash },
       });
       return { manifest: { ...manifest, manifestHash } };
+    },
+  );
+
+  /** Returns claim links for a batch so a later draft (e.g. recurring) can be distributed. */
+  app.get<{ Params: { orgId: string; id: string } }>(
+    '/organizations/:orgId/payroll/batches/:id/claim-links',
+    async (request, reply) => {
+      const auth = await requireOrg(request, reply, 'batch.create');
+      if (!auth) return;
+      const key = dataKey();
+      if (!key) return reply.code(503).send({ error: 'PAYROLL_DATA_KEY is not configured.' });
+      const found = await pool.query(
+        `SELECT id FROM payroll_batches WHERE id = $1 AND organization_id = $2`,
+        [request.params.id, auth.orgId],
+      );
+      if (!found.rowCount) return reply.notFound('Batch not found.');
+      const rows = await pool.query(
+        `SELECT row_index, claim_token_sealed FROM payroll_rows WHERE batch_id = $1 ORDER BY row_index`,
+        [request.params.id],
+      );
+      const baseUrl = (appUrl ?? '').replace(/\/$/, '');
+      const links = rows.rows
+        .filter((row) => row.claim_token_sealed)
+        .map((row) => {
+          try {
+            const { token } = openMetadata<{ token: string }>(key, row.claim_token_sealed);
+            return {
+              rowIndex: row.row_index,
+              claimLink: baseUrl ? `${baseUrl}/payroll/claim/${token}` : `/payroll/claim/${token}`,
+            };
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean);
+      return { links };
     },
   );
 

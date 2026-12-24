@@ -622,6 +622,38 @@ CREATE TABLE IF NOT EXISTS payroll_indexer_cursors (
   last_ledger BIGINT NOT NULL DEFAULT 0,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE payroll_rows ADD COLUMN IF NOT EXISTS claim_token_sealed TEXT;
+
+CREATE TABLE IF NOT EXISTS payroll_schedules (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  label VARCHAR(120) NOT NULL,
+  token_contract VARCHAR(56) NOT NULL,
+  vault_contract VARCHAR(56),
+  auditor_public_key VARCHAR(64) NOT NULL,
+  cadence VARCHAR(16) NOT NULL CHECK (cadence IN ('WEEKLY', 'BIWEEKLY', 'MONTHLY')),
+  cutoff_days INT NOT NULL DEFAULT 2 CHECK (cutoff_days BETWEEN 0 AND 30),
+  claim_expiry_days INT NOT NULL DEFAULT 7 CHECK (claim_expiry_days BETWEEN 1 AND 90),
+  sealed_template TEXT NOT NULL,
+  next_run_at TIMESTAMPTZ NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  last_run_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_payroll_schedules_due ON payroll_schedules(active, next_run_at);
+
+CREATE TABLE IF NOT EXISTS payroll_schedule_runs (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  schedule_id UUID NOT NULL REFERENCES payroll_schedules(id) ON DELETE CASCADE,
+  period_key VARCHAR(24) NOT NULL,
+  batch_id UUID REFERENCES payroll_batches(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (schedule_id, period_key)
+);
 `;
 
 
