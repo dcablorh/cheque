@@ -10,8 +10,9 @@ import { openReport } from '@/lib/audit';
 import { WalletButton } from './WalletButton';
 import { Payroll } from './Payroll';
 import { Logo } from './ui';
+import { OrganizationDesk } from './OrganizationDesk';
 
-const sections = { payroll: 'Payroll', treasury: 'Treasury', cheques: 'Cheques', audit: 'Audit', agents: 'Agents' };
+const sections = { payroll: 'Payroll', treasury: 'Treasury', cheques: 'Cheques', audit: 'Audit', agents: 'Agents', organization: 'Organization' }; const markFor: Record<string, MarkName> = { payroll: 'payroll', treasury: 'treasury', cheques: 'cheques', audit: 'audit', agents: 'agents', organization: 'recipients' };
 type Section = keyof typeof sections;
 
 export function WorkspaceNav({ active, preview = false }: { active: Section; preview?: boolean }) {
@@ -19,7 +20,7 @@ export function WorkspaceNav({ active, preview = false }: { active: Section; pre
     {Object.entries(sections).map(([id, title]) => {
       return <Link key={id} href={id === 'cheques' ? '/app' : '/app/' + id + (preview ? '?preview=1' : '')}
         aria-current={active === id ? 'page' : undefined}
-        className="workspace-link"><FlowMark name={id as Section} />{title}</Link>})}
+        className="workspace-link"><FlowMark name={markFor[id]} />{title}</Link>})}
   </nav>;
 }
 
@@ -73,7 +74,7 @@ export function Workspace({ active }: { active: Exclude<Section, 'cheques'> }) {
         </Link>
       </div>
     )}
-    {active === 'audit' ? <Audit /> : config ?
+    {active === 'organization' ? <OrganizationDesk /> : active === 'audit' ? <Audit /> : config ?
       active === 'treasury' ? <Treasury config={config} /> :
       <Payroll config={config} preview={preview} agent={active === 'agents'} /> :
       !error && <p>Loading workspace…</p>}
