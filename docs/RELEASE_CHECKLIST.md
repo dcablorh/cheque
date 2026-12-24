@@ -10,7 +10,7 @@ Status for `sen_2`. Testnet only. Checked items verified locally unless noted.
 - [x] `frontend` tsc --noEmit passes
 - [x] Unit suites without DB pass (confidential, organizations, recipients, reconciliation,
       recurring, payroll plan, payroll indexer, sponsor validation, auditor client)
-- [ ] DB-backed API integration tests — blocked: Postgres not running in this environment
+- [ ] DB-backed API integration tests — test added (, gated by RUN_DB_TESTS=1, runs in CI with Postgres); not run locally because Postgres is not running
 - [ ] Rust contract tests — blocked: cargo/rustc not installed (CI workflow added)
 - [ ] Live testnet contract deploy and transaction evidence — blocked: no Stellar CLI / funded keys
 
