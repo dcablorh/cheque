@@ -12,7 +12,7 @@ Last updated: 2026-12-24. Branch `sen_2`. Testnet-first.
 | CL-06 | Claim portal, one-time claim | P0 | Partial | API claim-link endpoints + `/payroll/claim/[token]` page (shows amount, employer, expiry; records receipt after tx hash). Wallet-signed submit and sponsored fees pending. |
 | CL-07 | Privacy model, metadata-private labeling | P0 | Partial | SHA-256 commitments + encrypted off-chain rows; public SAC transfers labeled metadata-private. Poseidon blocked. |
 | CL-08 | Auditor workspace (read-only decrypt, verify, export) | P0 | Partial | Core envelope decrypt + CSV; audit bundle API; UI pending. |
-| CL-09 | Reconciliation | P0 | Partial | API reconciliation + ledger event ingestion (`POST .../ledger-events`, idempotent per tx+event index, replay-safe claim tally tested). Live RPC indexer loop pending. |
+| CL-09 | Reconciliation | P0 | Partial | API reconciliation + ledger event ingestion + resumable Soroban RPC indexer (`POST .../ledger-sync`, cursor table, `/internal/tick` hook, UI Sync ledger). Event decoder unit-tested with synthetic XDR; live testnet sync pending contract deployment. |
 | CL-10 | Employee portal | P1 | Planned | Phase 3. |
 | CL-11 | Recurring payroll | P1 | Planned | Later. |
 | CL-12 | Accounting exports / webhooks | P1 | Partial | CSV generator in core; connectors later. |
