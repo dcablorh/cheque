@@ -450,6 +450,155 @@ CREATE TABLE IF NOT EXISTS payroll_claims (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_payroll_claims_nullifier ON payroll_claims(nullifier_hex);
+
+-- Enterprise organizations and roles (additive) ------------------------------------
+
+CREATE TABLE IF NOT EXISTS organizations (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name VARCHAR(120) NOT NULL,
+  slug VARCHAR(80) NOT NULL UNIQUE,
+  network VARCHAR(16) NOT NULL DEFAULT 'TESTNET' CHECK (network IN ('TESTNET', 'PUBLIC', 'FUTURENET', 'LOCAL')),
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS organization_members (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role VARCHAR(16) NOT NULL CHECK (role IN ('OWNER', 'ADMIN', 'FINANCE', 'APPROVER', 'AUDITOR', 'EMPLOYEE')),
+  status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'SUSPENDED')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (org_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_org_members_user ON organization_members(user_id);
+CREATE INDEX IF NOT EXISTS idx_org_members_org ON organization_members(org_id);
+
+CREATE TABLE IF NOT EXISTS organization_invitations (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  email VARCHAR(255) NOT NULL,
+  role VARCHAR(16) NOT NULL CHECK (role IN ('OWNER', 'ADMIN', 'FINANCE', 'APPROVER', 'AUDITOR', 'EMPLOYEE')),
+  token_hash VARCHAR(64) NOT NULL UNIQUE,
+  invited_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  accepted_at TIMESTAMPTZ,
+  accepted_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  revoked_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_org_invitations_org ON organization_invitations(org_id);
+
+CREATE TABLE IF NOT EXISTS organization_policies (
+  org_id UUID PRIMARY KEY REFERENCES organizations(id) ON DELETE CASCADE,
+  approval_threshold_stroops BIGINT NOT NULL DEFAULT 0 CHECK (approval_threshold_stroops >= 0),
+  approvers_required INT NOT NULL DEFAULT 1 CHECK (approvers_required BETWEEN 1 AND 5),
+  self_approval_allowed BOOLEAN NOT NULL DEFAULT FALSE,
+  claim_expiry_days INT NOT NULL DEFAULT 14 CHECK (claim_expiry_days BETWEEN 1 AND 90),
+  updated_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS audit_events (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  actor_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  action VARCHAR(64) NOT NULL,
+  entity_type VARCHAR(40),
+  entity_id VARCHAR(80),
+  outcome VARCHAR(16) NOT NULL DEFAULT 'OK' CHECK (outcome IN ('OK', 'DENIED', 'ERROR')),
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_events_org_created ON audit_events(org_id, created_at DESC);
+
+-- Backfill one personal workspace for every user that has none yet (idempotent).
+INSERT INTO organizations (name, slug, created_by)
+SELECT COALESCE(NULLIF(TRIM(u.name), ''), u.email), 'personal-' || REPLACE(u.id::text, '-', ''), u.id
+FROM users u
+WHERE NOT EXISTS (SELECT 1 FROM organization_members m WHERE m.user_id = u.id)
+ON CONFLICT (slug) DO NOTHING;
+
+INSERT INTO organization_members (org_id, user_id, role, status)
+SELECT o.id, o.created_by, 'OWNER', 'ACTIVE'
+FROM organizations o
+WHERE o.slug LIKE 'personal-%'
+  AND o.created_by IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM organization_members m WHERE m.org_id = o.id AND m.user_id = o.created_by
+  )
+ON CONFLICT (org_id, user_id) DO NOTHING;
+
+INSERT INTO organization_policies (org_id)
+SELECT o.id FROM organizations o
+ON CONFLICT (org_id) DO NOTHING;
+
+-- Enterprise payroll extensions (additive) -----------------------------------------
+
+ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE;
+ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
+ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS batch_hash VARCHAR(64);
+ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMPTZ;
+ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ;
+ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS approved_by UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE payroll_batches DROP CONSTRAINT IF EXISTS payroll_batches_status_check;
+ALTER TABLE payroll_batches ADD CONSTRAINT payroll_batches_status_check CHECK (
+  status IN ('DRAFT', 'AWAITING_APPROVAL', 'APPROVED', 'ACTIVE', 'CLOSED', 'EXPIRED', 'CANCELLED')
+);
+CREATE INDEX IF NOT EXISTS idx_payroll_batches_org ON payroll_batches(organization_id);
+
+CREATE TABLE IF NOT EXISTS payroll_approvals (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  batch_id UUID NOT NULL REFERENCES payroll_batches(id) ON DELETE CASCADE,
+  approver_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  version INT NOT NULL,
+  batch_hash VARCHAR(64) NOT NULL,
+  decision VARCHAR(16) NOT NULL CHECK (decision IN ('APPROVED', 'REJECTED')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (batch_id, approver_user_id, version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_payroll_approvals_batch ON payroll_approvals(batch_id);
+
+CREATE TABLE IF NOT EXISTS payroll_funding_intents (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  batch_id UUID NOT NULL REFERENCES payroll_batches(id) ON DELETE CASCADE,
+  amount_stroops BIGINT NOT NULL CHECK (amount_stroops > 0),
+  asset_contract VARCHAR(56) NOT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'PREPARED' CHECK (status IN ('PREPARED', 'SUBMITTED', 'CONFIRMED', 'FAILED', 'EXPIRED')),
+  tx_hash VARCHAR(64),
+  idempotency_key VARCHAR(120) NOT NULL UNIQUE,
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_funding_intents_batch ON payroll_funding_intents(batch_id);
+
+CREATE TABLE IF NOT EXISTS recipients (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  external_id_hash VARCHAR(64) NOT NULL,
+  sealed_name TEXT NOT NULL,
+  sealed_destination TEXT NOT NULL,
+  currency VARCHAR(3) NOT NULL DEFAULT 'USD',
+  default_amount_stroops BIGINT,
+  status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'ARCHIVED')),
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (organization_id, external_id_hash)
+);
+
+CREATE INDEX IF NOT EXISTS idx_recipients_org ON recipients(organization_id);
 `;
 
 

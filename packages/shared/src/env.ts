@@ -27,6 +27,9 @@ export const EnvSchema = z.object({
   PORT: z.coerce.number().default(3001),
   HOST: z.string().default('0.0.0.0'),
 
+  /** 32-byte hex key used to encrypt recipient metadata at rest. Required for recipient routes. */
+  PAYROLL_DATA_KEY: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
+
   // Databases
   DATABASE_URL: z.string().url().default('postgresql://cheque_user:cheque_password@localhost:5432/cheque_db'),
   REDIS_URL: z.union([z.literal(''), z.string().url()]).default('redis://localhost:6379'),
