@@ -9,10 +9,10 @@ Last updated: 2026-12-24. Branch `sen_2`. Testnet-first.
 | CL-03 | Payroll composer (integer units, immutable approved version) | P0 | Partial | Org-scoped batch create/submit/revise hash (`computeBatchVersionHash`) + existing commitments. Spreadsheet UI pending. |
 | CL-04 | Approval policies (thresholds, M-of-N, invalidation) | P0 | Implemented (API), DB test blocked | Policy routes + `payroll_approvals` with version/hash binding, self-approval guard, duplicate decision conflict. |
 | CL-05 | Batch vault commitments, nullifiers, expiry | P0 | Implemented (unverified on-chain) | `contract/payroll` written; Rust tests not run (no cargo). |
-| CL-06 | Claim portal, one-time claim | P0 | Partial | API claim-link endpoints; UI/relayer pending. |
+| CL-06 | Claim portal, one-time claim | P0 | Partial | API claim-link endpoints + `/payroll/claim/[token]` page (shows amount, employer, expiry; records receipt after tx hash). Wallet-signed submit and sponsored fees pending. |
 | CL-07 | Privacy model, metadata-private labeling | P0 | Partial | SHA-256 commitments + encrypted off-chain rows; public SAC transfers labeled metadata-private. Poseidon blocked. |
 | CL-08 | Auditor workspace (read-only decrypt, verify, export) | P0 | Partial | Core envelope decrypt + CSV; audit bundle API; UI pending. |
-| CL-09 | Reconciliation | P0 | Partial | `/organizations/:orgId/payroll/batches/:id/reconciliation` returns liabilities, approvals, funding intents. Indexer pending. |
+| CL-09 | Reconciliation | P0 | Partial | API reconciliation endpoint + inline view in `/app/batches` desk. Ledger indexer / contract event replay pending. |
 | CL-10 | Employee portal | P1 | Planned | Phase 3. |
 | CL-11 | Recurring payroll | P1 | Planned | Later. |
 | CL-12 | Accounting exports / webhooks | P1 | Partial | CSV generator in core; connectors later. |
