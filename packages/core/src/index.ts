@@ -12,3 +12,4 @@ export * from './db.js';
 export * from './migrations.js';
 export * from './transition.js';
 export * from './outbox.js';
+export * from './confidential.js';
