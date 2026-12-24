@@ -399,6 +399,57 @@ ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cctp_pending_at BIGINT;
 ALTER TABLE giveaway_claims ADD COLUMN IF NOT EXISTS pending_tx VARCHAR(64);
 ALTER TABLE giveaway_claims ADD COLUMN IF NOT EXISTS pending_expires BIGINT;
 ALTER TABLE giveaway_claims ADD COLUMN IF NOT EXISTS pending_at BIGINT;
+
+-- Confidential payroll -------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS payroll_batches (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  batch_id_hex VARCHAR(64) NOT NULL UNIQUE,
+  sender_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  label VARCHAR(120) NOT NULL,
+  token_contract VARCHAR(56) NOT NULL,
+  vault_contract VARCHAR(56),
+  auditor_public_key VARCHAR(64) NOT NULL,
+  total_stroops BIGINT NOT NULL CHECK (total_stroops > 0),
+  row_count INT NOT NULL CHECK (row_count > 0),
+  commitment_root VARCHAR(64) NOT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'ACTIVE', 'CLOSED', 'EXPIRED')),
+  fund_tx_hash VARCHAR(64),
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_payroll_batches_sender ON payroll_batches(sender_id);
+
+CREATE TABLE IF NOT EXISTS payroll_rows (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  batch_id UUID NOT NULL REFERENCES payroll_batches(id) ON DELETE CASCADE,
+  row_index INT NOT NULL,
+  commitment_hex VARCHAR(64) NOT NULL,
+  nullifier_hex VARCHAR(64) NOT NULL,
+  claim_token_hash VARCHAR(64) NOT NULL UNIQUE,
+  claim_envelope TEXT NOT NULL,
+  auditor_envelope JSONB NOT NULL,
+  claimed BOOLEAN NOT NULL DEFAULT FALSE,
+  claimed_at TIMESTAMPTZ,
+  claim_tx_hash VARCHAR(64),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (batch_id, row_index),
+  UNIQUE (batch_id, commitment_hex)
+);
+
+CREATE INDEX IF NOT EXISTS idx_payroll_rows_batch ON payroll_rows(batch_id);
+
+CREATE TABLE IF NOT EXISTS payroll_claims (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  row_id UUID NOT NULL REFERENCES payroll_rows(id) ON DELETE CASCADE,
+  nullifier_hex VARCHAR(64) NOT NULL,
+  tx_hash VARCHAR(64),
+  claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_payroll_claims_nullifier ON payroll_claims(nullifier_hex);
 `;
 
 
