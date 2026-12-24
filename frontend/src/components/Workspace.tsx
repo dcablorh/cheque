@@ -11,8 +11,9 @@ import { WalletButton } from './WalletButton';
 import { Payroll } from './Payroll';
 import { Logo } from './ui';
 import { OrganizationDesk } from './OrganizationDesk';
+import { EnterprisePayrollDesk } from './EnterprisePayrollDesk';
 
-const sections = { payroll: 'Payroll', treasury: 'Treasury', cheques: 'Cheques', audit: 'Audit', agents: 'Agents', organization: 'Organization' }; const markFor: Record<string, MarkName> = { payroll: 'payroll', treasury: 'treasury', cheques: 'cheques', audit: 'audit', agents: 'agents', organization: 'recipients' };
+const sections = { payroll: 'Payroll', batches: 'Batches', treasury: 'Treasury', cheques: 'Cheques', audit: 'Audit', agents: 'Agents', organization: 'Organization' }; const markFor: Record<string, MarkName> = { payroll: 'payroll', batches: 'report', treasury: 'treasury', cheques: 'cheques', audit: 'audit', agents: 'agents', organization: 'recipients' };
 type Section = keyof typeof sections;
 
 export function WorkspaceNav({ active, preview = false }: { active: Section; preview?: boolean }) {
@@ -74,7 +75,7 @@ export function Workspace({ active }: { active: Exclude<Section, 'cheques'> }) {
         </Link>
       </div>
     )}
-    {active === 'organization' ? <OrganizationDesk /> : active === 'audit' ? <Audit /> : config ?
+    {active === 'organization' ? <OrganizationDesk /> : active === 'batches' ? <EnterprisePayrollDesk /> : active === 'audit' ? <Audit /> : config ?
       active === 'treasury' ? <Treasury config={config} /> :
       <Payroll config={config} preview={preview} agent={active === 'agents'} /> :
       !error && <p>Loading workspace…</p>}
