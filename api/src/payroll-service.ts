@@ -28,6 +28,7 @@ import {
   withTransaction,
   type AuditCsvRow,
 } from '@cheque/core';
+import { submitSponsoredTransaction, validateSponsorClaimXdr } from './payroll-sponsor.js';
 import type { SenderAuthService } from '@cheque/notify';
 
 const MAX_ROWS = 500;
@@ -457,6 +458,67 @@ export function registerPayrollRoutes({ app, pool, authService, appUrl }: Payrol
       expiresAt: row.expires_at,
     };
   });
+
+  /** Bounded fee sponsorship: the employee signs, the relayer pays the network fee. */
+  app.post<{ Params: { token: string }; Body: { signedXdr?: string } }>(
+    '/payroll/claim/:token/sponsor',
+    async (request, reply) => {
+      const token = request.params.token;
+      const signedXdr = typeof request.body?.signedXdr === 'string' ? request.body.signedXdr.trim() : '';
+      if (typeof token !== 'string' || token.length < 20) return reply.notFound('Claim link not found.');
+      if (!signedXdr) return reply.badRequest('signedXdr is required.');
+      const tokenHash = hashPayrollClaimToken(token);
+      const res = await pool.query(
+        `SELECT r.*, b.batch_id_hex, b.token_contract, b.vault_contract, b.expires_at, b.status
+           FROM payroll_rows r
+           JOIN payroll_batches b ON b.id = r.batch_id
+          WHERE r.claim_token_hash = $1`,
+        [tokenHash],
+      );
+      const row = res.rows[0] as (RowRecord & {
+        batch_id_hex: string;
+        token_contract: string;
+        vault_contract: string | null;
+        expires_at: string;
+        status: string;
+      }) | undefined;
+      if (!row) return reply.notFound('Claim link not found.');
+      if (row.claimed) return reply.conflict('This salary was already claimed.');
+      if (new Date(row.expires_at).getTime() < Date.now()) return reply.gone('This payroll batch has expired.');
+      if (row.status !== 'ACTIVE') return reply.gone('This payroll batch is not claimable.');
+      if (!row.vault_contract) return reply.badRequest('This batch has no vault contract configured.');
+      const sponsorSecret = process.env.FEE_SOURCE_SECRET;
+      if (!sponsorSecret) return reply.code(503).send({ error: 'Fee sponsorship is not configured.' });
+      let preimage;
+      try {
+        preimage = decryptClaimPayload(token, row.claim_envelope);
+      } catch {
+        return reply.badRequest('Claim link could not be opened.');
+      }
+      try {
+        validateSponsorClaimXdr(signedXdr, {
+          contractId: row.vault_contract,
+          batchIdHex: row.batch_id_hex,
+          employeeRefHashHex: preimage.employeeRefHashHex,
+          amountStroops: preimage.amountStroops.toString(),
+          blindingHex: preimage.blindingHex,
+        });
+      } catch (e) {
+        return reply.badRequest((e as Error).message);
+      }
+      try {
+        const submitted = await submitSponsoredTransaction({
+          signedXdr,
+          sponsorSecret,
+          rpcUrl: process.env.STELLAR_SOROBAN_RPC_URL ?? 'https://soroban-testnet.stellar.org',
+          networkPassphrase: process.env.STELLAR_NETWORK_PASSPHRASE ?? 'Test SDF Network ; September 2015',
+        });
+        return { txHash: submitted.txHash, sponsored: true };
+      } catch (e) {
+        return reply.code(502).send({ error: (e as Error).message });
+      }
+    },
+  );
 
   app.post<{ Params: { token: string }; Body: { txHash?: string } }>(
     '/payroll/claim/:token/complete',

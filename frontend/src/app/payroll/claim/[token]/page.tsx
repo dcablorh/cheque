@@ -6,7 +6,7 @@ import { publicApi } from '@/lib/api';
 import { Logo } from '@/components/ui';
 import { WalletButton } from '@/components/WalletButton';
 import { useWallet } from '@/lib/wallet';
-import { submitPayrollClaim } from '@/lib/payroll-claim';
+import { signPayrollClaim, submitSignedClaim } from '@/lib/payroll-claim';
 
 interface ClaimDetails {
   batchIdHex: string;
@@ -38,6 +38,8 @@ export default function PayrollClaimPage() {
   const [txHash, setTxHash] = useState('');
   const [confirmError, setConfirmError] = useState('');
   const [confirmed, setConfirmed] = useState<string>('');
+  const [useSponsor, setUseSponsor] = useState(true);
+  const [sponsorNote, setSponsorNote] = useState('');
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -58,9 +60,10 @@ export default function PayrollClaimPage() {
   async function claimWithWallet() {
     if (!claim || !token || !wallet.address) return;
     setClaimError('');
+    setSponsorNote('');
     setBusy(true);
     try {
-      const hash = await submitPayrollClaim(
+      const signedXdr = await signPayrollClaim(
         {
           vaultContract: claim.vaultContract ?? '',
           batchIdHex: claim.batchIdHex,
@@ -71,6 +74,21 @@ export default function PayrollClaimPage() {
         wallet.address,
         wallet.sign,
       );
+      let hash: string;
+      if (useSponsor) {
+        try {
+          const sponsored = await publicApi.post<{ txHash: string }>(
+            `/payroll/claim/${encodeURIComponent(token)}/sponsor`,
+            { signedXdr },
+          );
+          hash = sponsored.txHash;
+        } catch {
+          setSponsorNote('Sponsor unavailable, submitting directly with your wallet instead.');
+          hash = await submitSignedClaim(signedXdr);
+        }
+      } else {
+        hash = await submitSignedClaim(signedXdr);
+      }
       setPendingHash(hash);
       try {
         await publicApi.post(`/payroll/claim/${encodeURIComponent(token)}/complete`, { txHash: hash });
@@ -165,9 +183,14 @@ export default function PayrollClaimPage() {
                   <p className="text-sm text-ink-mute">
                     Paying to <span className="font-mono text-[12px]">{wallet.address}</span>. Public transfers reveal the claimed amount on-chain.
                   </p>
+                  <label className="flex min-h-[44px] items-center gap-3 text-sm">
+                    <input type="checkbox" checked={useSponsor} onChange={(e) => setUseSponsor(e.target.checked)} />
+                    <span>Sponsor the testnet network fee (bounded relayer, falls back to direct submit)</span>
+                  </label>
                   <button className="btn-primary w-full" disabled={busy} onClick={() => void claimWithWallet()}>
                     {busy ? 'Submitting claim…' : `Claim ${claim.amountUsdc} USDC`}
                   </button>
+                  {sponsorNote && <p role="status" className="text-sm text-ink-mute">{sponsorNote}</p>}
                   {claimError && <p role="alert" className="break-all text-sm text-cedi">{claimError}</p>}
                 </div>
               )}
