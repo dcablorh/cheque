@@ -29,6 +29,7 @@ import {
 import type { SenderAuthService } from '@cheque/notify';
 import { buildBatchPlan, validateBatchInput } from './payroll-service.js';
 import { mapPolicy, recordAuditEvent } from './organization-service.js';
+import { syncPayrollBatchEvents } from './payroll-indexer.js';
 
 const CONTRACT_RE = /^C[A-Z2-7]{55}$/;
 
@@ -794,6 +795,28 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
         rejected: normalised.rejected,
         total: normalised.events.length,
       };
+    },
+  );
+
+  /** Pulls new vault events from Stellar RPC and ingests them (resumable cursor). */
+  app.post<{ Params: { orgId: string; id: string } }>(
+    '/organizations/:orgId/payroll/batches/:id/ledger-sync',
+    async (request, reply) => {
+      const auth = await requireOrg(request, reply, 'batch.fund');
+      if (!auth) return;
+      try {
+        const result = await syncPayrollBatchEvents({
+          pool,
+          orgId: auth.orgId,
+          batchId: request.params.id,
+          rpcUrl: process.env.STELLAR_SOROBAN_RPC_URL ?? 'https://soroban-testnet.stellar.org',
+          network: process.env.STELLAR_NETWORK ?? 'TESTNET',
+          actorUserId: auth.userId,
+        });
+        return result;
+      } catch (e) {
+        return reply.code(502).send({ error: `Ledger sync failed: ${(e as Error).message}` });
+      }
     },
   );
 }

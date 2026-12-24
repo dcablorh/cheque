@@ -30,6 +30,7 @@ import { registerAdminRoutes } from './admin-routes.js';
 import { registerPayrollRoutes } from './payroll-service.js';
 import { registerOrganizationRoutes } from './organization-service.js';
 import { registerEnterprisePayrollRoutes } from './enterprise-payroll-service.js';
+import { syncActivePayrollBatches } from './payroll-indexer.js';
 
 export async function buildApp() {
   const env = loadEnv();
@@ -222,7 +223,10 @@ ${params.text}
     }
     const processed = await outboxWorker.pollAndProcess();
     const swept = await sweepExpiredCheques(pool);
-    return { ok: true, processed, swept };
+    const payrollLedger = await syncActivePayrollBatches(pool, env.STELLAR_SOROBAN_RPC_URL, env.STELLAR_NETWORK).catch(
+      () => [],
+    );
+    return { ok: true, processed, swept, payrollLedger };
   });
 
   if (devConsoleEmail && process.env.LOCAL_TESTNET_INBOX === 'true') {

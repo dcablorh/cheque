@@ -616,6 +616,12 @@ CREATE TABLE IF NOT EXISTS payroll_ledger_events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_payroll_ledger_events_batch ON payroll_ledger_events(batch_id, ledger_sequence);
+
+CREATE TABLE IF NOT EXISTS payroll_indexer_cursors (
+  batch_id UUID PRIMARY KEY REFERENCES payroll_batches(id) ON DELETE CASCADE,
+  last_ledger BIGINT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 `;
 
 

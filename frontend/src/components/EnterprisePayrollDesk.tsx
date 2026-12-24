@@ -186,6 +186,23 @@ export function EnterprisePayrollDesk() {
       setError((err as Error).message);
     }
   }
+  async function syncLedger(batchId: string) {
+    if (!orgId) return;
+    setError('');
+    setNotice('Checking Stellar RPC for new vault events…');
+    try {
+      const res = await authed<any>(`/organizations/${orgId}/payroll/batches/${batchId}/ledger-sync`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      setNotice(
+        `Ledger synced: ${res.ingested} new event(s), ${res.duplicates} duplicate(s), scanned ${res.scanned} contract event(s).`,
+      );
+      await loadBatches(orgId);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
   async function showRecon(batchId: string) {
     if (!orgId) return;
     setError('');
@@ -339,6 +356,9 @@ export function EnterprisePayrollDesk() {
                         )}
                         {can('batch.read') && (
                           <button className="btn-ghost btn-sm" onClick={() => void showRecon(batch.id)}>Reconciliation</button>
+                        )}
+                        {batch.status === 'ACTIVE' && can('batch.fund') && (
+                          <button className="btn-ghost btn-sm" onClick={() => void syncLedger(batch.id)}>Sync ledger</button>
                         )}
                         {can('audit.export') && (
                           <button className="btn-ghost btn-sm" onClick={() => void exportBundle(batch.id)}>Export audit bundle</button>
