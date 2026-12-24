@@ -54,7 +54,7 @@ Sencheq now includes business workspaces for modular payroll:
 
 **Privacy label:** metadata-private baseline. Commitments and totals are public; a claim is a public SAC transfer and therefore reveals the claimed amount. Poseidon/BN254/ML-DSA work is tracked as blocked on verified Protocol 30 tooling in `docs/STELLAR_2026.md`.
 
-See `docs/BUILD_STATUS.md`, `docs/INTEGRATION_MAP.md`, `docs/CONTRACTS.md`, `docs/THREAT_MODEL.md`, `docs/RUNBOOK.md` and `docs/RELEASE_CHECKLIST.md`.
+See `docs/ARCHITECTURE.md`, `docs/DEMO.md`, `docs/BUILD_STATUS.md`, `docs/INTEGRATION_MAP.md`, `docs/CONTRACTS.md`, `docs/THREAT_MODEL.md`, `docs/RUNBOOK.md` and `docs/RELEASE_CHECKLIST.md`.
 
 ## Repository layout
 
