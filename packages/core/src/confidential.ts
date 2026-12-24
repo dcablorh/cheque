@@ -265,6 +265,17 @@ export function auditRowsToCsv(rows: AuditCsvRow[]): string {
 }
 
 /** Aggregates for the watch-only solvency check. */
+// --- Off-chain metadata envelopes -----------------------------------------------------------
+
+/** Encrypts personal recipient metadata with the server's 32-byte data key. */
+export function sealMetadata(keyHex: string, payload: unknown): string {
+  return JSON.stringify(encryptWithKey(hexToBuf(keyHex, 'metadata key'), JSON.stringify(payload), 'metadata'));
+}
+
+export function openMetadata<T>(keyHex: string, sealed: string): T {
+  return JSON.parse(decryptWithKey(hexToBuf(keyHex, 'metadata key'), JSON.parse(sealed) as AuditorEnvelope, 'metadata')) as T;
+}
+
 export function summariseBatch(rows: { amountStroops: bigint; claimed: boolean }[]): {
   totalStroops: bigint;
   claimedStroops: bigint;
