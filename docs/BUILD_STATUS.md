@@ -1,0 +1,33 @@
+# Build status ledger
+
+Last updated: 2026-12-24. Branch `sen_2`. Testnet-first.
+
+| ID | Requirement | Priority | Status | Evidence / blockers |
+|---|---|---|---|---|
+| CL-01 | Organization, membership roles, treasury workspace | P0 | Implemented (API + UI), DB test blocked | `api/src/organization-service.ts`, `frontend/src/components/OrganizationDesk.tsx`, `/app/organization`. Unit tests pass; Postgres-backed route tests blocked here. Wallet balance stays in existing Treasury. |
+| CL-02 | Recipient directory + CSV import | P0 | Implemented (API), DB test blocked | `parseRecipientCsv` + `/organizations/:orgId/recipients/*` with sealed metadata (`PAYROLL_DATA_KEY`). UI import pending. |
+| CL-03 | Payroll composer (integer units, immutable approved version) | P0 | Partial | Org-scoped batch create/submit/revise hash (`computeBatchVersionHash`) + existing commitments. Spreadsheet UI pending. |
+| CL-04 | Approval policies (thresholds, M-of-N, invalidation) | P0 | Implemented (API), DB test blocked | Policy routes + `payroll_approvals` with version/hash binding, self-approval guard, duplicate decision conflict. |
+| CL-05 | Batch vault commitments, nullifiers, expiry | P0 | Implemented (unverified on-chain) | `contract/payroll` written; Rust tests not run (no cargo). |
+| CL-06 | Claim portal, one-time claim | P0 | Partial | API claim-link endpoints; UI/relayer pending. |
+| CL-07 | Privacy model, metadata-private labeling | P0 | Partial | SHA-256 commitments + encrypted off-chain rows; public SAC transfers labeled metadata-private. Poseidon blocked. |
+| CL-08 | Auditor workspace (read-only decrypt, verify, export) | P0 | Partial | Core envelope decrypt + CSV; audit bundle API; UI pending. |
+| CL-09 | Reconciliation | P0 | Partial | `/organizations/:orgId/payroll/batches/:id/reconciliation` returns liabilities, approvals, funding intents. Indexer pending. |
+| CL-10 | Employee portal | P1 | Planned | Phase 3. |
+| CL-11 | Recurring payroll | P1 | Planned | Later. |
+| CL-12 | Accounting exports / webhooks | P1 | Partial | CSV generator in core; connectors later. |
+| CL-13 | Recovery / off-ramp | P1 | Partial | Contract refund after expiry; no fiat partner. |
+| CL-12b | Funding intents + confirmation | P0 | Implemented (API), DB test blocked | Idempotent intent creation and tx-hash confirmation; batch becomes ACTIVE only after confirmation. |
+| CL-14 | SSO/SCIM/retention | P2 | Blocked | No verified IdP/partner. |
+| P0-Stellar | Poseidon commitments (CAP-75) | P0 | Blocked | No Rust toolchain / SDK 30 verified. SHA-256 fallback in use. |
+| P0-Stellar | Scoped approval credentials (CAP-71) + passkey claim | P0 | Blocked | Not implemented; existing passkey treasury flow untouched. |
+| P1-Stellar | BN254 proof verifier | P1 | Blocked | No reviewed circuit/verifier. |
+| P1-Stellar | ML-DSA approval pilot | P1 | Blocked | Not verified. |
+
+## Verified checks this session
+
+- `tsc` packages/core: pass.
+- `tsc` api: pass.
+- Vitest payroll/confidential suites: 11/11 pass.
+- Rust contract tests: not run (cargo missing).
+- DB-backed API integration tests: not run (Postgres down).
