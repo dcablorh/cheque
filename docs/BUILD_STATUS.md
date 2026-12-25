@@ -1,6 +1,6 @@
 # Build status ledger
 
-Last updated: 2026-12-24. Branch `sen_2`. Testnet-first.
+Last updated: 2026-12-24. Branch `sen_2`. Testnet-first. Remaining work for the next developer: **[HANDOFF.md](HANDOFF.md)**.
 
 | ID | Requirement | Priority | Status | Evidence / blockers |
 |---|---|---|---|---|
