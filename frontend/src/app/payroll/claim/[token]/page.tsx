@@ -104,13 +104,13 @@ export default function PayrollClaimPage() {
     }
   }
 
-  async function confirmReceipt() {
+  async function confirmReceipt(hash = txHash) {
     if (!token) return;
     setConfirmError('');
     try {
       const res = await publicApi.post<{ claimedAt: string; txHash: string }>(
         `/payroll/claim/${encodeURIComponent(token)}/complete`,
-        { txHash },
+        { txHash: hash },
       );
       setConfirmed(res.txHash);
       await load();
@@ -200,7 +200,8 @@ export default function PayrollClaimPage() {
                   <p className="font-semibold">Transaction submitted</p>
                   <p className="break-all font-mono text-[12px]">{pendingHash}</p>
                   <p>Confirm on the receipt endpoint once the ledger finalizes. Do not retry the claim with the same link until you check this hash.</p>
-                  <button className="btn-ghost btn-sm" onClick={() => void confirmReceipt()}>Record receipt</button>
+                  {confirmError && <p role="alert" className="text-cedi">{confirmError}</p>}
+                  <button className="btn-ghost btn-sm" onClick={() => void confirmReceipt(pendingHash)}>Record receipt</button>
                 </div>
               )}
 
