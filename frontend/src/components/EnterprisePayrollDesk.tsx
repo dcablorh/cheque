@@ -464,8 +464,10 @@ export function EnterprisePayrollDesk() {
                         {batch.status === 'DRAFT' && can('batch.create') && (
                           <>
                             <button className="btn-ghost btn-sm" onClick={() => void submit(batch.id)}>Submit</button>
-                            <button className="btn-ghost btn-sm" onClick={() => void fetchClaimLinks(batch.id)}>Claim links</button>
                           </>
+                        )}
+                        {can('batch.create') && ['DRAFT', 'AWAITING_APPROVAL', 'APPROVED', 'ACTIVE'].includes(batch.status) && (
+                          <button className="btn-ghost btn-sm" onClick={() => void fetchClaimLinks(batch.id)}>Claim links</button>
                         )}
                         {batch.status === 'AWAITING_APPROVAL' && can('batch.approve') && (
                           <>
