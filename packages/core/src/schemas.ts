@@ -7,6 +7,7 @@ export const GHANA_PHONE_REGEX = /^\+233\d{9}$/;
 
 export const CreateChequeSchema = z
   .object({
+    payrollId: z.string().uuid().optional(),
     payeeName: z.string().trim().min(2, 'Name must be at least 2 characters').max(100, 'Name cannot exceed 100 characters'),
     /** Recipient email (PRD v4): cheque is addressed to and claimed via this email. */
     payeeEmail: z.string().trim().toLowerCase().email('Enter a valid email address').optional(),

@@ -1,5 +1,10 @@
 'use client';
 
+import { FlowMark } from '@/components/art/FlowMark';
+import { PaymentModel } from '@/components/art/PaymentModel';
+import { TestInbox } from '@/components/TestInbox';
+
+import { WorkspaceNav } from '@/components/Workspace';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, ChevronRight, Copy, ExternalLink, LogOut, Mail, MessageCircle, Plus, RefreshCw, Send, ShieldCheck } from 'lucide-react';
@@ -46,21 +51,7 @@ import { COUNTRIES, COUNTRY_LIST, type CountryCode } from '@/lib/countries';
 import { Flag } from '@/components/Flag';
 import { OtpInput } from '@/components/Extras';
 
-const LINKS_KEY = 'cheque.links.v1';
-const readLinks = (): Record<string, string> => {
-  try {
-    return JSON.parse(localStorage.getItem(LINKS_KEY) ?? '{}');
-  } catch {
-    return {};
-  }
-};
-const saveLink = (id: string, url: string) => {
-  try {
-    localStorage.setItem(LINKS_KEY, JSON.stringify({ ...readLinks(), [id]: url }));
-  } catch {
-    /* storage unavailable */
-  }
-};
+import { readLinks, saveLink, runWalletTx } from '@/lib/funding';
 
 /**
  * Recipient-facing share messages. One is picked at random when the share panel opens, so every
@@ -78,23 +69,6 @@ const SHARE_LINES = [
     `📮 Something good in the post today, ${p}: a ${a} cheque from ${s}. Tap the link, tell us where to send it, done.`,
 ];
 
-/** prepare -> wallet signs -> submit, for a deposit ('create', fee included) or a cancel. */
-async function runWalletTx(
-  id: string,
-  op: 'create' | 'cancel',
-  sign: (xdr: string, networkPassphrase: string) => Promise<string>
-) {
-  const prep = await authed<{ xdr: string; networkPassphrase: string }>(`/cheques/${id}/tx/prepare`, {
-    method: 'POST',
-    body: JSON.stringify({ op }),
-  });
-  const signedXdr = await sign(prep.xdr, prep.networkPassphrase);
-  return authed<{ state: string; txHash: string }>(`/cheques/${id}/tx/submit`, {
-    method: 'POST',
-    body: JSON.stringify({ op, signedXdr }),
-  });
-}
-
 type View = 'list' | 'new' | { shared: string; depositError?: string };
 
 export default function SenderApp() {
@@ -105,6 +79,12 @@ export default function SenderApp() {
     setSignedIn(!!session.get());
     setReady(true);
   }, []);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    const next = new URLSearchParams(location.search).get('next');
+    if (next && ['payroll', 'treasury', 'agents'].includes(next)) location.replace('/app/' + next);
+  }, [signedIn]);
 
   if (!ready) return null;
   return signedIn ? (
@@ -169,26 +149,32 @@ function SignIn({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <main className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
+    <main className="signin-shell grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       {/* poster panel */}
       <aside className="on-dark relative hidden overflow-hidden bg-green-900 text-cream-100 lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <Shape name="swoosh-trio" className="absolute -right-56 -top-6 w-[600px] max-w-none opacity-60" />
+        <PaymentModel kind="cheque" className="pointer-events-none absolute -right-10 top-8 h-[42vh] w-[110%] max-w-none object-contain opacity-95" />
         <Link href="/" className="relative justify-self-start" aria-label="sencheq home">
           <Logo tone="light" />
         </Link>
-        <div className="relative">
-          <p className="badge bg-green-700 text-lime-500">Cross-border cheques</p>
-          <h2 className="display mt-6 text-[clamp(56px,6.5vw,96px)] !leading-[1.05]">
-            Money moves
-            <br />
-            like a <Marker>message.</Marker>
+        <div className="relative mt-[30vh] max-w-lg">
+          <p className="eyebrow text-lime-300">Send to settled</p>
+          <h2 className="display mt-4 text-[clamp(52px,5.6vw,88px)] !leading-[1.0]">
+            Your payroll workspace.
           </h2>
-          <p className="mt-6 max-w-sm text-lg text-cream-100/85">
-            Write a cheque, send the link on any chat app. Your recipient needs no account and no app. They open it
-            and choose where the money goes.
+          <p className="mt-6 max-w-md text-[17px] leading-relaxed text-cream-100/80">
+            Write a cheque, send the link on any chat app. Your recipient needs no account and no app. They open it and
+            choose where the money goes.
           </p>
+          <ul className="mt-7 grid gap-2 text-[15px] text-cream-100/80">
+            {['Fees shown before you confirm', 'Any Stellar, Base or Solana wallet', 'Cancel any time before it is claimed'].map((line) => (
+              <li key={line} className="flex items-center gap-2.5">
+                <Check className="h-4 w-4 shrink-0 text-lime-400" aria-hidden />
+                {line}
+              </li>
+            ))}
+          </ul>
         </div>
-        <p className="relative text-xs text-cream-100/60">sencheq is not a bank. Fees are shown before you confirm.</p>
+        <p className="relative text-xs text-cream-100/70">sencheq is not a bank. Fees are shown before you confirm.</p>
       </aside>
 
       {/* form column */}
@@ -206,9 +192,11 @@ function SignIn({ onDone }: { onDone: () => void }) {
             ← Back to home
           </Link>
 
-          <h1 className="display mt-8 text-[clamp(40px,7vw,58px)]">{step === 'email' ? 'Welcome back.' : 'Enter your code.'}</h1>
+          <span className="pill-tag mt-8 inline-flex">{step === 'email' ? 'Sign in' : 'Verify'}</span>
+          <h1 className="display mt-4 text-[clamp(38px,6vw,60px)]"><FlowMark name={step === 'email' ? 'signin' : 'verify'} /> {step === 'email' ? 'Welcome back.'  : 'Enter your code.'}</h1>
 {step === 'email' ? (            <p className="mt-3 text-ink-soft">Sign in with your email. We will send you a one-time code.</p>          ) : (            <div className="mt-5"><SentNotice to={email} again={!!notice} /></div>          )}
 
+          <TestInbox />
           {step === 'email' ? (
             <form onSubmit={requestCode} className="mt-8 space-y-5">
               <div>
@@ -290,8 +278,8 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
   const shared = typeof view === 'object' ? cheques?.find((c) => c.id === view.shared) : undefined;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 pb-28 pt-5 sm:px-5 sm:pb-20 sm:pt-6">
-      <header className="flex items-center justify-between gap-3">
+    <main className="cheques-shell mx-auto max-w-5xl px-4 pb-28 pt-5 sm:px-5 sm:pb-20 sm:pt-6">
+      <header className="app-bar">
         <Link href="/" className="shrink-0" aria-label="sencheq home"><Logo /></Link>
         <div className="flex min-w-0 items-center justify-end gap-2">
           <WalletButton />
@@ -305,14 +293,15 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
           <AccountMenu name={s?.name} email={s?.email} isAdmin={isAdmin} onSignOut={onSignOut} />
         </div>
       </header>
+      <WorkspaceNav active="cheques" />
 
-      {config && !config.chainEnabled && (
+      {config && (!config.chainEnabled || !config.corridors.length) && (
         <p className="mt-6 rounded-md bg-warning-100 px-4 py-3 text-sm text-[#5c4300]">
           Sending is switched off right now, so new cheques cannot be issued. Please try again later.
         </p>
       )}
 
-      {view === 'new' && config && (
+      {view === 'new' && config && config.corridors.length > 0 && (
         <NewCheque
           config={config}
           onCancel={() => setView('list')}
@@ -341,7 +330,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
               <h1 className="display mt-1 text-[clamp(40px,6vw,60px)]">Your cheques</h1>
               <p className="mt-1 text-sm text-ink-soft">Everything you have sent, and where it stands.</p>
             </div>
-            <button className="btn-primary hidden sm:inline-flex" onClick={() => setView('new')} disabled={!!config && !config.chainEnabled}>
+            <button className="btn-primary hidden sm:inline-flex" onClick={() => setView('new')} disabled={!config?.chainEnabled || !config.corridors.length}>
               <Plus className="h-4 w-4" /> New cheque
             </button>
           </div>
@@ -351,7 +340,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
               {[
                 { k: 'Waiting', v: cheques.filter((c) => ['ACTIVE', 'CLAIMING', 'PENDING_FUNDING'].includes(c.state)).length, cls: 'bg-lime-500 text-green-900' },
                 { k: 'Paid', v: cheques.filter((c) => c.state === 'SETTLED').length, cls: 'bg-green-900 text-cream-100' },
-                { k: 'All cheques', v: cheques.length, cls: 'bg-white' },
+                { k: 'All cheques', v: cheques.length, cls: 'bg-white border border-[color:var(--hairline)]' },
               ].map((t) => (
                 <div key={t.k} className={`rounded-lg px-4 py-3 sm:px-5 sm:py-4 ${t.cls}`}>
                   <p className="display text-[34px] !leading-none tabular-nums sm:text-[44px]">{t.v}</p>
@@ -378,7 +367,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
                   title="No cheques yet"
                   body="Write your first cheque. It takes under a minute."
                   action={
-                    <button className="btn-primary" onClick={() => setView('new')} disabled={!!config && !config.chainEnabled}>
+                    <button className="btn-primary" onClick={() => setView('new')} disabled={!config?.chainEnabled || !config.corridors.length}>
                       <Plus className="h-5 w-5" aria-hidden /> New cheque
                     </button>
                   }
@@ -413,7 +402,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
             })}
           </div>
           <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:hidden">
-            <button className="btn-primary pointer-events-auto w-full shadow-toast" onClick={() => setView('new')} disabled={!!config && !config.chainEnabled}>
+            <button className="btn-primary pointer-events-auto w-full shadow-toast" onClick={() => setView('new')} disabled={!config?.chainEnabled || !config.corridors.length}>
               <Plus className="h-5 w-5" aria-hidden /> New cheque
             </button>
           </div>
@@ -701,7 +690,7 @@ function SharePanel({
         {
           label: 'Email',
           href: `mailto:?subject=${encodeURIComponent(`${amountLabel} cheque from ${senderFirst}`)}&body=${encodeURIComponent(
-            `${shareText}\n\n${url}\n\nSent with sencheq — if you can send a message, you can send money.`
+            `${shareText}\n\n${url}\n\nPayment issued through Sencheq.`
           )}`,
           icon: Mail,
         },

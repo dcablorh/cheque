@@ -1,3 +1,4 @@
+import { localTestnet } from './local-testnet.js';
 import fastify, { type FastifyInstance } from 'fastify';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import cors from '@fastify/cors';
@@ -26,6 +27,12 @@ import { safeEqual } from './admin-routes.js';
 import { createGiveawayOperationHandler, registerGiveawayRoutes } from './giveaway-service.js';
 import { EnvKeypairSigner } from '@cheque/chain';
 import { registerAdminRoutes } from './admin-routes.js';
+import { registerPayrollRoutes } from './payroll-service.js';
+import { registerOrganizationRoutes } from './organization-service.js';
+import { registerEnterprisePayrollRoutes } from './enterprise-payroll-service.js';
+import { syncActivePayrollBatches } from './payroll-indexer.js';
+import { registerRecurringRoutes, runDuePayrollSchedules } from './recurring-service.js';
+import { registerEmployeeRoutes } from './employee-service.js';
 
 export async function buildApp() {
   const env = loadEnv();
@@ -60,7 +67,7 @@ export async function buildApp() {
   });
   // Browsers never send a trailing slash in the Origin header, so normalize
   // the configured URL (e.g. "https://app.example.com/") before matching.
-  const corsOrigins = [env.NEXT_PUBLIC_APP_URL, 'http://localhost:3100'].map(
+  const corsOrigins = [env.NEXT_PUBLIC_APP_URL, 'http://localhost:3100', ...(env.NODE_ENV === 'development' ? ['http://127.0.0.1:3100'] : [])].map(
     (o) => (o.endsWith('/') ? o.slice(0, -1) : o),
   );
   await app.register(cors, {
@@ -84,6 +91,16 @@ export async function buildApp() {
       result = await rateLimiter.check(`rl:claim:redeem:${ip}`, 20, 60);
     else if (path.startsWith('/claim/') && path.includes('/payout-quote'))
       result = await rateLimiter.check(`rl:claim:quote:${ip}`, 30, 60);
+    else if (path.startsWith('/payroll/claim/') && path.endsWith('/sponsor'))
+      result = await rateLimiter.check(`rl:payroll:sponsor:${ip}`, 20, 60);
+    else if (path.startsWith('/organizations/') && path.endsWith('/recipients/import'))
+      result = await rateLimiter.check(`rl:payroll:import:${ip}`, 10, 60);
+    else if (path.startsWith('/payroll/claim/'))
+      result = await rateLimiter.check(`rl:payroll:claim:${ip}`, 40, 60);
+    else if (path.startsWith('/organizations/') && path.includes('/payroll/'))
+      result = await rateLimiter.check(`rl:payroll:org:${ip}`, 120, 60);
+    else if (path.startsWith('/employee/'))
+      result = await rateLimiter.check(`rl:payroll:emp:${ip}`, 60, 60);
     if (result && !result.allowed) {
       return reply.code(429).send({
         statusCode: 429,
@@ -218,8 +235,24 @@ ${params.text}
     }
     const processed = await outboxWorker.pollAndProcess();
     const swept = await sweepExpiredCheques(pool);
-    return { ok: true, processed, swept };
+    const payrollLedger = await syncActivePayrollBatches(pool, env.STELLAR_SOROBAN_RPC_URL, env.STELLAR_NETWORK).catch(
+      () => [],
+    );
+    const recurring = await runDuePayrollSchedules(pool, { dataKey: env.PAYROLL_DATA_KEY }).catch(() => ({
+      processed: 0,
+      created: [],
+      errors: [],
+    }));
+    return { ok: true, processed, swept, payrollLedger, recurring };
   });
+
+  if (devConsoleEmail && process.env.LOCAL_TESTNET_INBOX === 'true') {
+    apiApp.get('/local/inbox', async (request, reply) => {
+      if (!localTestnet(env, request)) return reply.notFound();
+      reply.header('Cache-Control', 'no-store');
+      return { messages: outboundEmail.slice(-30).reverse() };
+    });
+  }
 
   // --- SENDER AUTHENTICATION ROUTES (email OTP) ---
 
@@ -311,6 +344,11 @@ ${params.text}
     };
   });
   registerGiveawayRoutes({ app: apiApp, pool, env, chainClient: chain?.client, emailOtpService, emailClient, cctpAdapter });
+  registerPayrollRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
+  registerOrganizationRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
+  registerEnterprisePayrollRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
+  registerRecurringRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
+  registerEmployeeRoutes({ app: apiApp, pool, authService, appUrl: env.NEXT_PUBLIC_APP_URL });
   registerAdminRoutes({ app: apiApp, pool, token: env.ADMIN_API_TOKEN, feeBps: env.FEE_BPS, feeTreasury: env.FEE_TREASURY_ADDRESS, emailClient, appUrl: env.NEXT_PUBLIC_APP_URL });
   }, { prefix: '/api' });
 

@@ -27,9 +27,12 @@ export const EnvSchema = z.object({
   PORT: z.coerce.number().default(3001),
   HOST: z.string().default('0.0.0.0'),
 
+  /** 32-byte hex key used to encrypt recipient metadata at rest. Required for recipient routes. */
+  PAYROLL_DATA_KEY: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
+
   // Databases
   DATABASE_URL: z.string().url().default('postgresql://cheque_user:cheque_password@localhost:5432/cheque_db'),
-  REDIS_URL: z.string().url().default('redis://localhost:6379'),
+  REDIS_URL: z.union([z.literal(''), z.string().url()]).default('redis://localhost:6379'),
 
   // Stellar Network & Contracts
   STELLAR_NETWORK: z.enum(['TESTNET', 'PUBLIC']).default('TESTNET'),
@@ -43,6 +46,7 @@ export const EnvSchema = z.object({
   USDC_ASSET_CODE: z.string().default('USDC'),
   CHEQUE_CONTRACT_ID: z.string().optional(),
   /** USDC Stellar Asset Contract (SAC) id. Defaults to the Circle testnet SAC when unset. */
+  BLEND_TESTNET_POOL: z.string().regex(/^C[A-Z2-7]{55}$/).optional(),
   USDC_SAC_CONTRACT_ID: z.string().optional(),
   CCTP_TOKEN_MESSENGER_MINTER: z.string().optional(),
   IRIS_API_URL: z.string().url().optional(),
@@ -69,10 +73,12 @@ export const EnvSchema = z.object({
   FX_NGN_PER_USDC: z.string().regex(/^\d+(\.\d{1,6})?$/).default('1550.000000'),
   FX_USD_PER_USDC: z.string().regex(/^\d+(\.\d{1,6})?$/).default('1.000000'),
   // Live FX provider (ExchangeRate-API open endpoint; no key required).
+  FX_SECONDARY_URL: z.string().url().optional(),
+  FX_MAX_SPREAD_PERCENT: z.coerce.number().positive().max(100).default(3),
   FX_PROVIDER_URL: z.string().url().default('https://open.er-api.com/v6/latest/USD'),
   FX_CACHE_TTL_SECONDS: z.coerce.number().int().min(30).max(86400).default(300),
   // Comma-separated corridor codes that accept new cheques (GH, NG, US).
-  ENABLED_CORRIDORS: z.string().default('GH,NG,US'),
+  ENABLED_CORRIDORS: z.string().default('GH,NG,US,KE,GB,PH'),
   // How many proxies in front of the API append to X-Forwarded-For (0 = none). Used by rate limits.
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
   // Platform fee in basis points of the cheque face value (130 = 1.3%). Collected from the sender's

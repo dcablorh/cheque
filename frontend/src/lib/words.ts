@@ -36,6 +36,9 @@ export function integerToWords(n: number): string {
 
 const UNITS: Record<string, { major: [string, string]; minor: [string, string] }> = {
   GHS: { major: ['cedi', 'cedis'], minor: ['pesewa', 'pesewas'] },
+  GBP: { major: ['pound', 'pounds'], minor: ['penny', 'pence'] },
+  KES: { major: ['shilling', 'shillings'], minor: ['cent', 'cents'] },
+  PHP: { major: ['peso', 'pesos'], minor: ['centavo', 'centavos'] },
   NGN: { major: ['naira', 'naira'], minor: ['kobo', 'kobo'] },
   USD: { major: ['dollar', 'dollars'], minor: ['cent', 'cents'] },
 };

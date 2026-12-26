@@ -239,7 +239,7 @@ ALTER TABLE cheques ADD COLUMN IF NOT EXISTS signature TEXT;
 ALTER TABLE cheques ADD COLUMN IF NOT EXISTS funder_address VARCHAR(56);
 ALTER TABLE cheques ADD COLUMN IF NOT EXISTS corridor VARCHAR(2) NOT NULL DEFAULT 'GH';
 ALTER TABLE cheques DROP CONSTRAINT IF EXISTS cheques_corridor_check;
-ALTER TABLE cheques ADD CONSTRAINT cheques_corridor_check CHECK (corridor IN ('GH', 'NG', 'US'));
+ALTER TABLE cheques ADD CONSTRAINT cheques_corridor_check CHECK (corridor IN ('GH', 'NG', 'US', 'KE', 'GB', 'PH'));
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(255);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email);
@@ -252,13 +252,31 @@ DROP TABLE IF EXISTS webhook_events;
 -- while enforcing the requirement on every new or updated row.
 ALTER TABLE users ADD CONSTRAINT users_contact_check CHECK (email IS NOT NULL) NOT VALID;
 
+ALTER TABLE cheques ADD COLUMN IF NOT EXISTS payroll_id UUID;
+CREATE TABLE IF NOT EXISTS agent_approvals (
+  cheque_id UUID PRIMARY KEY REFERENCES cheques(id),
+  owner_id UUID NOT NULL REFERENCES users(id),
+  unsigned_xdr TEXT NOT NULL,
+  signed_xdr TEXT,
+  tx_hash TEXT,
+  invoice_hash TEXT NOT NULL,
+  token_hash TEXT UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  release_at TIMESTAMPTZ,
+  status TEXT NOT NULL DEFAULT 'DRAFT',
+  locked_until TIMESTAMPTZ,
+  UNIQUE(owner_id, invoice_hash)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS payroll_recipient_once
+  ON cheques (sender_id, payroll_id, lower(payee_contact)) WHERE payroll_id IS NOT NULL;
+
 ALTER TABLE cheques ADD COLUMN IF NOT EXISTS currency VARCHAR(3) NOT NULL DEFAULT 'GHS';
 ALTER TABLE cheques DROP CONSTRAINT IF EXISTS cheques_currency_check;
-ALTER TABLE cheques ADD CONSTRAINT cheques_currency_check CHECK (currency IN ('GHS', 'NGN', 'USD'));
+ALTER TABLE cheques ADD CONSTRAINT cheques_currency_check CHECK (currency IN ('GHS', 'NGN', 'USD', 'KES', 'GBP', 'PHP'));
 
 ALTER TABLE ledger_entries DROP CONSTRAINT IF EXISTS ledger_entries_currency_check;
 ALTER TABLE ledger_entries ADD CONSTRAINT ledger_entries_currency_check
-  CHECK (currency IN ('GHS', 'NGN', 'USD', 'USDC'));
+  CHECK (currency IN ('GHS', 'NGN', 'USD', 'KES', 'GBP', 'PHP', 'USDC'));
 
 -- Session tokens are now stored as SHA-256 hex (64 chars). Expire any leftover plaintext values.
 UPDATE claim_sessions
@@ -381,6 +399,262 @@ ALTER TABLE payouts ADD COLUMN IF NOT EXISTS cctp_pending_at BIGINT;
 ALTER TABLE giveaway_claims ADD COLUMN IF NOT EXISTS pending_tx VARCHAR(64);
 ALTER TABLE giveaway_claims ADD COLUMN IF NOT EXISTS pending_expires BIGINT;
 ALTER TABLE giveaway_claims ADD COLUMN IF NOT EXISTS pending_at BIGINT;
+
+-- Confidential payroll -------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS payroll_batches (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  batch_id_hex VARCHAR(64) NOT NULL UNIQUE,
+  sender_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  label VARCHAR(120) NOT NULL,
+  token_contract VARCHAR(56) NOT NULL,
+  vault_contract VARCHAR(56),
+  auditor_public_key VARCHAR(64) NOT NULL,
+  total_stroops BIGINT NOT NULL CHECK (total_stroops > 0),
+  row_count INT NOT NULL CHECK (row_count > 0),
+  commitment_root VARCHAR(64) NOT NULL,
+  status VARCHAR(24) NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'ACTIVE', 'CLOSED', 'EXPIRED')),
+  fund_tx_hash VARCHAR(64),
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_payroll_batches_sender ON payroll_batches(sender_id);
+
+CREATE TABLE IF NOT EXISTS payroll_rows (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  batch_id UUID NOT NULL REFERENCES payroll_batches(id) ON DELETE CASCADE,
+  row_index INT NOT NULL,
+  commitment_hex VARCHAR(64) NOT NULL,
+  nullifier_hex VARCHAR(64) NOT NULL,
+  claim_token_hash VARCHAR(64) NOT NULL UNIQUE,
+  claim_envelope TEXT NOT NULL,
+  auditor_envelope JSONB NOT NULL,
+  claimed BOOLEAN NOT NULL DEFAULT FALSE,
+  claimed_at TIMESTAMPTZ,
+  claim_tx_hash VARCHAR(64),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (batch_id, row_index),
+  UNIQUE (batch_id, commitment_hex)
+);
+
+CREATE INDEX IF NOT EXISTS idx_payroll_rows_batch ON payroll_rows(batch_id);
+
+CREATE TABLE IF NOT EXISTS payroll_claims (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  row_id UUID NOT NULL REFERENCES payroll_rows(id) ON DELETE CASCADE,
+  nullifier_hex VARCHAR(64) NOT NULL,
+  tx_hash VARCHAR(64),
+  claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_payroll_claims_nullifier ON payroll_claims(nullifier_hex);
+
+-- Enterprise organizations and roles (additive) ------------------------------------
+
+CREATE TABLE IF NOT EXISTS organizations (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name VARCHAR(120) NOT NULL,
+  slug VARCHAR(80) NOT NULL UNIQUE,
+  network VARCHAR(16) NOT NULL DEFAULT 'TESTNET' CHECK (network IN ('TESTNET', 'PUBLIC', 'FUTURENET', 'LOCAL')),
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS organization_members (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role VARCHAR(16) NOT NULL CHECK (role IN ('OWNER', 'ADMIN', 'FINANCE', 'APPROVER', 'AUDITOR', 'EMPLOYEE')),
+  status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'SUSPENDED')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (org_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_org_members_user ON organization_members(user_id);
+CREATE INDEX IF NOT EXISTS idx_org_members_org ON organization_members(org_id);
+
+CREATE TABLE IF NOT EXISTS organization_invitations (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  email VARCHAR(255) NOT NULL,
+  role VARCHAR(16) NOT NULL CHECK (role IN ('OWNER', 'ADMIN', 'FINANCE', 'APPROVER', 'AUDITOR', 'EMPLOYEE')),
+  token_hash VARCHAR(64) NOT NULL UNIQUE,
+  invited_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  accepted_at TIMESTAMPTZ,
+  accepted_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  revoked_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_org_invitations_org ON organization_invitations(org_id);
+
+CREATE TABLE IF NOT EXISTS organization_policies (
+  org_id UUID PRIMARY KEY REFERENCES organizations(id) ON DELETE CASCADE,
+  approval_threshold_stroops BIGINT NOT NULL DEFAULT 0 CHECK (approval_threshold_stroops >= 0),
+  approvers_required INT NOT NULL DEFAULT 1 CHECK (approvers_required BETWEEN 1 AND 5),
+  self_approval_allowed BOOLEAN NOT NULL DEFAULT FALSE,
+  claim_expiry_days INT NOT NULL DEFAULT 14 CHECK (claim_expiry_days BETWEEN 1 AND 90),
+  updated_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS audit_events (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  org_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  actor_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  action VARCHAR(64) NOT NULL,
+  entity_type VARCHAR(40),
+  entity_id VARCHAR(80),
+  outcome VARCHAR(16) NOT NULL DEFAULT 'OK' CHECK (outcome IN ('OK', 'DENIED', 'ERROR')),
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_events_org_created ON audit_events(org_id, created_at DESC);
+
+-- Backfill one personal workspace for every user that has none yet (idempotent).
+INSERT INTO organizations (name, slug, created_by)
+SELECT COALESCE(NULLIF(TRIM(u.name), ''), u.email), 'personal-' || REPLACE(u.id::text, '-', ''), u.id
+FROM users u
+WHERE NOT EXISTS (SELECT 1 FROM organization_members m WHERE m.user_id = u.id)
+ON CONFLICT (slug) DO NOTHING;
+
+INSERT INTO organization_members (org_id, user_id, role, status)
+SELECT o.id, o.created_by, 'OWNER', 'ACTIVE'
+FROM organizations o
+WHERE o.slug LIKE 'personal-%'
+  AND o.created_by IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM organization_members m WHERE m.org_id = o.id AND m.user_id = o.created_by
+  )
+ON CONFLICT (org_id, user_id) DO NOTHING;
+
+INSERT INTO organization_policies (org_id)
+SELECT o.id FROM organizations o
+ON CONFLICT (org_id) DO NOTHING;
+
+-- Enterprise payroll extensions (additive) -----------------------------------------
+
+ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS organization_id UUID REFERENCES organizations(id) ON DELETE CASCADE;
+ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
+ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS batch_hash VARCHAR(64);
+ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMPTZ;
+ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ;
+ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS approved_by UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE payroll_batches ALTER COLUMN status TYPE VARCHAR(24);
+ALTER TABLE payroll_batches DROP CONSTRAINT IF EXISTS payroll_batches_status_check;
+ALTER TABLE payroll_batches ADD CONSTRAINT payroll_batches_status_check CHECK (
+  status IN ('DRAFT', 'AWAITING_APPROVAL', 'APPROVED', 'ACTIVE', 'CLOSED', 'EXPIRED', 'CANCELLED')
+);
+CREATE INDEX IF NOT EXISTS idx_payroll_batches_org ON payroll_batches(organization_id);
+
+CREATE TABLE IF NOT EXISTS payroll_approvals (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  batch_id UUID NOT NULL REFERENCES payroll_batches(id) ON DELETE CASCADE,
+  approver_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  version INT NOT NULL,
+  batch_hash VARCHAR(64) NOT NULL,
+  decision VARCHAR(16) NOT NULL CHECK (decision IN ('APPROVED', 'REJECTED')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (batch_id, approver_user_id, version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_payroll_approvals_batch ON payroll_approvals(batch_id);
+
+CREATE TABLE IF NOT EXISTS payroll_funding_intents (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  batch_id UUID NOT NULL REFERENCES payroll_batches(id) ON DELETE CASCADE,
+  amount_stroops BIGINT NOT NULL CHECK (amount_stroops > 0),
+  asset_contract VARCHAR(56) NOT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'PREPARED' CHECK (status IN ('PREPARED', 'SUBMITTED', 'CONFIRMED', 'FAILED', 'EXPIRED')),
+  tx_hash VARCHAR(64),
+  idempotency_key VARCHAR(120) NOT NULL UNIQUE,
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_funding_intents_batch ON payroll_funding_intents(batch_id);
+
+CREATE TABLE IF NOT EXISTS recipients (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  external_id_hash VARCHAR(64) NOT NULL,
+  sealed_name TEXT NOT NULL,
+  sealed_destination TEXT NOT NULL,
+  currency VARCHAR(3) NOT NULL DEFAULT 'USD',
+  default_amount_stroops BIGINT,
+  status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'ARCHIVED')),
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (organization_id, external_id_hash)
+);
+
+CREATE INDEX IF NOT EXISTS idx_recipients_org ON recipients(organization_id);
+
+CREATE TABLE IF NOT EXISTS payroll_ledger_events (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  batch_id UUID NOT NULL REFERENCES payroll_batches(id) ON DELETE CASCADE,
+  network VARCHAR(16) NOT NULL DEFAULT 'TESTNET',
+  tx_hash VARCHAR(64) NOT NULL,
+  event_index INT NOT NULL CHECK (event_index >= 0),
+  ledger_sequence BIGINT NOT NULL CHECK (ledger_sequence > 0),
+  event_type VARCHAR(16) NOT NULL CHECK (event_type IN ('FUND', 'CLAIM', 'REFUND')),
+  commitment_hex VARCHAR(64),
+  amount_stroops BIGINT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (network, tx_hash, event_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_payroll_ledger_events_batch ON payroll_ledger_events(batch_id, ledger_sequence);
+
+CREATE TABLE IF NOT EXISTS payroll_indexer_cursors (
+  batch_id UUID PRIMARY KEY REFERENCES payroll_batches(id) ON DELETE CASCADE,
+  last_ledger BIGINT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE payroll_rows ADD COLUMN IF NOT EXISTS claim_token_sealed TEXT;
+
+CREATE TABLE IF NOT EXISTS payroll_schedules (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  label VARCHAR(120) NOT NULL,
+  token_contract VARCHAR(56) NOT NULL,
+  vault_contract VARCHAR(56),
+  auditor_public_key VARCHAR(64) NOT NULL,
+  cadence VARCHAR(16) NOT NULL CHECK (cadence IN ('WEEKLY', 'BIWEEKLY', 'MONTHLY')),
+  cutoff_days INT NOT NULL DEFAULT 2 CHECK (cutoff_days BETWEEN 0 AND 30),
+  claim_expiry_days INT NOT NULL DEFAULT 7 CHECK (claim_expiry_days BETWEEN 1 AND 90),
+  sealed_template TEXT NOT NULL,
+  next_run_at TIMESTAMPTZ NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+  last_run_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_payroll_schedules_due ON payroll_schedules(active, next_run_at);
+
+CREATE TABLE IF NOT EXISTS payroll_schedule_runs (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  schedule_id UUID NOT NULL REFERENCES payroll_schedules(id) ON DELETE CASCADE,
+  period_key VARCHAR(24) NOT NULL,
+  batch_id UUID REFERENCES payroll_batches(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (schedule_id, period_key)
+);
 `;
 
 

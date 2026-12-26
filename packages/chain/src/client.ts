@@ -434,6 +434,7 @@ export class ChequeContractClient {
     refundTo: string;
     amountStroops: bigint;
     expiresAt: number;
+    delegated?: boolean;
   }): Promise<{ xdr: string; networkPassphrase: string }> {
     return this.prepareUnsigned(params.funderPublicKey, 'create_cheque', [
       new Address(params.funderPublicKey).toScVal(),
@@ -441,7 +442,7 @@ export class ChequeContractClient {
       new Address(params.refundTo).toScVal(),
       nativeToScVal(params.amountStroops, { type: 'i128' }),
       nativeToScVal(params.expiresAt, { type: 'u64' }),
-    ]);
+    ], params.delegated ? 3600 : 300);
   }
 
   /** Unsigned cancel for the funder's wallet to sign (only the funder may cancel). */
@@ -507,10 +508,33 @@ export class ChequeContractClient {
     );
   }
 
+  async signLocalTestnetTransaction(encoded: string, signer: KeySigner): Promise<string> {
+    const passphrase = 'Test SDF Network ; September 2015';
+    const tx = TransactionBuilder.fromXDR(encoded, passphrase);
+    if (this.config.networkPassphrase !== passphrase || !(tx instanceof Transaction) ||
+        tx.source !== await signer.getPublicKey() || tx.operations.length !== 1 ||
+        tx.operations[0].type !== 'invokeHostFunction') {
+      throw new Error('Unexpected testnet transaction.');
+    }
+    return (await signer.signTransaction(tx)).toXDR();
+  }
+
+  verifyDelegation(unsigned: string, signed: string, owner: string): string {
+    const expected = TransactionBuilder.fromXDR(unsigned, this.config.networkPassphrase);
+    const tx = TransactionBuilder.fromXDR(signed, this.config.networkPassphrase);
+    if (!(tx instanceof Transaction) || tx.source !== owner ||
+        !Buffer.from(expected.hash()).equals(Buffer.from(tx.hash())) ||
+        !tx.signatures.some(sig => Keypair.fromPublicKey(owner).verify(tx.hash(), sig.signature))) {
+      throw new Error('The signature must approve the original transaction.');
+    }
+    return Buffer.from(tx.hash()).toString('hex');
+  }
+
   private async prepareUnsigned(
     sourcePublicKey: string,
     functionName: string,
-    args: xdr.ScVal[]
+    args: xdr.ScVal[],
+    timeout = 300
   ): Promise<{ xdr: string; networkPassphrase: string }> {
     const source = await this.rpcServer.getAccount(sourcePublicKey);
     const op = Operation.invokeContractFunction({ contract: this.config.contractId, function: functionName, args });
@@ -519,7 +543,7 @@ export class ChequeContractClient {
       networkPassphrase: this.config.networkPassphrase,
     })
       .addOperation(op)
-      .setTimeout(300)
+      .setTimeout(timeout)
       .build();
     const sim = await this.rpcServer.simulateTransaction(tx);
     if (rpc.Api.isSimulationError(sim)) throw parseContractError(new Error(sim.error));

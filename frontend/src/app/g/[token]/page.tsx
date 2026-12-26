@@ -1,5 +1,6 @@
 'use client';
 
+import { PaymentModel } from '@/components/art/PaymentModel';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { Check, ClipboardPaste, Gift } from 'lucide-react';
@@ -164,9 +165,9 @@ export default function GiveawayClaimPage() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-paper px-4 py-8">
-      <Shape name="burst-pink" className="absolute -left-10 top-24 w-28 animate-float opacity-80" />
-      <Shape name="burst-lime" className="absolute -right-8 top-[420px] w-24 animate-bob opacity-80" />
+    <main className="recipient-shell relative min-h-screen overflow-hidden px-4 py-8">
+
+
       {claim?.status === 'PAID' && <Burst />}
       <div className="relative mx-auto w-full max-w-[460px]">
         <div className="mb-6 flex justify-center">
@@ -184,9 +185,7 @@ export default function GiveawayClaimPage() {
             <div className="on-dark relative overflow-hidden bg-green-900 px-6 py-8 text-center text-cream-100">
               <Shape name="confetti" className="absolute inset-0 h-full w-full object-cover opacity-30" />
               <div className="relative">
-                <div className="mx-auto mb-3 inline-flex h-14 w-14 animate-bob items-center justify-center rounded-full bg-lime-500 text-green-900">
-                  <Gift className="h-7 w-7" aria-hidden />
-                </div>
+                <PaymentModel kind="wallet" className="mx-auto mb-2 h-20 w-28 object-contain" />
                 <p className="text-[12px] font-bold uppercase tracking-[.14em] text-lime-400">You have a gift</p>
                 <h1 className="display mt-1 text-[52px] leading-none">{Number(view.shareUsdc).toLocaleString('en-US', { maximumFractionDigits: 6 })} USDC</h1>
                 {view.message && <p className="mt-3 break-words text-cream-100/80">{view.message}</p>}
