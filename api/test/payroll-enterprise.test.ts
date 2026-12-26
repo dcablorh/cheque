@@ -94,6 +94,7 @@ suite('enterprise payroll integration', () => {
       payload: {
         label: 'March payroll',
         tokenContract: CONTRACT,
+        vaultContract: CONTRACT,
         auditorPublicKey: auditor.publicKeyHex,
         expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
         rows: [{ employeeRef: employeeEmail, employeeName: 'Employee One', amount: '100.00' }],
