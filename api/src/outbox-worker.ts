@@ -157,7 +157,7 @@ export function createOutboxWorker(deps: OutboxWorkerDependencies = {}): OutboxP
   const processor = new OutboxProcessor(pool, {
     pollIntervalMs: 1000,
     batchSize: 10,
-    redisUrl: deps.redisUrl || process.env.REDIS_URL || 'redis://localhost:6379',
+    redisUrl: deps.redisUrl,
   });
 
   // Handler for chain operations (create_cheque, lock, redeem, cancel, refund on Soroban).

@@ -1,0 +1,13 @@
+{
+  "name": "sencheq-agent",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@stellar/mpp": "0.7.1",
+    "@stellar/stellar-sdk": "15.1.0",
+    "@x402/stellar": "2.34.0",
+    "@x402/core": "2.34.0",
+    "@x402/fetch": "2.34.0",
+    "mppx": "0.6.31"
+  }
+}

@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main, sen_2]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cheque_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cheque_test" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/cheque_test
+      REDIS_URL: ''
+      JWT_SECRET: ci-test-jwt-secret-not-production
+      OTP_SALT: ci-test-otp-salt-not-production-1234
+      PAYROLL_DATA_KEY: '1111111111111111111111111111111111111111111111111111111111111111'
+      RUN_DB_TESTS: '1'
+      STELLAR_NETWORK: TESTNET
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.13.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build shared packages
+        run: |
+          pnpm --filter @cheque/shared build
+          pnpm --filter @cheque/core build
+          pnpm --filter @cheque/notify build
+          pnpm --filter @cheque/chain build
+      - name: Typecheck API and web
+        run: |
+          pnpm --filter @cheque/api build
+          pnpm --filter @cheque/web exec tsc --noEmit
+      - name: Enterprise payroll integration (Postgres)
+        run: pnpm exec vitest run api/test/payroll-enterprise.test.ts
+      - name: Unit tests (no database required)
+        run: |
+          pnpm exec vitest run \
+            packages/core/test/confidential.test.ts \
+            packages/core/test/organizations.test.ts \
+            packages/core/test/recipients.test.ts \
+            packages/core/test/reconciliation.test.ts \
+            packages/core/test/recurring.test.ts \
+            api/test/payroll.test.ts \
+            api/test/payroll-funding.test.ts \
+            api/test/payroll-indexer.test.ts \
+            api/test/payroll-sponsor.test.ts \
+            frontend/test/auditor.test.ts
+
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - name: Contract tests
+        run: cargo test --workspace --manifest-path contract/Cargo.toml

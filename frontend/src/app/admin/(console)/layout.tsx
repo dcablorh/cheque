@@ -14,8 +14,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const me = await requireAdmin();
   const cfg = adminConfig();
   return (
-    <div className="min-h-screen bg-paper lg:flex lg:bg-[linear-gradient(to_right,#122315_248px,#F3EDE4_248px)]">
-      <aside className="on-dark sticky top-0 z-30 bg-green-900 px-4 py-3 text-cream-100 lg:h-screen lg:w-[248px] lg:shrink-0 lg:px-5 lg:py-7">
+    <div className="min-h-screen bg-paper lg:flex lg:gap-2 lg:p-3">
+      <aside className="on-dark sticky top-0 z-30 bg-green-900 px-4 py-3 text-cream-100 lg:top-3 lg:h-[calc(100vh-24px)] lg:overflow-y-auto lg:rounded-2xl lg:w-[240px] lg:shrink-0 lg:px-5 lg:py-7">
         <div className="flex items-center justify-between gap-3 lg:block">
           <div className="flex items-center gap-2">
             <Logo tone="light" className="!h-7" />

@@ -1,14 +1,8 @@
+import { FlowMotion } from '@/components/art/FlowMotion';
 import type { Metadata, Viewport } from 'next';
-import { DM_Sans, Anton, Archivo_Black, DM_Mono } from 'next/font/google';
+import './public-sans/font.css';
 import './globals.css';
 import { WalletProviderWrapper } from '@/components/WalletProviderWrapper';
-
-const body = DM_Sans({ subsets: ['latin'], variable: '--font-body' });
-// Anton: free stand-in for Deacon, the display face. One weight, caps.
-const display = Anton({ subsets: ['latin'], weight: '400', variable: '--font-display' });
-// Archivo Black: short marketing sub-heads and labels.
-const wide = Archivo_Black({ subsets: ['latin'], weight: '400', variable: '--font-wide' });
-const mono = DM_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono' });
 
 /**
  * Absolute origin for link previews (og:image must be a full public URL). Prefer the configured
@@ -23,21 +17,21 @@ function siteUrl(): string {
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: 'sencheq — if you can send a message, you can send money',
+  title: 'Sencheq — Cross-border payroll for businesses',
   description:
-    'Write a cheque, share the link, and whoever holds it can claim. If you can send a message, you can send money.',
+    'Pay a cross-border team in USDC. Explore private payroll, capped agent payments, treasury and encrypted audit reports on testnet.',
   openGraph: {
-    title: 'sencheq — if you can send a message, you can send money',
-    description: 'Write a cheque, share the link, and whoever holds it can claim.',
-    images: [{ url: '/brand/og.jpg', width: 1200, height: 630, alt: 'sencheq — if you can send a message, you can send money' }],
+    title: 'Sencheq — Cross-border payroll for businesses',
+    description: 'Explore private team payouts, agent-triggered invoice payments and treasury in one testnet workspace.',
+    images: [{ url: '/brand/og.jpg', width: 1200, height: 630, alt: 'Sencheq — Cross-border payroll for businesses' }],
     type: 'website',
     siteName: 'sencheq',
     url: '/',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'sencheq — if you can send a message, you can send money',
-    description: 'Write a cheque, share the link, and whoever holds it can claim.',
+    title: 'Sencheq — Cross-border payroll for businesses',
+    description: 'Explore private team payouts, agent-triggered invoice payments and treasury in one testnet workspace.',
     images: ['/brand/og.jpg'],
   },
 };
@@ -46,8 +40,9 @@ export const viewport: Viewport = { themeColor: '#122315', width: 'device-width'
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${body.variable} ${display.variable} ${wide.variable} ${mono.variable}`}>
+    <html lang="en">
       <body>
+        <FlowMotion />
         <WalletProviderWrapper>{children}</WalletProviderWrapper>
       </body>
     </html>

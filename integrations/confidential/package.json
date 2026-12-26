@@ -1,0 +1,10 @@
+{
+  "name": "sencheq-confidential",
+  "private": true,
+  "type": "module",
+  "scripts": { "payroll": "node payroll.mjs" },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^14.2.0",
+    "stellar-confidential-token-sdk": "github:brozorec/stellar-confidential-token-sdk#aad17069714713bcb36fa376d0f2a87743e8e2a7"
+  }
+}

@@ -10,7 +10,11 @@ const config: Config = {
     extend: {
       colors: {
         // kit names
-        green: { 950: '#0B1A0F', 900: '#122315', 800: '#163300', 700: '#1F3A24', 600: '#2B4A31' },
+        green: { 950: '#0B1A0F', 900: '#122315', 800: '#163300', 700: '#1F3A24', 600: '#2B4A31', 500: '#3C5C43', 200: '#C9D8CC', 100: '#E6EFE4' },
+        // editorial neutrals: the warm paper stack (canvas -> linen -> paper)
+        canvas: '#F3EDE4',
+        linen: '#EAE3D8',
+        hair: '#12231514',
         lime: { 500: '#4ED44A', 400: '#6FE06B', 300: '#9FE870', 100: '#E3F7D3' },
         cream: { 50: '#FAF7F2', 100: '#F3EDE4', 200: '#E9E1D3' },
         pink: { 500: '#E85DC8', 300: '#F4A6E0', 100: '#FCE4F5' },
@@ -46,7 +50,8 @@ const config: Config = {
         wide: ['var(--font-wide)', '"Arial Black"', 'sans-serif'],
         mono: ['var(--font-mono)', 'ui-monospace', 'monospace'],
       },
-      borderRadius: { sm: '10px', md: '16px', lg: '24px', xl: '32px' },
+      borderRadius: { sm: '8px', md: '12px', lg: '16px', xl: '24px' },
+      maxWidth: { page: '1240px', prose: '68ch' },
       boxShadow: {
         card: 'none',
         cheque: '0 18px 48px rgba(11,26,15,.22)',

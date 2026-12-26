@@ -1,0 +1,52 @@
+.business-site { background: #f8f7ee; }
+.business-shell { width: min(1192px, calc(100% - 80px)); margin-inline: auto; }
+.business-split { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(32px, 6vw, 92px); }
+.business-site .section-label { font-size: .9rem; font-weight: 650; margin: 0 0 22px; color: #48634c; }
+.business-hero { padding: clamp(48px, 7vw, 104px) 0; border-bottom: 1px solid #ced8c7; background: linear-gradient(115deg,#f8f7ee 47%,#e9f0dc); }
+.business-site h1 { font-size: clamp(3.6rem, 6.5vw, 6.6rem); letter-spacing: -.075em; line-height: .98; }
+.business-site h2 { font-size: clamp(2.35rem, 4.4vw, 4.5rem); line-height: 1.03; letter-spacing: -.06em; }
+.business-lead, .treasury-band p:not(.section-label) { margin: 24px 0; font-size: clamp(1.06rem,1.5vw,1.25rem); line-height: 1.55; }
+.business-actions, .business-footer, .business-end .business-shell { display: flex; align-items: center; flex-wrap: wrap; gap: 22px; }
+.business-actions a, .feature-panel a, .treasury-band a { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; }
+.business-actions a:last-child, .feature-panel a, .treasury-band a { text-decoration: underline; text-underline-offset: 5px; }
+.settlement-figure { margin: 0; padding: clamp(16px,3vw,36px); background: #193722; border-radius: 24px; color: #e8f3da; }
+.settlement-figure figcaption { display: flex; justify-content: space-between; font-weight: 650; align-items: baseline; font-size: 1.18rem; }
+.settlement-figure figcaption span:last-child, .settlement-figure p { font-size: .85rem; color: #c5debc; }
+.settlement-map { width: 100%; display: block; margin: 16px 0; }
+.business-section { padding-block: clamp(58px,7vw,108px); }
+.business-heading { margin-bottom: 40px; }
+.pay-stages { display: grid; grid-template-columns: repeat(3,1fr); gap: 32px; }
+.pay-stages article { border-top: 2px solid #829980; padding-top: 20px; }
+.business-site h3 { font-size: 1.45rem; }
+.pay-stages p, .control-list p, .feature-panel > p:not(.section-label) { line-height: 1.6; margin-top: 12px; max-width: 54ch; }
+.feature-spread { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin-bottom: clamp(58px,7vw,108px); }
+.feature-panel { padding: clamp(24px,3.2vw,48px); border-radius: 24px; display: flex; align-items: flex-start; flex-direction: column; }
+.private-panel { background: #e0edcb; }
+.agent-panel { background: #f2e5dc; }
+.feature-panel h2 { font-size: clamp(2rem,3.2vw,3.4rem); }
+.feature-panel > p:not(.section-label) { margin-bottom: 24px; }
+.record-art { margin: auto 0 22px; padding: 6px 20px; border: 1px solid #9fab97; background: #fbfcf5; border-radius: 12px; width: 100%; }
+.record-art > div { min-height: 48px; display: flex; align-items: center; gap: 8px; font-size: .92rem; }
+.record-art > div + div { border-top: 1px dashed #b5c2ad; }
+.record-art svg { width: 17px; flex-shrink: 0; }
+.record-art div:first-child span, .record-art b { margin-left: auto; }
+.treasury-band, .control-section, .business-end { padding-block: clamp(54px,7vw,96px); }
+.treasury-band { background: #193722; color: #f5f6e9; }
+.treasury-band .section-label { color: #bbdf9d; }
+.control-section, .business-end { background: #dfebd3; }
+.control-list article { display: flex; align-items: flex-start; gap: 18px; border-top: 1px solid #aec1a4; padding: 16px 0; }
+.control-list svg { flex-shrink: 0; }
+.business-end .business-shell { justify-content: space-between; }
+.business-end h2 { max-width: 17ch; }
+.business-footer { padding-block: 35px; font-size: .88rem; }
+.business-footer span { margin-right: auto; }
+.business-site .faq-grid { border-top: 1px solid #ccd4c5; }
+@media (max-width: 800px) {
+  .business-shell { width: calc(100% - 40px); }
+  .business-split, .feature-spread, .pay-stages { grid-template-columns: 1fr; }
+  .business-heading { margin-bottom: 26px; }
+  .business-site .section-label { margin-bottom: 15px; }
+  .business-hero { padding-block: 44px; }
+  .settlement-figure { max-width: 560px; width: 100%; }
+  .business-footer { gap: 16px; }
+}

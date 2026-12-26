@@ -26,6 +26,7 @@ export function AdminNav({ showSystem, showAdmins, showGiveaways }: { showSystem
           <Link
             key={href}
             href={href}
+            aria-current={active ? "page" : undefined}
             className={`inline-flex h-11 shrink-0 items-center gap-3 rounded-full px-4 text-[15px] font-bold transition lg:rounded-md ${
               active ? 'bg-lime-500 text-green-900' : 'text-cream-100/80 hover:bg-cream-100/10 hover:text-cream-100'
             }`}

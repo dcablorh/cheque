@@ -9,77 +9,59 @@ export interface FxQuote {
   updatedAt: Date;
 }
 
-interface CachedRates {
-  rates: Record<string, number>;
-  fetchedAt: number;
+
+interface Feed {
+  url: string;
+  cached?: { rates: Record<string, number>; fetchedAt: number };
+  pending?: Promise<void>;
 }
 
-/**
- * Live FX rates with an in-memory cache and env fallback.
- * Provider returns USD-based rates: { rates: { GHS: 15.4, NGN: 1540, ... } }.
- */
 export class FxRateService {
-  private cache: CachedRates | null = null;
-  private inflight: Promise<Record<string, number>> | null = null;
-  private readonly ttlMs: number;
-  private readonly providerUrl: string;
-  private readonly fallbacks: Record<FiatCurrency, string>;
+  private readonly feeds: Feed[];
+  private readonly fallbacks: Partial<Record<FiatCurrency, string>>;
 
-  constructor(env: Env, private readonly fetchFn: typeof fetch = fetch) {
-    this.providerUrl = env.FX_PROVIDER_URL;
-    this.ttlMs = env.FX_CACHE_TTL_SECONDS * 1000;
-    this.fallbacks = {
-      GHS: env.FX_GHS_PER_USDC,
-      NGN: env.FX_NGN_PER_USDC,
-      USD: env.FX_USD_PER_USDC,
-    }; 
+  constructor(private readonly env: Env, private readonly fetchFn: typeof fetch = fetch) {
+    this.feeds = [...new Set([env.FX_PROVIDER_URL, env.FX_SECONDARY_URL])]
+      .filter((url): url is string => !!url)
+      .map(url => ({ url }));
+    this.fallbacks = { GHS: env.FX_GHS_PER_USDC, NGN: env.FX_NGN_PER_USDC };
   }
 
   async getQuote(currency: FiatCurrency): Promise<FxQuote> {
-    if (currency === 'USD') {
-      return { rate: '1.000000', source: 'peg', updatedAt: new Date() };
-    }
+    if (currency === 'USD') return { rate: '1.000000', source: 'peg', updatedAt: new Date() };
 
-    try {
-      const rates = await this.fetchRates();
-      const value = rates[currency];
-      if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
-        return {
-          rate: value.toFixed(6),
-          source: new URL(this.providerUrl).host,
-          updatedAt: new Date(this.cache!.fetchedAt),
-        };
+    const results = await Promise.allSettled(this.feeds.map(async feed => {
+      if (!feed.cached || Date.now() - feed.cached.fetchedAt >= this.env.FX_CACHE_TTL_SECONDS * 1000) {
+        feed.pending ??= this.refresh(feed).finally(() => { feed.pending = undefined; });
+        await feed.pending;
       }
-      throw new Error(`Provider has no rate for ${currency}`);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      logger.warn(`FX provider failed for ${currency} (${msg}); using env fallback`);
-      return { rate: this.fallbacks[currency], source: 'env-fallback', updatedAt: new Date() };
+      const { rates, fetchedAt } = feed.cached!;
+      const value = rates[currency];
+      if (!Number.isFinite(value) || value < 0.000001) throw new Error('Invalid FX rate');
+      return { value, fetchedAt, host: new URL(feed.url).host };
+    }));
+    const quotes = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+    if (!quotes.length) {
+      const rate = this.fallbacks[currency];
+      if (!rate || Number(rate) <= 0) throw new Error('No available FX quote for ' + currency);
+      logger.warn('Using fallback FX rate for ' + currency);
+      return { rate, source: 'env-fallback', updatedAt: new Date() };
     }
+    const values = quotes.map(q => q.value);
+    const spread = (Math.max(...values) / Math.min(...values) - 1) * 100;
+    if (spread > this.env.FX_MAX_SPREAD_PERCENT) throw new Error('FX sources disagree for ' + currency);
+    return {
+      rate: (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(6),
+      source: quotes.map(q => q.host).join('+'),
+      updatedAt: new Date(Math.min(...quotes.map(q => q.fetchedAt))),
+    };
   }
 
-  private async fetchRates(): Promise<Record<string, number>> {
-    if (this.cache && Date.now() - this.cache.fetchedAt < this.ttlMs) {
-      return this.cache.rates;
-    }
-    // Collapse concurrent fetches into one request.
-    if (this.inflight) return this.inflight;
-
-    this.inflight = (async () => {
-      const res = await this.fetchFn(this.providerUrl, { signal: AbortSignal.timeout(5000) });
-      if (!res.ok) throw new Error(`FX provider HTTP ${res.status}`);
-      const body = (await res.json()) as { rates?: Record<string, number> };
-      if (!body.rates || typeof body.rates !== 'object') {
-        throw new Error('FX provider returned no rates');
-      }
-      this.cache = { rates: body.rates, fetchedAt: Date.now() };
-      return body.rates;
-    })();
-
-    try {
-      return await this.inflight;
-    } finally {
-      this.inflight = null;
-    }
+  private async refresh(feed: Feed) {
+    const response = await this.fetchFn(feed.url, { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error('FX feed unavailable');
+    const body = await response.json() as { rates?: Record<string, number>; base?: string; base_code?: string };
+    if (!body.rates || (body.base ?? body.base_code ?? 'USD') !== 'USD') throw new Error('Invalid FX feed');
+    feed.cached = { rates: body.rates, fetchedAt: Date.now() };
   }
 }

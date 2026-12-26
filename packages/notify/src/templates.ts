@@ -22,7 +22,7 @@ const LINE = '#E1D9CB';
 const CEDI = '#C2281C';
 const GREEN_TEXT = '#1F7A1B'; // green on light surfaces
 
-const DISPLAY = `Anton, Impact, 'Haettenschweiler', 'Arial Narrow Bold', sans-serif`;
+const DISPLAY = `'Segoe UI', Arial, sans-serif`;
 const BODY_FONT = `'DM Sans', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`;
 const MONO = `'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace`;
 
@@ -99,11 +99,11 @@ function wrap(opts: WrapperOptions): string {
       <td align="center" style="padding:24px 12px;">
         <table role="presentation" class="w" cellpadding="0" cellspacing="0" border="0" width="600" style="width:600px;max-width:600px;border-collapse:collapse;">
           <tr>
-            <td class="p" bgcolor="${INK}" style="background-color:${INK};border-radius:28px 28px 0 0;padding:28px 40px;">${logo}</td>
+            <td class="p" bgcolor="${INK}" style="background-color:${INK};border-radius:16px 28px 0 0;padding:28px 40px;">${logo}</td>
           </tr>
           <tr>
             <td class="p" bgcolor="${INK}" style="background-color:${INK};padding:0 40px 36px;">
-              <div class="h" style="font-family:${DISPLAY};font-weight:400;font-size:52px;line-height:1.14;letter-spacing:.005em;text-transform:uppercase;color:${PAPER};">${headingHtml(opts.heading)}</div>
+              <div class="h" style="font-family:${DISPLAY};font-weight:400;font-size:52px;line-height:1.14;letter-spacing:.005em;color:${PAPER};">${headingHtml(opts.heading)}</div>
             </td>
           </tr>
           ${swoosh}
@@ -160,7 +160,7 @@ export function otpEmail(params: {
   const { code, purpose, minutes = 5 } = params;
   const digits = code
     .split('')
-    .map((d) => `<td style="padding:0 6px;"><span style="display:inline-block;min-width:48px;padding:12px 0;background:${PAPER};border:1.5px solid ${LINE};border-radius:16px;font-family:${DISPLAY};font-size:34px;font-weight:400;letter-spacing:.1em;color:${INK};text-align:center;">${esc(d)}</span></td>`)
+    .map((d) => `<td style="padding:0 2px;"><span style="display:inline-block;width:1.05em;padding:10px 0;background:${PAPER};border:1.5px solid ${LINE};border-radius:16px;font-family:${DISPLAY};font-size:34px;font-weight:400;letter-spacing:.1em;color:${INK};text-align:center;">${esc(d)}</span></td>`)
     .join('');
   const html = wrap({
     preheader: `Your code is ${code} — it expires in ${minutes} minutes.`,
@@ -209,7 +209,7 @@ export function chequeReceivedEmail(params: {
     cta: {
       label: 'Claim your cheque',
       url: claimUrl,
-      note: 'Anyone who holds this link can claim the cheque — if you were not expecting it, ignore this email and the cheque returns to the sender when it expires.',
+      note: 'Keep this link private. Follow the verification steps on the claim page. If you were not expecting this payment, you can leave it unclaimed.',
     },
   });
   return {
