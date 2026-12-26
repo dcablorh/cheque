@@ -1,9 +1,12 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
 import { getPool, generateAuditorKeyPair } from '@cheque/core';
 import { runDuePayrollSchedules } from '../src/recurring-service.js';
+import { verifyPayrollFunding } from '../src/payroll-funding.js';
+
+vi.mock('../src/payroll-funding.js', () => ({ verifyPayrollFunding: vi.fn() }));
 
 const runDb = process.env.RUN_DB_TESTS === '1';
 const suite = runDb ? describe : describe.skip;
@@ -148,6 +151,15 @@ suite('enterprise payroll integration', () => {
     });
     expect(intentRes.statusCode).toBe(201);
     const intentId = intentRes.json().fundingIntent.id;
+
+    vi.mocked(verifyPayrollFunding).mockRejectedValueOnce(new Error('Transaction not found'));
+    const invalidConfirmation = await app.inject({
+      method: 'POST',
+      url: `/api/organizations/${orgId}/payroll/batches/${batchId}/funding-intents/${intentId}/confirm`,
+      headers: auth(owner),
+      payload: { txHash: txHash() },
+    });
+    expect(invalidConfirmation.statusCode).toBe(422);
 
     const confirmRes = await app.inject({
       method: 'POST',

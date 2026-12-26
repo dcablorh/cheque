@@ -57,6 +57,7 @@ jobs:
             packages/core/test/reconciliation.test.ts \
             packages/core/test/recurring.test.ts \
             api/test/payroll.test.ts \
+            api/test/payroll-funding.test.ts \
             api/test/payroll-indexer.test.ts \
             api/test/payroll-sponsor.test.ts \
             frontend/test/auditor.test.ts

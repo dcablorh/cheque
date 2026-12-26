@@ -30,6 +30,7 @@ import type { SenderAuthService } from '@cheque/notify';
 import { buildBatchPlan, validateBatchInput } from './payroll-service.js';
 import { mapPolicy, recordAuditEvent } from './organization-service.js';
 import { syncPayrollBatchEvents } from './payroll-indexer.js';
+import { verifyPayrollFunding } from './payroll-funding.js';
 
 const CONTRACT_RE = /^C[A-Z2-7]{55}$/;
 
@@ -567,6 +568,32 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
       if (!auth) return;
       const txHash = typeof request.body?.txHash === 'string' ? request.body.txHash.trim() : '';
       if (!/^[0-9a-f]{64}$/i.test(txHash)) return reply.badRequest('A valid transaction hash is required.');
+      const snapshot = await pool.query(
+        `SELECT b.*, i.status AS intent_status, i.tx_hash AS intent_tx_hash
+           FROM payroll_batches b JOIN payroll_funding_intents i ON i.batch_id = b.id
+          WHERE b.id = $1 AND b.organization_id = $2 AND i.id = $3`,
+        [request.params.id, auth.orgId, request.params.intentId],
+      );
+      const batch = snapshot.rows[0];
+      if (!batch) return reply.notFound('Funding intent not found.');
+      if (batch.intent_status === 'CONFIRMED') {
+        if (batch.intent_tx_hash !== txHash) return reply.conflict('Funding intent was confirmed with another transaction.');
+        return { fundingIntent: { id: request.params.intentId, status: 'CONFIRMED', txHash }, batch: { id: batch.id, status: batch.status } };
+      }
+      if (batch.status !== 'APPROVED' || !batch.vault_contract) return reply.conflict('Approved batch and vault are required.');
+      const rows = await pool.query(`SELECT commitment_hex FROM payroll_rows WHERE batch_id = $1 ORDER BY row_index`, [batch.id]);
+      try {
+        await verifyPayrollFunding(txHash, {
+          vaultContract: batch.vault_contract,
+          tokenContract: batch.token_contract,
+          batchIdHex: batch.batch_id_hex,
+          totalStroops: String(batch.total_stroops),
+          expiresAt: new Date(batch.expires_at),
+          commitments: rows.rows.map(row => row.commitment_hex),
+        }, process.env.STELLAR_SOROBAN_RPC_URL ?? 'https://soroban-testnet.stellar.org');
+      } catch {
+        return reply.code(422).send({ message: 'Unable to verify this funding transaction on Stellar testnet. Check the transaction and try again.' });
+      }
       const result = await withTransaction(async (client) => {
         const intentRes = await client.query(
           `SELECT * FROM payroll_funding_intents
@@ -575,24 +602,24 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
         );
         const intent = intentRes.rows[0];
         if (!intent) return { error: 'not_found' as const };
-        if (intent.status === 'CONFIRMED') return { intent };
-        if (intent.status === 'EXPIRED' || intent.status === 'FAILED') return { error: 'inactive' as const };
-        if (new Date(intent.expires_at).getTime() < Date.now()) {
-          await client.query(`UPDATE payroll_funding_intents SET status = 'EXPIRED', updated_at = NOW() WHERE id = $1`, [intent.id]);
-          return { error: 'expired' as const };
+        if (intent.status === 'CONFIRMED') {
+          if (intent.tx_hash !== txHash) return { error: 'inactive' as const };
+          const current = await client.query(`SELECT * FROM payroll_batches WHERE id = $1`, [intent.batch_id]);
+          return { intent, batch: current.rows[0] };
         }
+        if (intent.status === 'EXPIRED' || intent.status === 'FAILED') return { error: 'inactive' as const };
+        const updated = await client.query(
+          `UPDATE payroll_batches
+              SET status = 'ACTIVE', fund_tx_hash = $1, updated_at = NOW()
+            WHERE id = $2 AND organization_id = $3 AND status = 'APPROVED' AND batch_hash = $4
+            RETURNING *`,
+          [txHash, request.params.id, auth.orgId, batch.batch_hash],
+        );
+        if (!updated.rowCount) return { error: 'batch_state' as const };
         await client.query(
           `UPDATE payroll_funding_intents SET status = 'CONFIRMED', tx_hash = $1, updated_at = NOW() WHERE id = $2`,
           [txHash, intent.id],
         );
-        const updated = await client.query(
-          `UPDATE payroll_batches
-              SET status = 'ACTIVE', fund_tx_hash = $1, updated_at = NOW()
-            WHERE id = $2 AND organization_id = $3 AND status = 'APPROVED'
-            RETURNING *`,
-          [txHash, request.params.id, auth.orgId],
-        );
-        if (!updated.rowCount) return { error: 'batch_state' as const };
         await recordAuditEvent(client, {
           orgId: auth.orgId,
           actorUserId: auth.userId,
@@ -605,7 +632,6 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
       });
       if ('error' in result) {
         if (result.error === 'not_found') return reply.notFound('Funding intent not found.');
-        if (result.error === 'expired') return reply.gone('Funding intent expired; create a new one.');
         return reply.conflict('Funding intent cannot be confirmed in its current state.');
       }
       return {
