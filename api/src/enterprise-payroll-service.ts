@@ -519,6 +519,18 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
       const batch = found.rows[0];
       if (!batch) return reply.notFound('Batch not found.');
       if (batch.status !== 'APPROVED') return reply.conflict('Batch must be approved before funding.');
+      if (!batch.vault_contract) return reply.conflict('Configure a payroll vault before funding.');
+      const rows = await pool.query(
+        `SELECT commitment_hex FROM payroll_rows WHERE batch_id = $1 ORDER BY row_index`, [batch.id],
+      );
+      const funding = {
+        vaultContract: batch.vault_contract,
+        tokenContract: batch.token_contract,
+        batchIdHex: batch.batch_id_hex,
+        totalStroops: String(batch.total_stroops),
+        expiresAt: batch.expires_at,
+        commitments: rows.rows.map(row => row.commitment_hex),
+      };
       const headerKey = request.headers['idempotency-key'];
       const idempotencyKey =
         typeof headerKey === 'string' && headerKey.trim()
@@ -531,7 +543,7 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
       if (existing.rows[0]) {
         const intent = existing.rows[0];
         if (intent.batch_id !== batch.id) return reply.conflict('Idempotency key belongs to another batch.');
-        return { fundingIntent: mapFundingIntent(intent), reused: true };
+        return { fundingIntent: mapFundingIntent(intent), funding, reused: true };
       }
       const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
       const inserted = await pool.query(
@@ -557,7 +569,7 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
         entityId: batch.id,
         metadata: { amountStroops: String(batch.total_stroops) },
       });
-      return reply.code(201).send({ fundingIntent: mapFundingIntent(inserted.rows[0]) });
+      return reply.code(201).send({ fundingIntent: mapFundingIntent(inserted.rows[0]), funding });
     },
   );
 

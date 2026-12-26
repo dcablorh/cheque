@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { authed } from '@/lib/api';
 import { generateAuditorKeyPair } from '@/lib/auditor';
+import { fundPayroll, type PayrollFunding } from '@/lib/payroll-funding';
+import { useWallet } from '@/lib/wallet';
 
 interface OrgOption {
   id: string;
@@ -54,6 +56,7 @@ function defaultExpiry(): string {
 }
 
 export function EnterprisePayrollDesk() {
+  const wallet = useWallet();
   const [orgs, setOrgs] = useState<OrgOption[]>([]);
   const [orgId, setOrgId] = useState('');
   const [batches, setBatches] = useState<Batch[]>([]);
@@ -68,7 +71,8 @@ export function EnterprisePayrollDesk() {
   const [rowsText, setRowsText] = useState('');
   const [createdRows, setCreatedRows] = useState<CreatedRow[]>([]);
   const [txHash, setTxHash] = useState('');
-  const [activeIntent, setActiveIntent] = useState<{ id: string; batchId: string } | null>(null);
+  const [activeIntent, setActiveIntent] = useState<{ id: string; batchId: string; funding: PayrollFunding } | null>(null);
+  const [fundingBusy, setFundingBusy] = useState(false);
   const [recon, setRecon] = useState<string>('');
   const [generatedPrivateKey, setGeneratedPrivateKey] = useState('');
   const [schedules, setSchedules] = useState<Schedule[]>([]);
@@ -193,24 +197,42 @@ export function EnterprisePayrollDesk() {
   async function createIntent(batchId: string) {
     const res = await act(batchId, 'funding-intents');
     if (res) {
-      setActiveIntent({ id: res.fundingIntent.id, batchId });
-      setNotice(`Funding intent prepared for ${res.fundingIntent.amountUsdc} USDC. Submit the vault transaction, then confirm its hash.`);
+      setActiveIntent({ id: res.fundingIntent.id, batchId, funding: res.funding });
+      setTxHash(localStorage.getItem(`sencheq.funding.${orgId}.${batchId}`) ?? '');
+      setNotice(`Review the funding details for ${res.fundingIntent.amountUsdc} USDC.`);
     }
   }
-  async function confirmIntent() {
+  async function confirmIntent(hash = txHash) {
     if (!activeIntent || !orgId) return;
     setError('');
     try {
       const res = await authed<any>(
         `/organizations/${orgId}/payroll/batches/${activeIntent.batchId}/funding-intents/${activeIntent.id}/confirm`,
-        { method: 'POST', body: JSON.stringify({ txHash }) },
+        { method: 'POST', body: JSON.stringify({ txHash: hash }) },
       );
       setNotice(`Funding confirmed. Batch is ${res.batch.status}.`);
+      localStorage.removeItem(`sencheq.funding.${orgId}.${activeIntent.batchId}`);
       setActiveIntent(null);
       setTxHash('');
       await loadBatches(orgId);
     } catch (err) {
       setError((err as Error).message);
+    }
+  }
+  async function submitFunding() {
+    if (!activeIntent || !wallet.address) return;
+    setError('');
+    setFundingBusy(true);
+    try {
+      const hash = await fundPayroll(activeIntent.funding, wallet.address, wallet.sign, signedHash => {
+        localStorage.setItem(`sencheq.funding.${orgId}.${activeIntent.batchId}`, signedHash);
+        setTxHash(signedHash);
+      });
+      await confirmIntent(hash);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setFundingBusy(false);
     }
   }
   async function fetchClaimLinks(batchId: string) {
@@ -528,14 +550,19 @@ export function EnterprisePayrollDesk() {
       {activeIntent && (
         <section className="card space-y-3 p-5 sm:p-6">
           <h2 className="text-xl font-bold">Confirm funding</h2>
-          <p className="text-sm">Submit the vault transaction from your wallet, then paste the confirmed transaction hash (64 hex). The batch becomes claimable only after confirmation.</p>
+          <p className="text-sm">Fund {batches.find(batch => batch.id === activeIntent.batchId)?.totalUsdc} USDC from your connected Stellar testnet wallet. Refunds return to this wallet after expiry.</p>
+          <p className="break-all text-sm">Vault {activeIntent.funding.vaultContract}</p>
+          {!wallet.address && <button className="btn-ghost" type="button" onClick={() => void wallet.connect()}>Connect wallet</button>}
+          {wallet.address && <p className="break-all text-sm">Funding wallet {wallet.address}</p>}
+          {wallet.error && <p role="alert">{wallet.error}</p>}
           <label className="block">
             <span className="label">Transaction hash</span>
             <input className="field font-mono text-sm" value={txHash} onChange={(e) => setTxHash(e.target.value.trim())} minLength={64} maxLength={64} />
           </label>
           <div className="flex gap-2">
-            <button className="btn-primary" disabled={txHash.length !== 64} onClick={() => void confirmIntent()}>Confirm funding</button>
-            <button className="btn-ghost" onClick={() => setActiveIntent(null)}>Cancel</button>
+            <button className="btn-primary" disabled={!wallet.address || fundingBusy || !!txHash} onClick={() => void submitFunding()}>{fundingBusy ? 'Waiting for wallet and network…' : 'Sign and fund payroll'}</button>
+            <button className="btn-ghost" disabled={fundingBusy || txHash.length !== 64} onClick={() => void confirmIntent()}>Verify transaction</button>
+            <button className="btn-ghost" disabled={fundingBusy} onClick={() => setActiveIntent(null)}>Close</button>
           </div>
         </section>
       )}
