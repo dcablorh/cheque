@@ -31,6 +31,7 @@ export interface DecodedPayrollEvent {
 
 function hexBytes(value: unknown): string | null {
   if (value instanceof Uint8Array || Buffer.isBuffer(value)) return Buffer.from(value).toString('hex');
+  if (ArrayBuffer.isView(value)) return Buffer.from(value.buffer, value.byteOffset, value.byteLength).toString('hex');
   if (Array.isArray(value)) return Buffer.from(value as number[]).toString('hex');
   return null;
 }
@@ -47,7 +48,12 @@ export function decodePayrollContractEvent(raw: RawContractEvent, fallbackIndex 
   if (!raw.txHash) return null;
   const toNative = (value: unknown): unknown => {
     if (typeof value === 'string') return scValToNative(xdr.ScVal.fromXDR(value, 'base64'));
-    if (value && typeof value === 'object' && 'switch' in value) return scValToNative(value as unknown as xdr.ScVal);
+    if (value && typeof value === 'object' && typeof (value as { switch?: unknown }).switch === 'function') {
+      return scValToNative(value as unknown as xdr.ScVal);
+    }
+    if (value && typeof value === 'object' && typeof (value as { toXDR?: unknown }).toXDR === 'function') {
+      return scValToNative(xdr.ScVal.fromXDR((value as { toXDR(enc: string): string }).toXDR('base64'), 'base64'));
+    }
     return value;
   };
   let topics: unknown[];
@@ -108,6 +114,7 @@ export async function ingestLedgerEvents(
 ): Promise<IngestResult> {
   const normalised = normaliseLedgerEvents(input.events, input.network);
   let ingested = 0;
+  let dbDuplicates = 0;
   await withTransaction(async (client) => {
     for (const event of normalised.events) {
       const inserted = await client.query(
@@ -128,7 +135,10 @@ export async function ingestLedgerEvents(
           event.amountStroops,
         ],
       );
-      if (!inserted.rowCount) continue;
+      if (!inserted.rowCount) {
+        dbDuplicates += 1;
+        continue;
+      }
       ingested += 1;
       if (event.type === 'CLAIM' && event.commitmentHex) {
         const row = await client.query(
@@ -168,7 +178,7 @@ export async function ingestLedgerEvents(
   });
   return {
     ingested,
-    duplicates: normalised.duplicates,
+    duplicates: normalised.duplicates + dbDuplicates,
     rejected: normalised.rejected,
     total: normalised.events.length,
     totalClaimedStroops: String(claimedTotal.rows[0]?.total ?? '0'),
@@ -200,7 +210,7 @@ export async function syncPayrollBatchEvents(deps: SyncDeps): Promise<{
   skipped?: string;
 }> {
   const found = await deps.pool.query(
-    `SELECT id, batch_id_hex, organization_id, vault_contract, token_contract
+    `SELECT id, batch_id_hex, organization_id, vault_contract, token_contract, fund_tx_hash
        FROM payroll_batches WHERE id = $1 AND organization_id = $2`,
     [deps.batchId, deps.orgId],
   );
@@ -222,7 +232,18 @@ export async function syncPayrollBatchEvents(deps: SyncDeps): Promise<{
   const health = (await server.getHealth()) as unknown as { oldestLedger?: number; latestLedger?: number };
   const oldest = Number(health.oldestLedger ?? 1);
   const latest = Number(health.latestLedger ?? 0);
-  const start = deps.startLedgerOverride ?? (saved > 0 ? saved + 1 : Math.max(oldest + 1, 1));
+  let initialStart = Math.max(oldest + 1, latest > 17_280 ? latest - 17_280 : 1);
+  if (saved === 0 && !deps.startLedgerOverride && batch.fund_tx_hash) {
+    try {
+      const fundTx = (await server.getTransaction(batch.fund_tx_hash)) as { ledger?: number };
+      if (fundTx.ledger && fundTx.ledger > oldest) {
+        initialStart = Math.max(oldest + 1, fundTx.ledger - 2);
+      }
+    } catch {
+      // Fall back to recent window if funding tx is outside RPC retention.
+    }
+  }
+  const start = deps.startLedgerOverride ?? (saved > 0 ? saved + 1 : initialStart);
   if (latest === 0 || start > latest) {
     return { ingested: 0, duplicates: 0, rejected: [], total: 0, totalClaimedStroops: '0', scanned: 0, cursorLedger: saved };
   }
@@ -231,7 +252,7 @@ export async function syncPayrollBatchEvents(deps: SyncDeps): Promise<{
   let cursor: string | undefined;
   let scanned = 0;
   let highestLedger = saved;
-  for (let page = 0; page < 10; page++) {
+  for (let page = 0; page < 20; page++) {
     const req = cursor
       ? { filters: [{ type: 'contract' as const, contractIds: [contractId] }], cursor, limit: 1000 }
       : { filters: [{ type: 'contract' as const, contractIds: [contractId] }], startLedger: start, limit: 1000 };

@@ -95,6 +95,12 @@ export async function buildApp() {
       result = await rateLimiter.check(`rl:payroll:sponsor:${ip}`, 20, 60);
     else if (path.startsWith('/organizations/') && path.endsWith('/recipients/import'))
       result = await rateLimiter.check(`rl:payroll:import:${ip}`, 10, 60);
+    else if (path.startsWith('/payroll/claim/'))
+      result = await rateLimiter.check(`rl:payroll:claim:${ip}`, 40, 60);
+    else if (path.startsWith('/organizations/') && path.includes('/payroll/'))
+      result = await rateLimiter.check(`rl:payroll:org:${ip}`, 120, 60);
+    else if (path.startsWith('/employee/'))
+      result = await rateLimiter.check(`rl:payroll:emp:${ip}`, 60, 60);
     if (result && !result.allowed) {
       return reply.code(429).send({
         statusCode: 429,

@@ -42,6 +42,20 @@ The full system (tokens, components, screens, motion, voice and accessibility ru
 - **Nothing is silently lost.** Every state change is recorded, and unclaimed money goes back.
 - **Providers are replaceable.** Settlement sits behind an adapter interface.
 
+## What Is New for Stellar Hacks: Full Orbit (Dec 14–29, 2026)
+
+Under Section 4.3 of the Stellar Hacks: Full Orbit rules, only work built during **Dec 14–29, 2026** is scored. Sencheq's original digital-cheque escrow (`contract/cheque`) and CCTP flows existed prior to Dec 14 on `main`. On branch `sen_2`, **70+ new commits built between Dec 18 and Dec 26, 2026** add an entire **Enterprise Confidential Payroll** subsystem on top of Sencheq:
+
+- **New Soroban Payroll Vault (`contract/payroll`):** SHA-256 salary commitments, nullifier double-claim protection, funded batch vaults, and post-expiry employer refunds. Live on Stellar Testnet at **[`CDG5MXVNJKNVFYG4VXQCIYRLUZGW52FWTWE3DMTZMMSJE56Q7PL7RFYI`](https://lab.stellar.org/r/testnet/contract/CDG5MXVNJKNVFYG4VXQCIYRLUZGW52FWTWE3DMTZMMSJE56Q7PL7RFYI)** (initialized with Circle Testnet USDC SAC `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`).
+- **Live Testnet Verification (Dec 26, 2026):**
+  - `create_batch` (2 rows, 2.00 USDC): [`78ca6f9b...d936`](https://stellar.expert/explorer/testnet/tx/78ca6f9b98aa0056c06560b84fd5b41337b3febe1e1d0ffcb828d8d72b75d936) (ledger `6445269`, 390,564 stroops)
+  - Direct `claim` (1.00 USDC): [`16dad76f...31a`](https://stellar.expert/explorer/testnet/tx/16dad76f5d927cb41ec8932ecbe78f7e8a6e24d3b644ca008590c94dc2ecb31a) (ledger `6445270`, 96,653 stroops)
+  - Fee-bumped sponsored `claim` (1.00 USDC, relayer-paid fee): [`2806a5fb...af06`](https://stellar.expert/explorer/testnet/tx/2806a5fb66b3456e48e40a5163c67847b91b9ccb793e356d4656ef58059faf06) (ledger `6445271`, 96,753 stroops)
+  - Resumable Soroban RPC indexer (`POST .../ledger-sync`): ingested all 3 events (`FUND` + 2 `CLAIM` = 2.00 USDC) with verified replay idempotency.
+- **New Enterprise Backend & Database Modules:** Organizations, RBAC roles, invitations, M-of-N approval policies with self-approval guards, sealed recipient directory + CSV import, funding intents, resumable Soroban event indexer, recurring draft-only schedules, bounded fee-bump sponsorship, employee self-service API, and payroll route rate limiting.
+- **New Web Workspace Screens:** `/app/organization`, `/app/recipients`, `/app/batches`, `/app/employee`, `/app/audit` (in-browser X25519 auditor decryption + local commitment verification + CSV export), and `/payroll/claim/[token]`.
+- **New Security, Ops & Verification Artifacts:** `docs/THREAT_MODEL.md`, `docs/RUNBOOK.md`, `docs/ARCHITECTURE.md`, `docs/DEMO.md`, `docs/CONTRACTS.md`, `scripts/e2e-payroll-vault.ts`, and GitHub Actions CI (`.github/workflows/ci.yml`).
+
 ## Enterprise payroll (confidential metadata baseline)
 
 Sencheq now includes business workspaces for modular payroll:

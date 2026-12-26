@@ -135,3 +135,15 @@ fn refund_returns_unclaimed_after_expiry() {
     assert_eq!(remainder, amount);
     assert_eq!(token.balance(&refund_to), amount);
 }
+
+#[test]
+fn cross_language_commitment_vector_matches_typescript() {
+    let (env, _, _, _, client) = setup();
+    let batch_id = BytesN::from_array(&env, &[0x11u8; 32]);
+    let employee_ref = BytesN::from_array(&env, &[0x22u8; 32]);
+    let blinding = BytesN::from_array(&env, &[0x33u8; 32]);
+    let amount = 10_000_000i128;
+    let got = client.commitment_of(&batch_id, &employee_ref, &amount, &blinding);
+    let expected = BytesN::from_array(&env, &[0xd6, 0x17, 0x23, 0xd1, 0x73, 0x4e, 0x15, 0x55, 0xb6, 0xeb, 0x4d, 0x9b, 0xd3, 0xeb, 0x37, 0x19, 0xe5, 0xc7, 0xe7, 0x78, 0xcb, 0xd8, 0xdb, 0x48, 0x13, 0x12, 0x40, 0x84, 0xa6, 0x74, 0xcf, 0x49]);
+    assert_eq!(got, expected);
+}

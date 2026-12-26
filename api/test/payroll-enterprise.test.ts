@@ -97,7 +97,7 @@ suite('enterprise payroll integration', () => {
     expect(batchRes.statusCode).toBe(201);
     const created = batchRes.json();
     const batchId = created.batch.id;
-    const claimToken = created.rows[0].claimToken;
+    const claimToken = created.rows[0].claimToken ?? created.rows[0].claimLink.split('/').pop();
     const commitmentHex = created.rows[0].commitmentHex;
 
     const earlyClaim = await app.inject({

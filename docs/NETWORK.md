@@ -10,6 +10,7 @@ These IDs are on **Stellar Testnet**. Stellar is the source of funds: every cheq
 |---|---|
 | Network | Testnet (`Test SDF Network ; September 2015`) |
 | Cheque escrow contract | `CD2WZT2QH7RABNKIRFHIRQGF63R5OBZNEOUZAQD4GOIP2X2FATCJDSKM` |
+| Confidential payroll vault contract (`contract/payroll`) | `CDG5MXVNJKNVFYG4VXQCIYRLUZGW52FWTWE3DMTZMMSJE56Q7PL7RFYI` |
 | Circle USDC (classic issuer) | `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` |
 | Circle USDC (Stellar Asset Contract) | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | CCTP TokenMessengerMinter | `CDNG7HXAPBWICI2E3AUBP3YZWZELJLYSB6F5CC7WLDTLTHVM74SLRTHP` |

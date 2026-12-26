@@ -56,6 +56,13 @@ pnpm build:contract
 pnpm deploy:contract        # see docs/CONTRACTS.md and scripts/
 ```
 
+## Completed on 2026-12-26 (handoff execution)
+
+- **#1 DB integration tests:** Fixed `payroll_batches.status` width (`VARCHAR(16)` -> `VARCHAR(24)`), explicit Postgres parameter casts in batch approval SQL, and DB-level duplicate tracking in `payroll-indexer.ts` + `enterprise-payroll-service.ts`. `RUN_DB_TESTS=1 pnpm test` passes **36/36 test files (255/255 tests)** on PostgreSQL 17.
+- **#2 Contract compile + Testnet deploy:** Fixed 3 Soroban SDK 22 issues in `contract/payroll/src/lib.rs` (`Hash<32>::into()`, `Symbol::new(&env, "pay_refund")`), added cross-language TS/Rust commitment vector test (**25/25 cargo tests pass**), built `payroll_contract.wasm` (24 KB), deployed & initialized with Circle Testnet USDC SAC at `CDG5MXVNJKNVFYG4VXQCIYRLUZGW52FWTWE3DMTZMMSJE56Q7PL7RFYI`, and wired `PAYROLL_VAULT_CONTRACT_ID` default.
+- **#3 Live Testnet claim + fee sponsorship + indexer sync:** Verified `create_batch` (`78ca6f9b...d936`), direct `claim` (`16dad76f...31a`), fee-bumped sponsored `claim` (`2806a5fb...af06`), and live Soroban RPC `ledger-sync` (fixed SDK v17 ScVal decoding and `fund_tx_hash` starting ledger; ingested all 3 events with replay idempotency). Reproducible via `scripts/e2e-payroll-vault.ts`.
+- **#5 Rate limiting:** Added preHandler rate limits on remaining payroll read/write routes in `api/src/app.ts`.
+
 ## Remaining work — in priority order
 
 ### 1. Run DB-backed integration tests and fix whatever they reveal

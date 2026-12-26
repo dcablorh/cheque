@@ -413,7 +413,7 @@ CREATE TABLE IF NOT EXISTS payroll_batches (
   total_stroops BIGINT NOT NULL CHECK (total_stroops > 0),
   row_count INT NOT NULL CHECK (row_count > 0),
   commitment_root VARCHAR(64) NOT NULL,
-  status VARCHAR(16) NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'ACTIVE', 'CLOSED', 'EXPIRED')),
+  status VARCHAR(24) NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'ACTIVE', 'CLOSED', 'EXPIRED')),
   fund_tx_hash VARCHAR(64),
   expires_at TIMESTAMPTZ NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -547,6 +547,7 @@ ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS batch_hash VARCHAR(64);
 ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMPTZ;
 ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ;
 ALTER TABLE payroll_batches ADD COLUMN IF NOT EXISTS approved_by UUID REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE payroll_batches ALTER COLUMN status TYPE VARCHAR(24);
 ALTER TABLE payroll_batches DROP CONSTRAINT IF EXISTS payroll_batches_status_check;
 ALTER TABLE payroll_batches ADD CONSTRAINT payroll_batches_status_check CHECK (
   status IN ('DRAFT', 'AWAITING_APPROVAL', 'APPROVED', 'ACTIVE', 'CLOSED', 'EXPIRED', 'CANCELLED')

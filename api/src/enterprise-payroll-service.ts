@@ -478,9 +478,9 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
         if (approvalRequired && approvals < evaluation.approvalsNeeded) nextStatus = 'AWAITING_APPROVAL';
         await client.query(
           `UPDATE payroll_batches
-              SET status = $1,
-                  approved_at = CASE WHEN $1 = 'APPROVED' THEN NOW() ELSE approved_at END,
-                  approved_by = CASE WHEN $1 = 'APPROVED' THEN $2 ELSE approved_by END,
+              SET status = $1::text,
+                  approved_at = CASE WHEN $1::text = 'APPROVED' THEN NOW() ELSE approved_at END,
+                  approved_by = CASE WHEN $1::text = 'APPROVED' THEN $2::uuid ELSE approved_by END,
                   updated_at = NOW()
             WHERE id = $3`,
           [nextStatus, auth.userId, batch.id],
@@ -771,6 +771,7 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
       if (!['TESTNET', 'PUBLIC', 'FUTURENET', 'LOCAL'].includes(network)) return reply.badRequest('Unknown network.');
       const normalised = normaliseLedgerEvents(request.body?.events, network);
       let ingested = 0;
+      let dbDuplicates = 0;
       const result = await withTransaction(async (client) => {
         for (const event of normalised.events) {
           const inserted = await client.query(
@@ -791,7 +792,10 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
               event.amountStroops,
             ],
           );
-          if (!inserted.rowCount) continue;
+          if (!inserted.rowCount) {
+            dbDuplicates += 1;
+            continue;
+          }
           ingested += 1;
           if (event.type === 'CLAIM' && event.commitmentHex) {
             const row = await client.query(
@@ -828,7 +832,7 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
       });
       return {
         ingested,
-        duplicates: normalised.duplicates,
+        duplicates: normalised.duplicates + dbDuplicates,
         rejected: normalised.rejected,
         total: normalised.events.length,
       };
@@ -836,11 +840,14 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
   );
 
   /** Pulls new vault events from Stellar RPC and ingests them (resumable cursor). */
-  app.post<{ Params: { orgId: string; id: string } }>(
+  app.post<{ Params: { orgId: string; id: string }; Body?: { startLedger?: number } }>(
     '/organizations/:orgId/payroll/batches/:id/ledger-sync',
     async (request, reply) => {
       const auth = await requireOrg(request, reply, 'batch.fund');
       if (!auth) return;
+      const rawStart = request.body?.startLedger;
+      const startLedgerOverride =
+        typeof rawStart === 'number' && Number.isInteger(rawStart) && rawStart > 0 ? rawStart : undefined;
       try {
         const result = await syncPayrollBatchEvents({
           pool,
@@ -848,6 +855,7 @@ export function registerEnterprisePayrollRoutes({ app, pool, authService, appUrl
           batchId: request.params.id,
           rpcUrl: process.env.STELLAR_SOROBAN_RPC_URL ?? 'https://soroban-testnet.stellar.org',
           network: process.env.STELLAR_NETWORK ?? 'TESTNET',
+          startLedgerOverride,
           actorUserId: auth.userId,
         });
         return result;

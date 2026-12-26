@@ -92,7 +92,8 @@ export function validateBatchInput(body: unknown): {
 
   const tokenContract = typeof input.tokenContract === 'string' ? input.tokenContract.trim() : '';
   if (!CONTRACT_RE.test(tokenContract)) throw new Error('Invalid token contract address.');
-  const vaultRaw = typeof input.vaultContract === 'string' ? input.vaultContract.trim() : '';
+  const envVault = (process.env.PAYROLL_VAULT_CONTRACT_ID ?? '').trim();
+  const vaultRaw = (typeof input.vaultContract === 'string' ? input.vaultContract.trim() : '') || envVault;
   if (vaultRaw && !CONTRACT_RE.test(vaultRaw)) throw new Error('Invalid vault contract address.');
   const vaultContract = vaultRaw || null;
 

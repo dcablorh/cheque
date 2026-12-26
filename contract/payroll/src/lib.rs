@@ -11,7 +11,7 @@
 //! amount once. A nullifier derived from the commitment prevents a second claim.
 use soroban_sdk::{
     contract, contracterror, contractimpl, contracttype, symbol_short, token, Address, Bytes,
-    BytesN, Env, Vec,
+    BytesN, Env, Symbol, Vec,
 };
 
 const LEDGERS_PER_DAY: u32 = 17_280;
@@ -76,13 +76,13 @@ fn commitment_hash(
     append(env, &mut buf, &employee_ref_hash.to_array());
     append(env, &mut buf, &amount.to_be_bytes());
     append(env, &mut buf, &blinding.to_array());
-    env.crypto().sha256(&buf)
+    env.crypto().sha256(&buf).into()
 }
 
 fn nullifier_hash(env: &Env, commitment: &BytesN<32>) -> BytesN<32> {
     let mut buf = Bytes::from_slice(env, b"sencheq:payroll:v1:nullifier");
     append(env, &mut buf, &commitment.to_array());
-    env.crypto().sha256(&buf)
+    env.crypto().sha256(&buf).into()
 }
 
 fn load_batch(env: &Env, batch_id: &BytesN<32>) -> Result<Batch, Error> {
@@ -267,7 +267,7 @@ impl PayrollVault {
             );
         }
         env.events()
-            .publish((symbol_short!("pay_refund"), batch_id), remainder);
+            .publish((Symbol::new(&env, "pay_refund"), batch_id), remainder);
         Ok(remainder)
     }
 

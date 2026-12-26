@@ -63,6 +63,17 @@ describe('confidential payroll commitments', () => {
     expect(computeCommitmentRoot([...commitments].reverse())).not.toBe(root);
   });
 
+  it('matches the fixed Rust Soroban contract test vector', () => {
+    const commitment = computeSalaryCommitment({
+      batchIdHex: '11'.repeat(32),
+      employeeRefHashHex: '22'.repeat(32),
+      amountStroops: 10_000_000n,
+      blindingHex: '33'.repeat(32),
+    });
+    expect(commitment).toBe('d61723d1734e1555b6eb4d9bd3eb3719e5c7e778cbd8db4813124084a674cf49');
+    expect(computeNullifier(commitment)).toBe('86c76dbc76e67cd198871a5a0620eae79966b1d64b5973a1d9bde2b2372229a5');
+  });
+
   it('normalises employee references so case and spaces do not leak variants', () => {
     expect(hashEmployeeRef(' Ama@Example.com ')).toBe(hashEmployeeRef('ama@example.com'));
   });
