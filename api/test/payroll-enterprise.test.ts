@@ -5,8 +5,10 @@ import { buildApp } from '../src/app.js';
 import { getPool, generateAuditorKeyPair } from '@cheque/core';
 import { runDuePayrollSchedules } from '../src/recurring-service.js';
 import { verifyPayrollFunding } from '../src/payroll-funding.js';
+import { verifyPayrollClaim } from '../src/payroll-claim-verification.js';
 
 vi.mock('../src/payroll-funding.js', () => ({ verifyPayrollFunding: vi.fn() }));
+vi.mock('../src/payroll-claim-verification.js', () => ({ verifyPayrollClaim: vi.fn() }));
 
 const runDb = process.env.RUN_DB_TESTS === '1';
 const suite = runDb ? describe : describe.skip;
@@ -177,6 +179,14 @@ suite('enterprise payroll integration', () => {
     });
     expect(claimOpen.statusCode).toBe(200);
     expect(claimOpen.json().amountUsdc).toBe('100');
+
+    vi.mocked(verifyPayrollClaim).mockRejectedValueOnce(new Error('Transaction not found'));
+    const invalidClaim = await app.inject({
+      method: 'POST',
+      url: `/api/payroll/claim/${claimToken}/complete`,
+      payload: { txHash: txHash() },
+    });
+    expect(invalidClaim.statusCode).toBe(422);
 
     const claimComplete = await app.inject({
       method: 'POST',

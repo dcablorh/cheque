@@ -29,6 +29,8 @@ import {
   type AuditCsvRow,
 } from '@cheque/core';
 import { submitSponsoredTransaction, validateSponsorClaimXdr } from './payroll-sponsor.js';
+import { verifyPayrollClaim } from './payroll-claim-verification.js';
+import { verifyPayrollFunding } from './payroll-funding.js';
 import type { SenderAuthService } from '@cheque/notify';
 
 const MAX_ROWS = 500;
@@ -361,13 +363,31 @@ export function registerPayrollRoutes({ app, pool, authService, appUrl }: Payrol
       const vaultContract = typeof request.body?.vaultContract === 'string' ? request.body.vaultContract.trim() : '';
       if (!/^[0-9a-f]{64}$/i.test(txHash)) return reply.badRequest('A valid transaction hash is required.');
       if (vaultContract && !CONTRACT_RE.test(vaultContract)) return reply.badRequest('Invalid vault contract address.');
+      const found = await pool.query(
+        `SELECT * FROM payroll_batches WHERE id = $1 AND sender_id = $2 AND organization_id IS NULL AND status = 'DRAFT'`,
+        [request.params.id, userId],
+      );
+      const batch = found.rows[0];
+      if (!batch) return reply.notFound('Draft batch not found.');
+      const selectedVault = vaultContract || batch.vault_contract;
+      if (!selectedVault) return reply.badRequest('Payroll vault is required.');
+      const rows = await pool.query(`SELECT commitment_hex FROM payroll_rows WHERE batch_id = $1 ORDER BY row_index`, [batch.id]);
+      try {
+        await verifyPayrollFunding(txHash, {
+          vaultContract: selectedVault, tokenContract: batch.token_contract,
+          batchIdHex: batch.batch_id_hex, totalStroops: String(batch.total_stroops),
+          expiresAt: new Date(batch.expires_at), commitments: rows.rows.map(row => row.commitment_hex),
+        }, process.env.STELLAR_SOROBAN_RPC_URL ?? 'https://soroban-testnet.stellar.org');
+      } catch {
+        return reply.code(422).send({ message: 'Unable to verify this funding transaction on Stellar testnet.' });
+      }
       const updated = await pool.query(
         `UPDATE payroll_batches
             SET status = 'ACTIVE',
                 fund_tx_hash = $1,
                 vault_contract = COALESCE($2, vault_contract),
                 updated_at = NOW()
-          WHERE id = $3 AND sender_id = $4 AND status = 'DRAFT'
+          WHERE id = $3 AND sender_id = $4 AND organization_id IS NULL AND status = 'DRAFT'
           RETURNING *`,
         [txHash, vaultContract || null, request.params.id, userId],
       );
@@ -530,6 +550,28 @@ export function registerPayrollRoutes({ app, pool, authService, appUrl }: Payrol
       if (!/^[0-9a-f]{64}$/i.test(txHash)) return reply.badRequest('A valid transaction hash is required.');
       const tokenHash = hashPayrollClaimToken(token);
 
+      const snapshot = await pool.query(
+        `SELECT r.claimed, r.claim_tx_hash, r.commitment_hex, b.batch_id_hex, b.vault_contract
+           FROM payroll_rows r JOIN payroll_batches b ON b.id = r.batch_id
+          WHERE r.claim_token_hash = $1`, [tokenHash],
+      );
+      const claim = snapshot.rows[0];
+      if (!claim) return reply.notFound('Claim link not found.');
+      if (claim.claimed) {
+        if (claim.claim_tx_hash === txHash) return { ok: true, txHash };
+        return reply.conflict('This salary was already claimed.');
+      }
+      if (!claim.vault_contract) return reply.conflict('Payroll vault is not configured.');
+      try {
+        await verifyPayrollClaim(txHash, {
+          vaultContract: claim.vault_contract,
+          batchIdHex: claim.batch_id_hex,
+          commitmentHex: claim.commitment_hex,
+        }, process.env.STELLAR_SOROBAN_RPC_URL ?? 'https://soroban-testnet.stellar.org');
+      } catch {
+        return reply.code(422).send({ message: 'Unable to verify this claim on Stellar testnet. Check the transaction and try again.' });
+      }
+
       const result = await withTransaction(async (client) => {
         const found = await client.query(
           `SELECT r.*, b.status AS batch_status, b.expires_at
@@ -542,7 +584,6 @@ export function registerPayrollRoutes({ app, pool, authService, appUrl }: Payrol
         const row = found.rows[0] as (RowRecord & { batch_status: string; expires_at: string }) | undefined;
         if (!row) return { error: 'not_found' as const };
         if (row.claimed) return { error: 'already_claimed' as const };
-        if (new Date(row.expires_at).getTime() < Date.now()) return { error: 'expired' as const };
         if (row.batch_status !== 'ACTIVE') return { error: 'closed' as const };
 
         await client.query(
