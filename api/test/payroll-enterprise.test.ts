@@ -225,16 +225,7 @@ suite('enterprise payroll integration', () => {
       headers: auth(owner),
       payload: { events: [event] },
     });
-    expect(ingest1.statusCode).toBe(200);
-    expect(ingest1.json().ingested).toBe(1);
-    const ingest2 = await app.inject({
-      method: 'POST',
-      url: `/api/organizations/${orgId}/payroll/batches/${batchId}/ledger-events`,
-      headers: auth(owner),
-      payload: { events: [event] },
-    });
-    expect(ingest2.json().ingested).toBe(0);
-    expect(ingest2.json().duplicates).toBe(1);
+    expect(ingest1.statusCode).toBe(410);
 
     const scheduleRes = await app.inject({
       method: 'POST',

@@ -40,6 +40,6 @@ Status for `sen_2`. Testnet only. Checked items verified on 2026-12-26.
 
 - Metadata-private baseline only: public SAC claim transfers reveal amounts.
 - Commitments use SHA-256; Poseidon/BN254/ML-DSA are blocked on verified Protocol 30 support.
-- Direct vault funding in the UI records a tx hash after wallet submission; there is no client-side transaction builder for `create_batch` yet (CLI / `scripts/e2e-payroll-vault.ts` builds and submits it).
+- Dashboard wallet funding and on-chain confirmation are implemented; a fresh end-to-end browser run with real testnet wallets is still required to verify the complete flow.
 - Employee portal (`/app/employee`) matches rows by hashing the verified account email; rows keyed by another identifier will not appear there.
 - External fiat rails, SSO/SCIM, accounting connectors, and KMS key rotation are not implemented.
