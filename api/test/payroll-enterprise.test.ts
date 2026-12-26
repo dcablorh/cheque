@@ -67,6 +67,9 @@ suite('enterprise payroll integration', () => {
     });
     expect(orgRes.statusCode).toBe(201);
     const orgId = orgRes.json().organization.id;
+    const organizations = await app.inject({ method: 'GET', url: '/api/organizations', headers: auth(owner) });
+    expect(organizations.statusCode).toBe(200);
+    expect(organizations.json().organizations.some((org: { id: string }) => org.id === orgId)).toBe(true);
 
     const inviteRes = await app.inject({
       method: 'POST',

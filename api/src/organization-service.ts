@@ -158,10 +158,10 @@ export function registerOrganizationRoutes({ app, pool, authService, appUrl }: O
       `SELECT o.id, o.name, o.slug, o.network, o.created_at, m.role,
               (SELECT COUNT(*)::int FROM organization_members x WHERE x.org_id = o.id AND x.status = 'ACTIVE') AS member_count
          FROM organizations o
-         JOIN organization_members m ON m.org_id = o.id AND m.user_id = $2 AND m.status = 'ACTIVE'
+         JOIN organization_members m ON m.org_id = o.id AND m.user_id = $1 AND m.status = 'ACTIVE'
         WHERE TRUE
         ORDER BY o.created_at ASC`,
-      [userId, userId],
+      [userId],
     );
     return {
       organizations: res.rows.map((row) => ({
