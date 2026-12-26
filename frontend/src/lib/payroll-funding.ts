@@ -39,7 +39,8 @@ export async function fundPayroll(
     nativeToScVal(BigInt(funding.totalStroops), { type: 'i128' }),
     nativeToScVal(BigInt(Math.floor(new Date(funding.expiresAt).getTime() / 1000)), { type: 'u64' }),
   );
-  const unsigned = new TransactionBuilder(account, { networkPassphrase: Networks.TESTNET, fee: '10000' })
+  const fundingAccount = await server.getAccount(source);
+  const unsigned = new TransactionBuilder(fundingAccount, { networkPassphrase: Networks.TESTNET, fee: '10000' })
     .addOperation(operation).setTimeout(180).build();
   const prepared = await server.prepareTransaction(unsigned);
   if (BigInt(prepared.fee) > 10000000n) throw new Error('Network fee exceeds 1 XLM.');
@@ -50,6 +51,10 @@ export async function fundPayroll(
   const hash = Buffer.from(signed.hash()).toString('hex');
   onSigned(hash);
   const sent = await server.sendTransaction(signed);
+  if (sent.status === 'ERROR') {
+    onSigned('');
+    throw new Error('The network rejected the transaction. Review the wallet and try again.');
+  }
   if (!['PENDING', 'DUPLICATE'].includes(sent.status)) throw new Error(`Transaction was not accepted: ${sent.status}. Check ${hash} before retrying.`);
   for (let attempt = 0; attempt < 30; attempt++) {
     await new Promise(resolve => setTimeout(resolve, 2000));

@@ -225,7 +225,8 @@ export function EnterprisePayrollDesk() {
     setFundingBusy(true);
     try {
       const hash = await fundPayroll(activeIntent.funding, wallet.address, wallet.sign, signedHash => {
-        localStorage.setItem(`sencheq.funding.${orgId}.${activeIntent.batchId}`, signedHash);
+        if (signedHash) localStorage.setItem(`sencheq.funding.${orgId}.${activeIntent.batchId}`, signedHash);
+        else localStorage.removeItem(`sencheq.funding.${orgId}.${activeIntent.batchId}`);
         setTxHash(signedHash);
       });
       await confirmIntent(hash);
